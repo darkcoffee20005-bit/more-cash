@@ -7,7 +7,7 @@ import { hashPassword, randomToken, sha256, verifyPassword } from './security.js
 const SESSION_HOURS = 4;
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
-export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null }) {
+export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null, shopApp = null }) {
   const allowed = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
   const sessions = () => db.collection('platform_sessions');
   const hashOpts = passwordIterations ? { iterations: passwordIterations } : undefined;
@@ -113,6 +113,51 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
     return { format: 'morecash-backup', version: 1, exportedAt: now(), tenant: { id: t._id, name: t.name, createdAt: t.createdAt }, data };
   }
 
+  // ---------------------------------------------------------------- ربط منيو المقهى (عن طريق الدعم)
+  // الدعم يلصق منيو العميل أو يصوّره ويستورده في مقهاه مباشرة؛ يظهر في سجل عمليات المقهى باسم «الدعم الفني»
+  const supportActor = (admin) => ({ id: `platform:${admin.email}`, name: 'الدعم الفني', role: 'owner' });
+  async function shopCatalog(tenantId) {
+    const id = checkId(tenantId);
+    if (!shopApp || !(await db.collection('tenants').findOne({ _id: id }, { projection: { _id: 1 } }))) throw new AppError(404, 'NOT_FOUND');
+    return { id, catalog: (await shopApp(id)).ctx.services.catalog };
+  }
+
+  // ---------------------------------------------------------------- حذف مقهى نهائياً
+  // للحسابات التجريبية والمهجورة. شروط الأمان: الحظر أولاً، وكتابة اسم المقهى كما هو، ولا يُحذف حساب مزوّد.
+  // حذف المقهى الرئيسي يحذف الحساب وكل فروعه؛ حذف فرع يحذف الفرع فقط.
+  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'menu_imports', 'sub_requests'])];
+  async function deleteShop(tenantId, body, admin) {
+    const id = checkId(tenantId);
+    const t = await db.collection('tenants').findOne({ _id: id });
+    if (!t) throw new AppError(404, 'NOT_FOUND');
+    if (!t.disabled) throw new AppError(409, 'DISABLE_FIRST');
+    if (String(body?.confirm ?? '').trim() !== String(t.name).trim()) throw bad('CONFIRM_MISMATCH', 'confirm');
+    const acc = await db.collection('accounts').findOne({ tenantId: id }) ?? await db.collection('accounts').findOne({ branches: id });
+    if (acc && allowed.has(String(acc.email).toLowerCase())) throw new AppError(403, 'PROTECTED_ACCOUNT');
+    const main = acc && acc.tenantId === id;
+    const ids = main ? [id, ...(acc.branches ?? []).filter((b) => b !== id)] : [id];
+    const names = [];
+    for (const tid of ids) {
+      const tt = tid === id ? t : await db.collection('tenants').findOne({ _id: tid });
+      if (tt) names.push(tt.name);
+      for (const name of TENANT_DATA) await db.collection(name).deleteMany({ tenantId: tid });
+      await db.collection('leads').updateMany({ tenantId: tid }, { $set: { tenantId: null } });
+      await db.collection('tenants').deleteOne({ _id: tid });
+      onTenantChange(tid);
+    }
+    if (acc && main) {
+      await db.collection('devices').deleteMany({ accountId: acc._id });
+      await db.collection('sub_requests').deleteMany({ accountId: acc._id });
+      await db.collection('accounts').deleteOne({ _id: acc._id });
+      subs?.forget?.(acc._id);
+    } else if (acc) {
+      await db.collection('accounts').updateOne({ _id: acc._id }, { $pull: { branches: id } });
+    }
+    if (subs) await subs.audit(admin, 'shop.delete', { tenantId: id, shopName: t.name, email: acc?.email ?? null, shops: names });
+    log.warn?.(`platform: shop deleted ${id} by ${admin.email}`);
+    return { deleted: ids.length, shops: names, account: main ? acc.email : null };
+  }
+
   async function handle(req) {
     const key = `${req.method} ${req.path}`;
     if (key === 'POST /api/platform/login') {
@@ -151,6 +196,15 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
       if (rq && req.method === 'POST') return { status: 200, body: await subs.decide(admin, rq[1], req.body, rq[2] === 'approve') };
       const sb = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/subscription$/.exec(req.path);
       if (sb && req.method === 'POST') return { status: 200, body: await subs.setForTenant(admin, sb[1], req.body) };
+    }
+    const mi = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/(menu-import|menu-scan|delete)$/.exec(req.path);
+    if (mi && req.method === 'POST') {
+      if (mi[2] === 'delete') return { status: 200, body: await deleteShop(mi[1], req.body, admin) };
+      const { id, catalog } = await shopCatalog(mi[1]);
+      if (mi[2] === 'menu-scan') return { status: 200, body: await catalog.scanMenu(supportActor(admin), req.body) };
+      const r = await catalog.importMenu(supportActor(admin), req.body);
+      if (subs) await subs.audit(admin, 'shop.menu_import', { tenantId: id, items: r.itemsCreated, categories: r.categoriesCreated });
+      return { status: 200, body: r };
     }
     const bk = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/backup$/.exec(req.path);
     if (bk && req.method === 'GET') return { status: 200, body: await backup(bk[1], admin) };

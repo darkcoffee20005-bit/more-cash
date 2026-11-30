@@ -1208,3 +1208,15 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .tc-tip-v { font: 700 1.15rem var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
 .tc-tip span b { color: var(--ink); }
 @media (max-width: 600px) { .tc-ax { font-size: 28px; } .tc-avg-l, .tc-best { font-size: 26px; } .tc-tip { min-width: 150px; font-size: .8rem; } }
+
+/* ---------------------------------------------------------------- استيراد المنيو */
+.mi { display: grid; gap: 10px; }
+.mi-src { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi textarea { width: 100%; min-height: 170px; font: inherit; line-height: 1.7; resize: vertical; }
+.mi-prev { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface-2); }
+.mi-cat > b { display: block; margin-bottom: 4px; color: var(--heading); }
+.mi-item { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dashed rgba(0,0,0,.08); font-size: .95rem; }
+.mi-item:last-child { border-bottom: 0; }
+.mi-item .num { white-space: nowrap; color: var(--muted); }
+.mi-help { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .92rem; }
+.mi-help span { flex: 1; }

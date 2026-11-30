@@ -14,6 +14,7 @@ import { EMOJIS, guessEmoji } from '../emoji.js';
 import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
+import { openMenuImport } from './menu-import.js';
 
 const COLORS = { olive: 'أخضر', petrol: 'أخضر داكن', sage: 'مريمية', teal: 'نعناعي', sand: 'ذهبي', clay: 'طيني', mocha: 'موكا', slate: 'رمادي' };
 const MAT_UNITS = ['غ', 'كغم', 'مل', 'لتر', 'قطعة', 'كوب', 'علبة'];
@@ -381,7 +382,7 @@ const PAGES = {
     const f = a.itemFilter ?? 'sale';
     const q = (a.itemSearch ?? '').trim();
     const list = (items ?? []).filter((i) => (f === 'sale' ? i.forSale : !i.forSale) && (!q || i.name.includes(q)));
-    return `<div class="page-head"><h1>الأصناف</h1><button class="btn primary" data-action="item-new">${icon('plus', 'sm')} صنف جديد</button></div>
+    return `<div class="page-head"><h1>الأصناف</h1><span class="row"><button class="btn" data-action="menu-import-open">${icon('download', 'sm')} استيراد المنيو</button><button class="btn primary" data-action="item-new">${icon('plus', 'sm')} صنف جديد</button></span></div>
       <div class="toolbar"><div class="seg"><button class="${f === 'sale' ? 'on' : ''}" data-action="items-filter" data-f="sale">للبيع</button><button class="${f === 'ing' ? 'on' : ''}" data-action="items-filter" data-f="ing">المكونات</button></div>
         <input type="search" id="it-search" placeholder="بحث" value="${esc(q)}" data-input="items-search"></div>
       <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>${f === 'sale' ? 'التصنيف' : 'الوحدة'}</th><th>الأحجام</th><th class="num">${f === 'sale' ? 'السعر' : 'التكلفة/وحدة'}</th><th class="num">المخزون</th></tr></thead>
@@ -391,7 +392,7 @@ const PAGES = {
         <td class="small">${i.variants.map((v) => esc(v.name || '—')).join('، ')}</td>
         <td class="num">${f === 'sale' ? i.variants.map((v) => money(v.price, { symbol: false })).join(' / ') : `${formatMilli(i.variants[0]?.costMilli ?? 0)} د.ع`}</td>
         <td class="num">${i.variants.map((v) => (v.recipe?.length ? '<span class="pill">وصفة</span>' : v.trackStock ? `<span class="pill ${v.stock <= v.lowStock ? 'warn' : ''}">${v.stock}</span>` : '—')).join(' ')}</td></tr>`).join('')
-        || `<tr><td colspan="5"><div class="empty">${icon('cup')}<p>${items ? 'لا أصناف' : 'جارٍ التحميل…'}</p></div></td></tr>`}</tbody></table></div>`;
+        || `<tr><td colspan="5"><div class="empty">${icon('cup')}<p>${items ? 'لا أصناف' : 'جارٍ التحميل…'}</p>${items && f === 'sale' && !q ? `<button class="btn primary" data-action="menu-import-open">${icon('download', 'sm')} استورد منيو مقهاك دفعة واحدة</button>` : ''}</div></td></tr>`}</tbody></table></div>`;
   },
 
   categories(s, a) {
@@ -1095,6 +1096,7 @@ on({
   'trend-metric': (el) => { A().trendMetric = el.dataset.k; A().trendHover = null; render(); },
   'items-filter': (el) => { A().itemFilter = el.dataset.f; render(); },
   'items-search': (el) => { A().itemSearch = el.value; render(); },
+  'menu-import-open': () => openMenuImport({ kind: 'shop' }),
   'item-new': () => {
     const forSale = (A().itemFilter ?? 'sale') === 'sale';
     openModal({ type: 'item-form', item: { name: '', categoryId: A().categories?.find((c) => c.active !== false)?.id ?? '', color: 'olive', forSale, unit: forSale ? null : 'غ', modifierIds: [], variants: [blankVariant(forSale)] } });

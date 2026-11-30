@@ -63,7 +63,7 @@ export async function handleApiRequest(app, req, res, { secureCookie = false, tr
         if (req.headers['x-requested-with'] !== 'morecash') return send(403, 'application/json', JSON.stringify({ error: 'CSRF' }));
         if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return send(415, 'application/json', JSON.stringify({ error: 'JSON_REQUIRED' }));
       }
-      const body = req.method === 'GET' ? {} : await readBody(req, url.pathname === '/api/admin/inventory/scan' ? MAX_SCAN_BODY : MAX_BODY);
+      const body = req.method === 'GET' ? {} : await readBody(req, /\/(inventory\/scan|menu\/scan|menu-scan)$/.test(url.pathname) ? MAX_SCAN_BODY : MAX_BODY);
       const ip = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress : req.socket.remoteAddress;
       const result = await app.handle({
         method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body,

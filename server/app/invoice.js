@@ -71,3 +71,56 @@ export function createInvoiceReader({ apiKey, model = INVOICE_MODEL }) {
     }
   };
 }
+
+// ---------------------------------------------------------------- قراءة صورة منيو مطبوع (نفس الطريقة)
+const MENU_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['rows'],
+  properties: {
+    rows: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['category', 'name', 'size', 'price'],
+        properties: {
+          category: { type: ['string', 'null'], description: 'عنوان القسم الذي يقع تحته الصنف في المنيو' },
+          name: { type: 'string', description: 'اسم الصنف كما كُتب' },
+          size: { type: ['string', 'null'], description: 'الحجم إن كان للصنف أكثر من سعر (صغير، وسط، كبير، أو كما كُتب)' },
+          price: { type: 'number', description: 'السعر بالدينار العراقي' },
+        },
+      },
+    },
+  },
+};
+
+const MENU_SYSTEM = `أنت مساعد إدخال قائمة طعام لمقهى في العراق. تقرأ صورة منيو (مطبوع أو مكتوب، بالعربية أو الإنجليزية) وتستخرج كل صنف وسعره.
+- سطر لكل حجم: إن كان للصنف عدة أسعار (صغير/وسط/كبير أو أعمدة أحجام) فاكتب سطراً لكل حجم بنفس الاسم وحجمه في size.
+- الأسعار بالدينار العراقي أعداداً صحيحة. إن كُتبت بالآلاف (مثل "4" أو "3.5" والمنيو بالألف) فحوّلها إلى دنانير (4000، 3500).
+- category هو عنوان القسم في المنيو (مشروبات ساخنة، حلويات…)، أو null إن لم يوجد.
+- لا تخترع أصنافاً أو أسعاراً غير مكتوبة. صنف بلا سعر واضح لا تكتبه. إن لم تكن الصورة منيو فأعد قائمة فارغة.`;
+
+export function createMenuReader({ apiKey, model = INVOICE_MODEL }) {
+  const client = new Anthropic({ apiKey, timeout: 25_000, maxRetries: 1 });
+  return async function readMenu({ image, mediaType }) {
+    const response = await client.beta.messages.create({
+      model,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: MENU_SCHEMA } },
+      system: MENU_SYSTEM,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
+          { type: 'text', text: 'استخرج أصناف هذا المنيو وأسعارها.' },
+        ],
+      }],
+    });
+    if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') throw Object.assign(new Error(response.stop_reason), { code: 'SCAN_FAILED' });
+    const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    try { return JSON.parse(text); } catch { throw Object.assign(new Error('bad json'), { code: 'SCAN_FAILED' }); }
+  };
+}

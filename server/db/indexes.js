@@ -54,6 +54,7 @@ export async function ensureIndexes(db) {
     ix('modifiers', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('discounts', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('items', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
+    ix('menu_imports', t({ clientId: 1 }), { unique: true, name: 'uniq_client_id' }),
     ix('variants', t({ itemId: 1 }), { name: 'by_item' }),
     ix('variants', t({ sku: 1 }), { unique: true, name: 'uniq_sku', partialFilterExpression: { sku: { $type: 'string' } } }),
     ix('employees', t({ pinLookup: 1 }), { unique: true, name: 'uniq_active_pin', partialFilterExpression: { active: true } }),

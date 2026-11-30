@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { connectDb } from './db/connect.js';
 import { createPlatform } from './app/platform.js';
-import { createInvoiceReader } from './app/invoice.js';
+import { createInvoiceReader, createMenuReader } from './app/invoice.js';
 import { createHttpServer } from './http.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,7 +39,8 @@ async function main() {
 
   const { db, kind, close } = await connectDb({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB ?? 'morecash', memoryFile: env.MONGODB_URI ? null : dataFile });
   const readInvoice = env.ANTHROPIC_API_KEY ? createInvoiceReader({ apiKey: env.ANTHROPIC_API_KEY }) : null;
-  const app = createPlatform({ db, newId: randomUUID, pepper: env.PIN_PEPPER || null, readInvoice, admins: (env.PLATFORM_ADMINS ?? '').split(','), support: env.SUPPORT_WHATSAPP || null, adminReset: env.PLATFORM_RESET_PASSWORD || null,
+  const readMenu = env.ANTHROPIC_API_KEY ? createMenuReader({ apiKey: env.ANTHROPIC_API_KEY }) : null;
+  const app = createPlatform({ db, newId: randomUUID, pepper: env.PIN_PEPPER || null, readInvoice, readMenu, admins: (env.PLATFORM_ADMINS ?? '').split(','), support: env.SUPPORT_WHATSAPP || null, adminReset: env.PLATFORM_RESET_PASSWORD || null,
     // كل حساب جديد ينتظر موافقتك: مفعّل افتراضياً مع MongoDB (الإنتاج)، ومعطّل للتطوير المحلي بالملف؛ REQUIRE_APPROVAL يفرض أحدهما
     approval: env.REQUIRE_APPROVAL ? env.REQUIRE_APPROVAL === 'true' : Boolean(env.MONGODB_URI) });
 

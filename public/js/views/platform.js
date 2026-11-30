@@ -4,6 +4,7 @@ import { dateTime, esc, localDate } from '../../../shared/format.js';
 import { get, post, put } from '../api.js';
 import { icon } from '../icons.js';
 import { busy, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
+import { openMenuImport } from './menu-import.js';
 
 const TZ = 180;
 const P = () => state.platform ?? (state.platform = { me: undefined, list: null, search: '', tab: 'overview', filter: 'all' });
@@ -293,9 +294,20 @@ export const modals = {
       <div class="row wrap" style="margin-top:8px">
         <button class="btn" data-action="pf-backup" data-id="${r.id}">${icon('download', 'sm')} نسخة احتياطية</button>
         <button class="btn" data-action="platform-reset" data-id="${r.id}">كلمة مرور مؤقتة</button>
+        <button class="btn" data-action="pf-menu" data-id="${r.id}">${icon('cup', 'sm')} ربط المنيو</button>
         ${!r.branchOf && !r.subscription?.unlimited && ['active', 'trial'].includes(r.subscription?.status) ? `<button class="btn danger" data-action="pf-stop" data-id="${r.id}">إيقاف الاشتراك الآن</button>` : ''}
-        ${r.disabled ? `<button class="btn" data-action="platform-enable" data-id="${r.id}">إلغاء حظر المقهى</button>` : `<button class="btn ghost danger" data-action="platform-disable" data-id="${r.id}">حظر المقهى كلياً</button>`}</div>
-      <p class="muted small" style="margin:0">إيقاف الاشتراك: يقرأ تقاريره ولا يبيع حتى التجديد. الحظر: لا دخول إطلاقاً.</p></div>` });
+        ${r.disabled ? `<button class="btn" data-action="platform-enable" data-id="${r.id}">إلغاء حظر المقهى</button><button class="btn danger solid" data-action="pf-delete" data-id="${r.id}">${icon('trash', 'sm')} حذف نهائياً</button>` : `<button class="btn ghost danger" data-action="platform-disable" data-id="${r.id}">حظر المقهى كلياً</button>`}</div>
+      <p class="muted small" style="margin:0">إيقاف الاشتراك: يقرأ تقاريره ولا يبيع حتى التجديد. الحظر: لا دخول إطلاقاً. الحذف النهائي (للحسابات التجريبية): متاح بعد الحظر فقط.</p></div>` });
+  },
+  'pf-delete'(s) {
+    const r = P().list?.rows.find((x) => x.id === s.modal.id);
+    if (!r) return '';
+    const branches = (P().list?.rows ?? []).filter((x) => x.branchOf === r.id);
+    return modalFrame({ title: `حذف ${r.name} نهائياً`, body: `<form class="stack" data-form="pf-delete-submit">
+      <p style="margin:0">يُحذف المقهى وكل بياناته${r.branchOf ? '' : ` وحساب <b dir="ltr">${esc(r.email ?? '')}</b>${branches.length ? ` و${branches.length} فرع` : ''}`}: المبيعات، الأصناف، الموظفون، الأجهزة. <b>لا يمكن التراجع.</b></p>
+      <p class="muted small" style="margin:0">نزّل نسخة احتياطية أولاً إن احتجت البيانات.</p>
+      ${field(`اكتب اسم المقهى للتأكيد: «${esc(r.name)}»`, '<input name="confirm" id="pf-del-confirm" required autocomplete="off">')}
+      <button class="btn danger solid lg" type="submit" ${s.busy ? 'disabled' : ''}>${icon('trash', 'sm')} حذف نهائياً</button></form>` });
   },
   'pf-image'(s) {
     return modalFrame({ title: 'صورة الوصل', cls: 'wide', body: s.modal.src ? `<img src="${s.modal.src}" alt="وصل التحويل" style="max-width:100%;border-radius:12px">` : '<p class="muted">جارٍ التحميل…</p>' });
@@ -367,6 +379,18 @@ on({
     await enterPlatform();
   }),
   'pf-more': (el) => openModal({ type: 'pf-more', id: el.dataset.id }),
+  'pf-menu': (el) => {
+    const r = P().list?.rows.find((x) => x.id === el.dataset.id);
+    if (r) openMenuImport({ kind: 'platform', tenantId: r.id, shopName: r.name });
+  },
+  'pf-delete': (el) => openModal({ type: 'pf-delete', id: el.dataset.id }),
+  'pf-delete-submit': (_el, _e, d) => busy(async () => {
+    const id = state.modal.id;
+    const r = await post(`/api/platform/shops/${encodeURIComponent(id)}/delete`, { confirm: d.confirm });
+    state.modal = null;
+    toast(`حُذف ${r.shops.join('، ')}`, 'ok');
+    await enterPlatform();
+  }),
   'pf-stop': (el) => busy(async () => {
     const p = P();
     if (p.confirmStop !== el.dataset.id) { p.confirmStop = el.dataset.id; toast('اضغط مرة أخرى لإيقاف الاشتراك الآن'); return; }

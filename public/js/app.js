@@ -15,10 +15,11 @@ import * as kiosk from './views/kiosk.js';
 import * as subscription from './views/subscription.js';
 import * as site from './views/site.js';
 import * as qrGuest from './views/qr-guest.js';
+import * as menuImport from './views/menu-import.js';
 import { mark } from './brand.js';
 import { flushSales, initOffline, rememberSession, savedSession } from './offline.js';
 
-const modules = [pos, receipts, ops, admin, account, platform, cancel, hr, kiosk, subscription];
+const modules = [pos, receipts, ops, admin, account, platform, cancel, hr, kiosk, subscription, menuImport];
 const routes = Object.assign({}, ...modules.map((m) => m.routes ?? {}));
 const modals = Object.assign({}, ...modules.map((m) => m.modals ?? {}));
 

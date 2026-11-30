@@ -1,7 +1,8 @@
 // الكتالوج: التصنيفات، الأصناف وأحجامها (variants)، الإضافات، الخصومات.
 // الحذف منطقي (active:false) حتى تبقى الإيصالات القديمة والتقارير سليمة.
 import { parseMilli } from '../../shared/calc.js';
-import { COLORS, audit, bad, conflict, id as checkId, int, isDup, notFound, oneOf, out, requirePerm, str } from './core.js';
+import { MAX_MENU_ROWS, groupMenu } from '../../shared/menu-import.js';
+import { AppError, COLORS, audit, bad, conflict, id as checkId, int, isDup, notFound, oneOf, out, requirePerm, str } from './core.js';
 
 const MAX_VARIANTS = 8;
 
@@ -228,6 +229,76 @@ export function createCatalog(ctx) {
     }, 'NAME_OR_SKU_IN_USE');
   }
 
+  // ---------------------------------------------------------------- استيراد منيو جاهز
+  /**
+   * أسطر {category, name, size, price, cost} (من لصق إكسل/نص أو قراءة صورة المنيو، بعد مراجعة المستخدم)
+   * → تصنيفات وأصناف بأحجامها. الصنف الموجود بنفس الاسم يُترك كما هو (لا يُكرَّر ولا تتغير أسعاره).
+   * clientId: إعادة الإرسال ترجع نفس النتيجة.
+   */
+  async function importMenu(actor, input = {}) {
+    requirePerm(actor, 'admin.catalog');
+    const clientId = checkId(input.clientId, 'clientId');
+    const done = await C('menu_imports').findOne({ clientId });
+    if (done) return done.result;
+    if (!Array.isArray(input.rows) || !input.rows.length || input.rows.length > MAX_MENU_ROWS) throw bad('INVALID_LIST', 'rows');
+    const rows = input.rows.map((r, i) => ({
+      category: str(r?.category ?? null, { field: `rows.${i + 1}.category`, max: 40, optional: true }),
+      name: str(r?.name, { field: `rows.${i + 1}.name`, min: 1, max: 50 }),
+      size: str(r?.size ?? '', { field: `rows.${i + 1}.size`, max: 30 }),
+      price: int(r?.price, { field: `rows.${i + 1}.price`, max: 100_000_000 }),
+      cost: r?.cost === null || r?.cost === undefined || r?.cost === '' ? null : int(r.cost, { field: `rows.${i + 1}.cost`, max: 100_000_000 }),
+    }));
+    const items = groupMenu(rows);
+    if (items.some((it) => it.variants.length > MAX_VARIANTS)) throw bad('TOO_MANY_SIZES', items.find((it) => it.variants.length > MAX_VARIANTS).name);
+
+    const norm = (x) => String(x ?? '').trim().toLowerCase();
+    const cats = await C('categories').find({}).toArray();
+    const catByName = new Map(cats.filter((c) => c.active !== false).map((c) => [norm(c.name), c]));
+    const existing = new Set((await C('items').find({ active: { $ne: false } }).project({ name: 1 }).toArray()).map((i) => norm(i.name)));
+    let sort = cats.reduce((m, c) => Math.max(m, c.sort ?? 0), 0);
+    const palette = COLORS.filter((c) => c !== 'gray');
+    const result = { categoriesCreated: 0, itemsCreated: 0, skipped: [] };
+    for (const it of items) {
+      if (existing.has(norm(it.name))) { result.skipped.push(it.name); continue; }
+      let cat = it.category ? catByName.get(norm(it.category)) : null;
+      if (it.category && !cat) {
+        cat = await saveCategory(actor, { name: it.category, color: palette[catByName.size % palette.length] ?? 'olive', sort: ++sort });
+        cat = { _id: cat.id, ...cat };
+        catByName.set(norm(it.category), cat);
+        result.categoriesCreated += 1;
+      }
+      try {
+        await saveItem(actor, { name: it.name, categoryId: cat?._id ?? null, color: cat?.color ?? 'olive',
+          variants: it.variants.map((v) => ({ name: v.name, price: v.price, costMilli: v.cost ? v.cost * 1000 : 0 })) });
+        existing.add(norm(it.name));
+        result.itemsCreated += 1;
+      } catch (e) {
+        if (e instanceof AppError && e.code === 'NAME_OR_SKU_IN_USE') { result.skipped.push(it.name); continue; }
+        throw e;
+      }
+    }
+    await audit({ ...ctx, actor }, 'menu.import', { items: result.itemsCreated, categories: result.categoriesCreated, skipped: result.skipped.length });
+    try { await C('menu_imports').insertOne({ _id: newId(), clientId, result, at: now(), by: actor.name }); } catch (e) { if (!isDup(e)) throw e; }
+    return result;
+  }
+
+  /** قراءة صورة منيو مطبوع: تُعاد الأسطر للمراجعة فقط، لا يُكتب شيء هنا */
+  async function scanMenu(actor, input = {}) {
+    requirePerm(actor, 'admin.catalog');
+    if (!ctx.readMenu) throw new AppError(503, 'SCAN_NOT_CONFIGURED');
+    const mediaType = oneOf(input.mediaType, ['image/jpeg', 'image/png', 'image/webp'], 'mediaType');
+    if (typeof input.image !== 'string' || input.image.length < 100 || input.image.length > 4_500_000 || !/^[A-Za-z0-9+/=]+$/.test(input.image)) throw bad('INVALID_IMAGE');
+    let r;
+    try { r = await ctx.readMenu({ image: input.image, mediaType }); } catch (e) {
+      ctx.log?.error?.(e);
+      throw new AppError(502, 'SCAN_FAILED');
+    }
+    const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    const rows = (Array.isArray(r?.rows) ? r.rows : []).slice(0, MAX_MENU_ROWS).filter((x) => x && typeof x.name === 'string' && x.name.trim() && ok(x.price))
+      .map((x) => ({ category: x.category ? String(x.category).trim().slice(0, 40) : null, name: x.name.trim().slice(0, 50), size: x.size ? String(x.size).trim().slice(0, 30) : '', price: Math.round(x.price), cost: null }));
+    return { rows };
+  }
+
   async function getItem(itemId) {
     const item = await C('items').findOne({ _id: checkId(itemId) });
     if (!item) throw notFound();
@@ -318,5 +389,5 @@ export function createCatalog(ctx) {
     return Object.fromEntries(rows.map((r) => [r._id, { v: r.v, src: `data:${r.mediaType};base64,${r.data}` }]));
   }
 
-  return { saveCategory, listCategories, saveModifier, listModifiers, saveDiscount, listDiscounts, saveItem, getItem, listItems, archive, posCatalog, setImage, removeImage, images, saveFloor };
+  return { saveCategory, listCategories, saveModifier, listModifiers, saveDiscount, listDiscounts, saveItem, importMenu, scanMenu, getItem, listItems, archive, posCatalog, setImage, removeImage, images, saveFloor };
 }

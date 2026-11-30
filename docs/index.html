@@ -1212,6 +1212,18 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .tc-tip span b { color: var(--ink); }
 @media (max-width: 600px) { .tc-ax { font-size: 28px; } .tc-avg-l, .tc-best { font-size: 26px; } .tc-tip { min-width: 150px; font-size: .8rem; } }
 
+/* ---------------------------------------------------------------- استيراد المنيو */
+.mi { display: grid; gap: 10px; }
+.mi-src { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi textarea { width: 100%; min-height: 170px; font: inherit; line-height: 1.7; resize: vertical; }
+.mi-prev { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface-2); }
+.mi-cat > b { display: block; margin-bottom: 4px; color: var(--heading); }
+.mi-item { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dashed rgba(0,0,0,.08); font-size: .95rem; }
+.mi-item:last-child { border-bottom: 0; }
+.mi-item .num { white-space: nowrap; color: var(--muted); }
+.mi-help { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .92rem; }
+.mi-help span { flex: 1; }
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -1672,6 +1684,7 @@ async function ensureIndexes(db) {
     ix('modifiers', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('discounts', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('items', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
+    ix('menu_imports', t({ clientId: 1 }), { unique: true, name: 'uniq_client_id' }),
     ix('variants', t({ itemId: 1 }), { name: 'by_item' }),
     ix('variants', t({ sku: 1 }), { unique: true, name: 'uniq_sku', partialFilterExpression: { sku: { $type: 'string' } } }),
     ix('employees', t({ pinLookup: 1 }), { unique: true, name: 'uniq_active_pin', partialFilterExpression: { active: true } }),
@@ -2682,12 +2695,166 @@ function createSettings(ctx) {
 return { createAuth, publicEmployee, settingsKeys, createSettings };
 })();
 
+// ---- shared/menu-import.js
+const __m_shared_menu_import_js = await (async () => {
+
+// قراءة منيو مقهى من نص ملصوق (من إكسل/جوجل شيت، CSV، أو منيو مكتوب سطراً سطراً) إلى أسطر موحّدة،
+// ثم تجميعها أصنافاً بأحجامها. يعمل في المتصفح (معاينة قبل الاستيراد) وفي الخادم (التحقق والاستيراد).
+//
+// الصيغ المقبولة:
+//   أعمدة (Tab أو فاصلة أو ;): [التصنيف] الصنف [الحجم] السعر [التكلفة] — مع سطر عناوين اختياري يحدد الترتيب
+//   نص حر:  سطر بلا رقم = اسم تصنيف، و«لاتيه 4000» أو «لاتيه - كبير 4,500» أو «لاتيه 3000 / 4000 / 5000» (صغير/وسط/كبير)
+// الأسعار المكتوبة بالآلاف («4» أو «3.5» أو «4 الف») تُحوَّل إلى دنانير.
+
+const MAX_MENU_ROWS = 400;
+const SIZES3 = ['صغير', 'وسط', 'كبير'];
+const SIZES2 = ['صغير', 'كبير'];
+
+const HEAD = {
+  category: /^(التصنيف|تصنيف|القسم|قسم|الفئة|category|section|group)$/i,
+  name: /^(الصنف|صنف|الاسم|اسم|المنتج|item|name|product)$/i,
+  size: /^(الحجم|حجم|size|variant)$/i,
+  price: /^(السعر|سعر|price|سعر البيع)$/i,
+  cost: /^(التكلفة|تكلفة|الكلفة|cost)$/i,
+};
+
+/** أرقام عربية/فارسية → لاتينية، وفواصل عربية → لاتينية */
+function latinDigits(s) {
+  return String(s ?? '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/٬/g, ',').replace(/٫/g, '.');
+}
+
+/** «3,500» → 3500، «3.500» → 3500، «3.5» → 3.5 (بالآلاف لاحقاً)، «4 الف» → 4000 */
+function parsePrice(raw) {
+  let s = latinDigits(raw).trim();
+  const k = /(الف|ألف|آلاف|k)\s*$/i.test(s);
+  s = s.replace(/(د\.?\s*ع\.?|دينار|iqd|الف|ألف|آلاف|k)/gi, '').trim();
+  if (!/^\d[\d,.\s]*$/.test(s)) return null;
+  s = s.replace(/\s/g, '');
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, ''); // فاصل آلاف
+  else s = s.replace(/,/g, '.');
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return k ? n * 1000 : n;
+}
+
+const clean = (s) => String(s ?? '').replace(/[‎‏‪-‮]/g, '').replace(/\s+/g, ' ').trim();
+const cut = (s, n) => clean(s).slice(0, n);
+
+function splitCells(line) {
+  if (line.includes('\t')) return line.split('\t');
+  if (line.includes(';')) return line.split(';');
+  // CSV بسيط مع علامات اقتباس
+  const out = []; let cur = ''; let q = false;
+  for (const ch of line) {
+    if (ch === '"') q = !q;
+    else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/**
+ * @returns {{ rows: {category:string|null,name:string,size:string,price:number,cost:number|null}[], skipped: number[], thousands: boolean }}
+ * skipped = أرقام الأسطر التي لم تُفهم (تبدأ من 1)
+ */
+function parseMenuText(text) {
+  const lines = latinDigits(text).replace(/\r/g, '').split('\n');
+  const rows = []; const skipped = [];
+  let category = null;
+  let cols = null; // ترتيب الأعمدة من سطر العناوين
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.replace(/^﻿/, '');
+    if (!clean(line)) return;
+    // فاصلة بين أرقام («3,500») فاصل آلاف وليست عموداً
+    const csv = line.includes(',') && !/\d,\d{3}\b/.test(line.replace(/"[^"]*"/g, ''));
+    const tabular = line.includes('\t') || line.includes(';') || csv;
+    if (tabular) {
+      const cells = splitCells(line).map(clean);
+      if (!cols && cells.some((c) => HEAD.price.test(c)) && cells.some((c) => HEAD.name.test(c))) {
+        cols = {};
+        cells.forEach((c, i) => { for (const [k, re] of Object.entries(HEAD)) if (re.test(c)) cols[k] = i; });
+        return;
+      }
+      const filled = cells.filter(Boolean);
+      const map = cols ?? (() => {
+        // بلا عناوين: السعر أول خانة رقمية من اليمين في ترتيب الكتابة، وما قبلها تصنيف/صنف/حجم حسب العدد
+        const n = filled.length;
+        return n <= 2 ? { name: 0, price: 1 } : n === 3 ? { category: 0, name: 1, price: 2 } : n === 4 ? { category: 0, name: 1, size: 2, price: 3 } : { category: 0, name: 1, size: 2, price: 3, cost: 4 };
+      })();
+      const src = cols ? cells : filled;
+      const price = parsePrice(src[map.price]);
+      const name = cut(src[map.name], 50);
+      if (!name || price === null) {
+        // سطر فيه اسم فقط = عنوان تصنيف
+        if (filled.length === 1 && parsePrice(filled[0]) === null) { category = cut(filled[0], 40); return; }
+        skipped.push(idx + 1); return;
+      }
+      const cat = map.category !== undefined ? cut(src[map.category], 40) : '';
+      if (cat) category = cat;
+      const cost = map.cost !== undefined ? parsePrice(src[map.cost]) : null;
+      rows.push({ category: cat || category, name, size: map.size !== undefined ? cut(src[map.size], 30) : '', price, cost });
+      return;
+    }
+    // نص حر
+    const s = clean(line).replace(/^[-•*·▪●◦]+\s*/, '');
+    const m = /^(.*?[^\d\s.,/:\-–—…])\s*[:.\-–—…]*\s*((?:\d[\d,.]*\s*(?:الف|ألف|k)?\s*(?:د\.?\s*ع\.?|دينار|iqd)?\s*[/|\\-]?\s*){1,3})$/i.exec(s);
+    if (!m) {
+      if (!/\d/.test(s) && s.length <= 40) { category = s.replace(/[:：]\s*$/, ''); return; }
+      skipped.push(idx + 1); return;
+    }
+    const prices = m[2].split(/[/|\\]|\s+-\s+|\s{1,}(?=\d)/).map(parsePrice).filter((p) => p !== null);
+    if (!prices.length) { skipped.push(idx + 1); return; }
+    let [name, size = ''] = m[1].split(/\s+[-–—/|]\s+/);
+    name = cut(name, 50); size = cut(size, 30);
+    if (!name) { skipped.push(idx + 1); return; }
+    if (prices.length === 1) rows.push({ category, name, size, price: prices[0], cost: null });
+    else {
+      const names = prices.length === 2 ? SIZES2 : SIZES3;
+      prices.forEach((p, i) => rows.push({ category, name, size: names[i], price: p, cost: null }));
+    }
+  });
+  // كل الأسعار أقل من 1000 = مكتوبة بالآلاف (منيو «4» تعني 4,000)
+  const thousands = rows.length > 0 && rows.every((r) => r.price < 1000);
+  for (const r of rows) {
+    if (thousands) { r.price *= 1000; if (r.cost !== null) r.cost *= 1000; }
+    r.price = Math.round(r.price);
+    if (r.cost !== null) r.cost = Math.round(r.cost);
+  }
+  return { rows: rows.slice(0, MAX_MENU_ROWS), skipped, thousands };
+}
+
+/** تجميع الأسطر أصنافاً: نفس الاسم (ونفس التصنيف) = صنف واحد بأحجامه */
+function groupMenu(rows) {
+  const items = new Map();
+  for (const r of rows) {
+    const key = `${(r.category ?? '').toLowerCase()}|${r.name.toLowerCase()}`;
+    let it = items.get(key);
+    if (!it) { it = { category: r.category || null, name: r.name, variants: [] }; items.set(key, it); }
+    const size = r.size || '';
+    if (it.variants.some((v) => v.name === size)) continue; // حجم مكرر: الأول يبقى
+    it.variants.push({ name: size, price: r.price, cost: r.cost ?? null });
+  }
+  for (const it of items.values()) {
+    // صنف بأكثر من حجم: الحجم بلا اسم يُسمّى «عادي»
+    if (it.variants.length > 1) it.variants.forEach((v) => { if (!v.name) v.name = 'عادي'; });
+  }
+  return [...items.values()];
+}
+
+return { MAX_MENU_ROWS, latinDigits, parsePrice, parseMenuText, groupMenu };
+})();
+
 // ---- server/app/catalog.js
 const __m_server_app_catalog_js = await (async () => {
 const { parseMilli } = __m_shared_calc_js;
-const { COLORS, audit, bad, conflict, id: checkId, int, isDup, notFound, oneOf, out, requirePerm, str } = __m_server_app_core_js;
+const { MAX_MENU_ROWS, groupMenu } = __m_shared_menu_import_js;
+const { AppError, COLORS, audit, bad, conflict, id: checkId, int, isDup, notFound, oneOf, out, requirePerm, str } = __m_server_app_core_js;
 // الكتالوج: التصنيفات، الأصناف وأحجامها (variants)، الإضافات، الخصومات.
 // الحذف منطقي (active:false) حتى تبقى الإيصالات القديمة والتقارير سليمة.
+
 
 
 
@@ -2916,6 +3083,76 @@ function createCatalog(ctx) {
     }, 'NAME_OR_SKU_IN_USE');
   }
 
+  // ---------------------------------------------------------------- استيراد منيو جاهز
+  /**
+   * أسطر {category, name, size, price, cost} (من لصق إكسل/نص أو قراءة صورة المنيو، بعد مراجعة المستخدم)
+   * → تصنيفات وأصناف بأحجامها. الصنف الموجود بنفس الاسم يُترك كما هو (لا يُكرَّر ولا تتغير أسعاره).
+   * clientId: إعادة الإرسال ترجع نفس النتيجة.
+   */
+  async function importMenu(actor, input = {}) {
+    requirePerm(actor, 'admin.catalog');
+    const clientId = checkId(input.clientId, 'clientId');
+    const done = await C('menu_imports').findOne({ clientId });
+    if (done) return done.result;
+    if (!Array.isArray(input.rows) || !input.rows.length || input.rows.length > MAX_MENU_ROWS) throw bad('INVALID_LIST', 'rows');
+    const rows = input.rows.map((r, i) => ({
+      category: str(r?.category ?? null, { field: `rows.${i + 1}.category`, max: 40, optional: true }),
+      name: str(r?.name, { field: `rows.${i + 1}.name`, min: 1, max: 50 }),
+      size: str(r?.size ?? '', { field: `rows.${i + 1}.size`, max: 30 }),
+      price: int(r?.price, { field: `rows.${i + 1}.price`, max: 100_000_000 }),
+      cost: r?.cost === null || r?.cost === undefined || r?.cost === '' ? null : int(r.cost, { field: `rows.${i + 1}.cost`, max: 100_000_000 }),
+    }));
+    const items = groupMenu(rows);
+    if (items.some((it) => it.variants.length > MAX_VARIANTS)) throw bad('TOO_MANY_SIZES', items.find((it) => it.variants.length > MAX_VARIANTS).name);
+
+    const norm = (x) => String(x ?? '').trim().toLowerCase();
+    const cats = await C('categories').find({}).toArray();
+    const catByName = new Map(cats.filter((c) => c.active !== false).map((c) => [norm(c.name), c]));
+    const existing = new Set((await C('items').find({ active: { $ne: false } }).project({ name: 1 }).toArray()).map((i) => norm(i.name)));
+    let sort = cats.reduce((m, c) => Math.max(m, c.sort ?? 0), 0);
+    const palette = COLORS.filter((c) => c !== 'gray');
+    const result = { categoriesCreated: 0, itemsCreated: 0, skipped: [] };
+    for (const it of items) {
+      if (existing.has(norm(it.name))) { result.skipped.push(it.name); continue; }
+      let cat = it.category ? catByName.get(norm(it.category)) : null;
+      if (it.category && !cat) {
+        cat = await saveCategory(actor, { name: it.category, color: palette[catByName.size % palette.length] ?? 'olive', sort: ++sort });
+        cat = { _id: cat.id, ...cat };
+        catByName.set(norm(it.category), cat);
+        result.categoriesCreated += 1;
+      }
+      try {
+        await saveItem(actor, { name: it.name, categoryId: cat?._id ?? null, color: cat?.color ?? 'olive',
+          variants: it.variants.map((v) => ({ name: v.name, price: v.price, costMilli: v.cost ? v.cost * 1000 : 0 })) });
+        existing.add(norm(it.name));
+        result.itemsCreated += 1;
+      } catch (e) {
+        if (e instanceof AppError && e.code === 'NAME_OR_SKU_IN_USE') { result.skipped.push(it.name); continue; }
+        throw e;
+      }
+    }
+    await audit({ ...ctx, actor }, 'menu.import', { items: result.itemsCreated, categories: result.categoriesCreated, skipped: result.skipped.length });
+    try { await C('menu_imports').insertOne({ _id: newId(), clientId, result, at: now(), by: actor.name }); } catch (e) { if (!isDup(e)) throw e; }
+    return result;
+  }
+
+  /** قراءة صورة منيو مطبوع: تُعاد الأسطر للمراجعة فقط، لا يُكتب شيء هنا */
+  async function scanMenu(actor, input = {}) {
+    requirePerm(actor, 'admin.catalog');
+    if (!ctx.readMenu) throw new AppError(503, 'SCAN_NOT_CONFIGURED');
+    const mediaType = oneOf(input.mediaType, ['image/jpeg', 'image/png', 'image/webp'], 'mediaType');
+    if (typeof input.image !== 'string' || input.image.length < 100 || input.image.length > 4_500_000 || !/^[A-Za-z0-9+/=]+$/.test(input.image)) throw bad('INVALID_IMAGE');
+    let r;
+    try { r = await ctx.readMenu({ image: input.image, mediaType }); } catch (e) {
+      ctx.log?.error?.(e);
+      throw new AppError(502, 'SCAN_FAILED');
+    }
+    const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    const rows = (Array.isArray(r?.rows) ? r.rows : []).slice(0, MAX_MENU_ROWS).filter((x) => x && typeof x.name === 'string' && x.name.trim() && ok(x.price))
+      .map((x) => ({ category: x.category ? String(x.category).trim().slice(0, 40) : null, name: x.name.trim().slice(0, 50), size: x.size ? String(x.size).trim().slice(0, 30) : '', price: Math.round(x.price), cost: null }));
+    return { rows };
+  }
+
   async function getItem(itemId) {
     const item = await C('items').findOne({ _id: checkId(itemId) });
     if (!item) throw notFound();
@@ -3006,7 +3243,7 @@ function createCatalog(ctx) {
     return Object.fromEntries(rows.map((r) => [r._id, { v: r.v, src: `data:${r.mediaType};base64,${r.data}` }]));
   }
 
-  return { saveCategory, listCategories, saveModifier, listModifiers, saveDiscount, listDiscounts, saveItem, getItem, listItems, archive, posCatalog, setImage, removeImage, images, saveFloor };
+  return { saveCategory, listCategories, saveModifier, listModifiers, saveDiscount, listDiscounts, saveItem, importMenu, scanMenu, getItem, listItems, archive, posCatalog, setImage, removeImage, images, saveFloor };
 }
 
 return { createCatalog };
@@ -5422,8 +5659,8 @@ const { createQr } = __m_server_app_qr_js;
 
 
 
-function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null }) {
-  const ctx = { db, now, newId, pepper, log, readInvoice };
+function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null }) {
+  const ctx = { db, now, newId, pepper, log, readInvoice, readMenu };
   ctx.inventory = createInventory(ctx);
   ctx.shifts = createShifts(ctx);
   ctx.expenses = createExpenses(ctx);
@@ -5528,6 +5765,8 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
     ['GET', '/api/admin/items', async (actor) => { requireCatalog(actor); return catalog.listItems({ includeInactive: false }); }],
     ['POST', '/api/admin/items', (actor, req) => catalog.saveItem(actor, req.body)],
     ['DELETE', '/api/admin/items/:id', (actor, req, p) => catalog.archive(actor, 'items', p.id)],
+    ['POST', '/api/admin/menu/import', (actor, req) => catalog.importMenu(actor, req.body)],
+    ['POST', '/api/admin/menu/scan', (actor, req) => catalog.scanMenu(actor, req.body)],
     ['POST', '/api/admin/items/:id/image', (actor, req, p) => catalog.setImage(actor, p.id, req.body)],
     ['DELETE', '/api/admin/items/:id/image', (actor, req, p) => catalog.removeImage(actor, p.id)],
     ['GET', '/api/pos/images', async (actor) => {
@@ -5712,7 +5951,7 @@ const { hashPassword, randomToken, sha256, verifyPassword } = __m_server_app_sec
 const SESSION_HOURS = 4;
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
-function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null }) {
+function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null, shopApp = null }) {
   const allowed = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
   const sessions = () => db.collection('platform_sessions');
   const hashOpts = passwordIterations ? { iterations: passwordIterations } : undefined;
@@ -5818,6 +6057,51 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
     return { format: 'morecash-backup', version: 1, exportedAt: now(), tenant: { id: t._id, name: t.name, createdAt: t.createdAt }, data };
   }
 
+  // ---------------------------------------------------------------- ربط منيو المقهى (عن طريق الدعم)
+  // الدعم يلصق منيو العميل أو يصوّره ويستورده في مقهاه مباشرة؛ يظهر في سجل عمليات المقهى باسم «الدعم الفني»
+  const supportActor = (admin) => ({ id: `platform:${admin.email}`, name: 'الدعم الفني', role: 'owner' });
+  async function shopCatalog(tenantId) {
+    const id = checkId(tenantId);
+    if (!shopApp || !(await db.collection('tenants').findOne({ _id: id }, { projection: { _id: 1 } }))) throw new AppError(404, 'NOT_FOUND');
+    return { id, catalog: (await shopApp(id)).ctx.services.catalog };
+  }
+
+  // ---------------------------------------------------------------- حذف مقهى نهائياً
+  // للحسابات التجريبية والمهجورة. شروط الأمان: الحظر أولاً، وكتابة اسم المقهى كما هو، ولا يُحذف حساب مزوّد.
+  // حذف المقهى الرئيسي يحذف الحساب وكل فروعه؛ حذف فرع يحذف الفرع فقط.
+  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'menu_imports', 'sub_requests'])];
+  async function deleteShop(tenantId, body, admin) {
+    const id = checkId(tenantId);
+    const t = await db.collection('tenants').findOne({ _id: id });
+    if (!t) throw new AppError(404, 'NOT_FOUND');
+    if (!t.disabled) throw new AppError(409, 'DISABLE_FIRST');
+    if (String(body?.confirm ?? '').trim() !== String(t.name).trim()) throw bad('CONFIRM_MISMATCH', 'confirm');
+    const acc = await db.collection('accounts').findOne({ tenantId: id }) ?? await db.collection('accounts').findOne({ branches: id });
+    if (acc && allowed.has(String(acc.email).toLowerCase())) throw new AppError(403, 'PROTECTED_ACCOUNT');
+    const main = acc && acc.tenantId === id;
+    const ids = main ? [id, ...(acc.branches ?? []).filter((b) => b !== id)] : [id];
+    const names = [];
+    for (const tid of ids) {
+      const tt = tid === id ? t : await db.collection('tenants').findOne({ _id: tid });
+      if (tt) names.push(tt.name);
+      for (const name of TENANT_DATA) await db.collection(name).deleteMany({ tenantId: tid });
+      await db.collection('leads').updateMany({ tenantId: tid }, { $set: { tenantId: null } });
+      await db.collection('tenants').deleteOne({ _id: tid });
+      onTenantChange(tid);
+    }
+    if (acc && main) {
+      await db.collection('devices').deleteMany({ accountId: acc._id });
+      await db.collection('sub_requests').deleteMany({ accountId: acc._id });
+      await db.collection('accounts').deleteOne({ _id: acc._id });
+      subs?.forget?.(acc._id);
+    } else if (acc) {
+      await db.collection('accounts').updateOne({ _id: acc._id }, { $pull: { branches: id } });
+    }
+    if (subs) await subs.audit(admin, 'shop.delete', { tenantId: id, shopName: t.name, email: acc?.email ?? null, shops: names });
+    log.warn?.(`platform: shop deleted ${id} by ${admin.email}`);
+    return { deleted: ids.length, shops: names, account: main ? acc.email : null };
+  }
+
   async function handle(req) {
     const key = `${req.method} ${req.path}`;
     if (key === 'POST /api/platform/login') {
@@ -5856,6 +6140,15 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
       if (rq && req.method === 'POST') return { status: 200, body: await subs.decide(admin, rq[1], req.body, rq[2] === 'approve') };
       const sb = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/subscription$/.exec(req.path);
       if (sb && req.method === 'POST') return { status: 200, body: await subs.setForTenant(admin, sb[1], req.body) };
+    }
+    const mi = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/(menu-import|menu-scan|delete)$/.exec(req.path);
+    if (mi && req.method === 'POST') {
+      if (mi[2] === 'delete') return { status: 200, body: await deleteShop(mi[1], req.body, admin) };
+      const { id, catalog } = await shopCatalog(mi[1]);
+      if (mi[2] === 'menu-scan') return { status: 200, body: await catalog.scanMenu(supportActor(admin), req.body) };
+      const r = await catalog.importMenu(supportActor(admin), req.body);
+      if (subs) await subs.audit(admin, 'shop.menu_import', { tenantId: id, items: r.itemsCreated, categories: r.categoriesCreated });
+      return { status: 200, body: r };
     }
     const bk = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/backup$/.exec(req.path);
     if (bk && req.method === 'GET') return { status: 200, body: await backup(bk[1], admin) };
@@ -6530,7 +6823,7 @@ async function matchPassword(pass, hash) {
   return false;
 }
 
-function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, admins = [], support = null, approval = false, adminReset = null } = {}) {
+function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, admins = [], support = null, approval = false, adminReset = null } = {}) {
   const adminSet = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
   const subs = createSubscriptions({ db, now, newId, admins: adminSet, enabled: approval });
   const leads = createLeads({ db, now, audit: subs.audit });
@@ -6551,7 +6844,7 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
       apps.delete(tenantId); apps.set(tenantId, entry); // الأحدث استخداماً في النهاية
       return entry;
     }
-    const app = createApp({ db: scopeDb(db, tenantId), now, newId, pepper, log: appLog(tenantId), readInvoice });
+    const app = createApp({ db: scopeDb(db, tenantId), now, newId, pepper, log: appLog(tenantId), readInvoice, readMenu });
     entry = { app, ready: app.start().catch((e) => log.error?.(e)) };
     apps.set(tenantId, entry);
     if (apps.size > MAX_CACHED_APPS) apps.delete(apps.keys().next().value);
@@ -6825,7 +7118,7 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
 
   // الإيقاف يسري فوراً على هذه النسخة من الخادم، وخلال 30 ثانية على غيرها
   const branches = createBranches({ db, now, newId, appFor, forgetApp: (id) => apps.delete(id) });
-  const platformAdmin = createPlatformAdmin({ db, now, newId, admins, passwordIterations, checkIp, failIp, onTenantChange: (id) => disabledCache.delete(id), log, subs, leads });
+  const platformAdmin = createPlatformAdmin({ db, now, newId, admins, passwordIterations, checkIp, failIp, onTenantChange: (id) => { disabledCache.delete(id); apps.delete(id); }, log, subs, leads, shopApp: appFor });
 
   return { handle, appFor };
 }
@@ -7277,6 +7570,10 @@ const ERRORS = {
   VARIANT_NOT_TRACKED: 'هذا الصنف لا يتتبع المخزون.',
   TOO_MANY_BRANCHES: 'وصلت للحد الأقصى من الفروع.',
   IDEMPOTENCY_KEY_REUSED: 'تعارض في إرسال العملية. حدّث الصفحة وحاول مجدداً.',
+  TOO_MANY_SIZES: 'صنف فيه أكثر من 8 أحجام.',
+  DISABLE_FIRST: 'احظر المقهى أولاً، ثم احذفه.',
+  CONFIRM_MISMATCH: 'الاسم المكتوب لا يطابق اسم المقهى.',
+  PROTECTED_ACCOUNT: 'هذا حساب المزوّد ولا يُحذف.',
   QR_ALREADY_DECIDED: 'قرّر كاشير آخر في هذا الطلب مسبقاً.',
   QR_EXPIRED: 'انتهت مهلة هذا الطلب (أكثر من 3 ساعات).',
   QR_TOO_MANY: 'طلبات معلّقة كثيرة. انتظر موافقة الكاشير.',
@@ -10694,6 +10991,156 @@ on({
 return { loadMe, clockButton, routes, enter, loadHr, hrPage, modals };
 })();
 
+// ---- public/js/views/menu-import.js
+const __m_public_js_views_menu_import_js = await (async () => {
+const { esc, money } = __m_shared_format_js;
+const { groupMenu, parseMenuText } = __m_shared_menu_import_js;
+const { get, post, uid } = __m_public_js_api_js;
+const { icon } = __m_public_js_icons_js;
+const { busy, fail, modalFrame, on, openModal, render, state, toast } = __m_public_js_ui_js;
+// ربط منيو المقهى بمور كاش: لصق المنيو (من إكسل/جوجل شيت أو نصاً)، أو ملف CSV، أو تصوير المنيو المطبوع،
+// ثم معاينة وتأكيد. نفس النافذة يستخدمها صاحب المقهى (الإدارة ← الأصناف) والدعم من لوحة المزوّد لمقهى عميل.
+// النص هو المصدر الوحيد: الصورة المقروءة تتحول نصاً قابلاً للتعديل قبل الاستيراد.
+
+
+
+
+
+
+const EXAMPLE = `القهوة الساخنة
+اسبريسو 3000
+لاتيه 3500 / 4500
+كابتشينو - كبير 5000
+الحلويات
+تشيز كيك 4000`;
+
+/** يفتح نافذة الاستيراد. target: {kind:'shop'} لمقهى الجهاز، أو {kind:'platform', tenantId, shopName} للدعم */
+async function openMenuImport(target = { kind: 'shop' }) {
+  openModal({ type: 'menu-import', target, text: '', clientId: uid(), scanning: false, support: null });
+  if (target.kind === 'shop') {
+    try { const s = await get('/api/support'); if (state.modal?.type === 'menu-import') { state.modal.support = s.whatsapp || null; render(); } } catch { /* بلا رقم دعم */ }
+  }
+}
+
+const urls = (t) => (t.kind === 'platform'
+  ? { scan: `/api/platform/shops/${encodeURIComponent(t.tenantId)}/menu-scan`, imp: `/api/platform/shops/${encodeURIComponent(t.tenantId)}/menu-import` }
+  : { scan: '/api/admin/menu/scan', imp: '/api/admin/menu/import' });
+
+/** أسطر مقروءة من صورة → نص بنفس صيغة اللصق (يعدّله المستخدم ثم يستورد) */
+function rowsToText(rows) {
+  let cat = null; const out = [];
+  for (const r of rows) {
+    if ((r.category ?? null) !== cat) { cat = r.category ?? null; if (cat) out.push(cat.replace(/\d/g, '')); }
+    out.push(`${r.name}${r.size ? ` - ${r.size}` : ''} ${r.price}`);
+  }
+  return out.join('\n');
+}
+
+function preview(m) {
+  const parsed = parseMenuText(m.text);
+  const items = groupMenu(parsed.rows);
+  return { parsed, items };
+}
+
+const modals = {
+  'menu-import'(s) {
+    const m = s.modal;
+    const { parsed, items } = preview(m);
+    const cats = [...new Set(items.map((i) => i.category ?? 'بلا تصنيف'))];
+    const plat = m.target.kind === 'platform';
+    const list = cats.map((c) => `<div class="mi-cat"><b>${esc(c)}</b>${items.filter((i) => (i.category ?? 'بلا تصنيف') === c).map((i) => `<div class="mi-item"><span>${esc(i.name)}</span><span class="num">${i.variants.map((v) => `${v.name ? `${esc(v.name)} ` : ''}${money(v.price, { symbol: false })}`).join(' · ')}</span></div>`).join('')}</div>`).join('');
+    const wa = m.support ? `https://wa.me/${m.support}?text=${encodeURIComponent(`مرحباً، أريد ربط منيو مقهى «${s.shop?.name ?? ''}» بمور كاش. أرفقت صور المنيو.`)}` : null;
+    return modalFrame({
+      title: plat ? `ربط منيو ${m.target.shopName}` : 'استيراد المنيو',
+      sub: plat ? 'تُضاف الأصناف لمقهى العميل باسم «الدعم الفني»' : 'أضف كل أصناف مقهاك وأسعارها مرة واحدة',
+      cls: 'wide',
+      body: `<div class="mi">
+        <div class="mi-src">
+          <label class="btn ${m.scanning ? 'disabled' : ''}"><input type="file" accept="image/*" hidden data-change="mi-scan" id="mi-photo" ${m.scanning ? 'disabled' : ''}>${icon('camera', 'sm')} ${m.scanning ? 'جارٍ قراءة الصورة…' : 'صورة المنيو'}</label>
+          <label class="btn"><input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden data-change="mi-file" id="mi-file">${icon('download', 'sm')} ملف CSV</label>
+          ${m.text ? '<button class="btn ghost" data-action="mi-clear">مسح</button>' : ''}
+        </div>
+        <textarea id="mi-text" data-input="mi-text" data-keep-scroll="mi-text" rows="9" dir="rtl" placeholder="الصق المنيو هنا (من إكسل أو جوجل شيت أو مكتوب)، مثلاً:\n${esc(EXAMPLE)}">${esc(m.text)}</textarea>
+        <p class="muted small" style="margin:0">سطر بلا سعر = اسم قسم. «لاتيه 3500 / 4500» = حجمان (صغير وكبير). من إكسل: الأعمدة التصنيف، الصنف، الحجم، السعر.</p>
+        ${parsed.thousands ? '<p class="pill warn" style="margin:0">الأسعار مكتوبة بالآلاف، فحُوّلت إلى دنانير (4 ← 4,000). راجعها.</p>' : ''}
+        ${parsed.skipped.length ? `<p class="pill bad" style="margin:0">لم تُفهم الأسطر: ${parsed.skipped.slice(0, 12).join('، ')}${parsed.skipped.length > 12 ? '…' : ''} — أضف السعر أو صحّحها</p>` : ''}
+        ${items.length ? `<div class="mi-prev" data-keep-scroll="mi-prev"><div class="muted small">${items.length} صنف في ${cats.length} قسم · الموجود مسبقاً بنفس الاسم لا يتكرر</div>${list}</div>` : ''}
+        ${!plat && wa ? `<div class="mi-help">${icon('chat', 'sm')}<span>ما عندك وقت؟ أرسل صور المنيو للدعم ونربطه لك.</span><a class="btn sm" href="${wa}" target="_blank" rel="noopener">أرسل للدعم</a></div>` : ''}
+      </div>`,
+      foot: `<button class="btn primary lg" data-action="mi-import" ${!items.length || s.busy || m.scanning ? 'disabled' : ''}>${icon('check', 'sm')} استيراد ${items.length || ''} صنف</button>`,
+    });
+  },
+};
+
+let typing = null;
+on({
+  'mi-text': (el) => {
+    state.modal.text = el.value;
+    clearTimeout(typing);
+    typing = setTimeout(() => { if (state.modal?.type === 'menu-import') render(); }, 350);
+  },
+  'mi-clear': () => { state.modal.text = ''; render(); },
+  'mi-file': async (el) => {
+    const file = el.files?.[0];
+    el.value = '';
+    if (!file) return;
+    if (file.size > 1_000_000) return toast('الملف كبير جداً', 'bad');
+    const text = await file.text();
+    state.modal.text = [state.modal.text, text].filter(Boolean).join('\n');
+    state.modal.clientId = uid();
+    render();
+  },
+  'mi-scan': async (el) => {
+    const file = el.files?.[0];
+    el.value = '';
+    if (!file) return;
+    const m = state.modal;
+    m.scanning = true; render();
+    try {
+      const { data, mediaType } = await compress(file);
+      const r = await post(urls(m.target).scan, { image: data, mediaType });
+      if (state.modal !== m) return;
+      if (!r.rows.length) toast('ما لقينا أصناف بالصورة — جرّب صورة أوضح أو الصق المنيو', 'bad');
+      // صفحات المنيو المتعددة: كل صورة تُضاف لما قبلها
+      m.text = [m.text, rowsToText(r.rows)].filter(Boolean).join('\n');
+      m.clientId = uid();
+    } catch (e) {
+      fail(e);
+    } finally {
+      m.scanning = false; render();
+    }
+  },
+  'mi-import': () => busy(async () => {
+    const m = state.modal;
+    const { parsed } = preview(m);
+    if (!parsed.rows.length) throw new Error('لا أصناف للاستيراد');
+    const r = await post(urls(m.target).imp, { clientId: m.clientId, rows: parsed.rows });
+    state.modal = null;
+    toast(`أُضيف ${r.itemsCreated} صنف${r.categoriesCreated ? ` و${r.categoriesCreated} قسم` : ''}${r.skipped.length ? ` · ${r.skipped.length} موجود مسبقاً` : ''}`, 'ok');
+    // تحديث الصفحة الحالية (قائمة الأصناف) بالبيانات الجديدة
+    if (m.target.kind === 'shop') window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }),
+});
+
+/** صورة المنيو: أطول ضلع 2000 بكسل (نص صغير كثير) JPEG */
+async function compress(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(Object.assign(new Error('img'), { code: 'INVALID_IMAGE' })); i.src = url; });
+    const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return { data: canvas.toDataURL('image/jpeg', 0.82).split(',')[1], mediaType: 'image/jpeg' };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+return { openMenuImport, modals };
+})();
+
 // ---- public/js/views/admin.js
 const __m_public_js_views_admin_js = await (async () => {
 const { formatMilli } = __m_shared_calc_js;
@@ -10711,7 +11158,9 @@ const { EMOJIS, guessEmoji } = __m_public_js_emoji_js;
 const { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } = __m_public_js_floor_js;
 const { hrPage, loadHr } = __m_public_js_views_hr_js;
 const { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } = __m_public_js_ui_js;
+const { openMenuImport } = __m_public_js_views_menu_import_js;
 // لوحة الإدارة (Back Office): المتابعة، التقارير، الأصناف، التصنيفات، الإضافات، الخصومات، المخزون، الموظفون، الورديات، الإعدادات.
+
 
 
 
@@ -11094,7 +11543,7 @@ const PAGES = {
     const f = a.itemFilter ?? 'sale';
     const q = (a.itemSearch ?? '').trim();
     const list = (items ?? []).filter((i) => (f === 'sale' ? i.forSale : !i.forSale) && (!q || i.name.includes(q)));
-    return `<div class="page-head"><h1>الأصناف</h1><button class="btn primary" data-action="item-new">${icon('plus', 'sm')} صنف جديد</button></div>
+    return `<div class="page-head"><h1>الأصناف</h1><span class="row"><button class="btn" data-action="menu-import-open">${icon('download', 'sm')} استيراد المنيو</button><button class="btn primary" data-action="item-new">${icon('plus', 'sm')} صنف جديد</button></span></div>
       <div class="toolbar"><div class="seg"><button class="${f === 'sale' ? 'on' : ''}" data-action="items-filter" data-f="sale">للبيع</button><button class="${f === 'ing' ? 'on' : ''}" data-action="items-filter" data-f="ing">المكونات</button></div>
         <input type="search" id="it-search" placeholder="بحث" value="${esc(q)}" data-input="items-search"></div>
       <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>${f === 'sale' ? 'التصنيف' : 'الوحدة'}</th><th>الأحجام</th><th class="num">${f === 'sale' ? 'السعر' : 'التكلفة/وحدة'}</th><th class="num">المخزون</th></tr></thead>
@@ -11104,7 +11553,7 @@ const PAGES = {
         <td class="small">${i.variants.map((v) => esc(v.name || '—')).join('، ')}</td>
         <td class="num">${f === 'sale' ? i.variants.map((v) => money(v.price, { symbol: false })).join(' / ') : `${formatMilli(i.variants[0]?.costMilli ?? 0)} د.ع`}</td>
         <td class="num">${i.variants.map((v) => (v.recipe?.length ? '<span class="pill">وصفة</span>' : v.trackStock ? `<span class="pill ${v.stock <= v.lowStock ? 'warn' : ''}">${v.stock}</span>` : '—')).join(' ')}</td></tr>`).join('')
-        || `<tr><td colspan="5"><div class="empty">${icon('cup')}<p>${items ? 'لا أصناف' : 'جارٍ التحميل…'}</p></div></td></tr>`}</tbody></table></div>`;
+        || `<tr><td colspan="5"><div class="empty">${icon('cup')}<p>${items ? 'لا أصناف' : 'جارٍ التحميل…'}</p>${items && f === 'sale' && !q ? `<button class="btn primary" data-action="menu-import-open">${icon('download', 'sm')} استورد منيو مقهاك دفعة واحدة</button>` : ''}</div></td></tr>`}</tbody></table></div>`;
   },
 
   categories(s, a) {
@@ -11808,6 +12257,7 @@ on({
   'trend-metric': (el) => { A().trendMetric = el.dataset.k; A().trendHover = null; render(); },
   'items-filter': (el) => { A().itemFilter = el.dataset.f; render(); },
   'items-search': (el) => { A().itemSearch = el.value; render(); },
+  'menu-import-open': () => openMenuImport({ kind: 'shop' }),
   'item-new': () => {
     const forSale = (A().itemFilter ?? 'sale') === 'sale';
     openModal({ type: 'item-form', item: { name: '', categoryId: A().categories?.find((c) => c.active !== false)?.id ?? '', color: 'olive', forSale, unit: forSale ? null : 'غ', modifierIds: [], variants: [blankVariant(forSale)] } });
@@ -12090,8 +12540,10 @@ const { dateTime, esc, localDate } = __m_shared_format_js;
 const { get, post, put } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { busy, fail, field, modalFrame, on, openModal, render, state, toast } = __m_public_js_ui_js;
+const { openMenuImport } = __m_public_js_views_menu_import_js;
 // لوحة مزوّد الخدمة (#/platform): طلبات الاشتراك (موافقة/رفض)، العملاء واشتراكاتهم ونشاطهم، السجل، بيانات التحويل والتفاصيل،
 // وأخطاء الخادم. التفعيل والتمديد والإيقاف وكلمة المرور المؤقتة والنسخة الاحتياطية من صف كل عميل.
+
 
 
 
@@ -12385,9 +12837,20 @@ const modals = {
       <div class="row wrap" style="margin-top:8px">
         <button class="btn" data-action="pf-backup" data-id="${r.id}">${icon('download', 'sm')} نسخة احتياطية</button>
         <button class="btn" data-action="platform-reset" data-id="${r.id}">كلمة مرور مؤقتة</button>
+        <button class="btn" data-action="pf-menu" data-id="${r.id}">${icon('cup', 'sm')} ربط المنيو</button>
         ${!r.branchOf && !r.subscription?.unlimited && ['active', 'trial'].includes(r.subscription?.status) ? `<button class="btn danger" data-action="pf-stop" data-id="${r.id}">إيقاف الاشتراك الآن</button>` : ''}
-        ${r.disabled ? `<button class="btn" data-action="platform-enable" data-id="${r.id}">إلغاء حظر المقهى</button>` : `<button class="btn ghost danger" data-action="platform-disable" data-id="${r.id}">حظر المقهى كلياً</button>`}</div>
-      <p class="muted small" style="margin:0">إيقاف الاشتراك: يقرأ تقاريره ولا يبيع حتى التجديد. الحظر: لا دخول إطلاقاً.</p></div>` });
+        ${r.disabled ? `<button class="btn" data-action="platform-enable" data-id="${r.id}">إلغاء حظر المقهى</button><button class="btn danger solid" data-action="pf-delete" data-id="${r.id}">${icon('trash', 'sm')} حذف نهائياً</button>` : `<button class="btn ghost danger" data-action="platform-disable" data-id="${r.id}">حظر المقهى كلياً</button>`}</div>
+      <p class="muted small" style="margin:0">إيقاف الاشتراك: يقرأ تقاريره ولا يبيع حتى التجديد. الحظر: لا دخول إطلاقاً. الحذف النهائي (للحسابات التجريبية): متاح بعد الحظر فقط.</p></div>` });
+  },
+  'pf-delete'(s) {
+    const r = P().list?.rows.find((x) => x.id === s.modal.id);
+    if (!r) return '';
+    const branches = (P().list?.rows ?? []).filter((x) => x.branchOf === r.id);
+    return modalFrame({ title: `حذف ${r.name} نهائياً`, body: `<form class="stack" data-form="pf-delete-submit">
+      <p style="margin:0">يُحذف المقهى وكل بياناته${r.branchOf ? '' : ` وحساب <b dir="ltr">${esc(r.email ?? '')}</b>${branches.length ? ` و${branches.length} فرع` : ''}`}: المبيعات، الأصناف، الموظفون، الأجهزة. <b>لا يمكن التراجع.</b></p>
+      <p class="muted small" style="margin:0">نزّل نسخة احتياطية أولاً إن احتجت البيانات.</p>
+      ${field(`اكتب اسم المقهى للتأكيد: «${esc(r.name)}»`, '<input name="confirm" id="pf-del-confirm" required autocomplete="off">')}
+      <button class="btn danger solid lg" type="submit" ${s.busy ? 'disabled' : ''}>${icon('trash', 'sm')} حذف نهائياً</button></form>` });
   },
   'pf-image'(s) {
     return modalFrame({ title: 'صورة الوصل', cls: 'wide', body: s.modal.src ? `<img src="${s.modal.src}" alt="وصل التحويل" style="max-width:100%;border-radius:12px">` : '<p class="muted">جارٍ التحميل…</p>' });
@@ -12459,6 +12922,18 @@ on({
     await enterPlatform();
   }),
   'pf-more': (el) => openModal({ type: 'pf-more', id: el.dataset.id }),
+  'pf-menu': (el) => {
+    const r = P().list?.rows.find((x) => x.id === el.dataset.id);
+    if (r) openMenuImport({ kind: 'platform', tenantId: r.id, shopName: r.name });
+  },
+  'pf-delete': (el) => openModal({ type: 'pf-delete', id: el.dataset.id }),
+  'pf-delete-submit': (_el, _e, d) => busy(async () => {
+    const id = state.modal.id;
+    const r = await post(`/api/platform/shops/${encodeURIComponent(id)}/delete`, { confirm: d.confirm });
+    state.modal = null;
+    toast(`حُذف ${r.shops.join('، ')}`, 'ok');
+    await enterPlatform();
+  }),
   'pf-stop': (el) => busy(async () => {
     const p = P();
     if (p.confirmStop !== el.dataset.id) { p.confirmStop = el.dataset.id; toast('اضغط مرة أخرى لإيقاف الاشتراك الآن'); return; }
@@ -13087,6 +13562,7 @@ const kiosk = __m_public_js_views_kiosk_js;
 const subscription = __m_public_js_views_subscription_js;
 const site = __m_public_js_views_site_js;
 const qrGuest = __m_public_js_views_qr_guest_js;
+const menuImport = __m_public_js_views_menu_import_js;
 // التشغيل، التوجيه، شاشتا الإعداد والدخول، والهيكل العام.
 
 
@@ -13107,7 +13583,8 @@ const qrGuest = __m_public_js_views_qr_guest_js;
 
 
 
-const modules = [pos, receipts, ops, admin, account, platform, cancel, hr, kiosk, subscription];
+
+const modules = [pos, receipts, ops, admin, account, platform, cancel, hr, kiosk, subscription, menuImport];
 const routes = Object.assign({}, ...modules.map((m) => m.routes ?? {}));
 const modals = Object.assign({}, ...modules.map((m) => m.modals ?? {}));
 

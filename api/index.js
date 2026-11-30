@@ -2,7 +2,7 @@
 // متغيرات البيئة في Vercel: MONGODB_URI (إلزامي — Atlas)، MONGODB_DB، PIN_PEPPER.
 import { connectDb } from '../server/db/connect.js';
 import { createPlatform } from '../server/app/platform.js';
-import { createInvoiceReader } from '../server/app/invoice.js';
+import { createInvoiceReader, createMenuReader } from '../server/app/invoice.js';
 import { handleApiRequest } from '../server/http.js';
 
 let ready = null;
@@ -38,7 +38,8 @@ async function init() {
   const { db } = await connectDb({ uri, dbName: process.env.MONGODB_DB ?? 'morecash', memoryFile: null, log: { info() {}, warn() {} }, maxPoolSize: 5 });
   // قراءة صور الفواتير تعمل فقط عند ضبط ANTHROPIC_API_KEY في متغيرات Vercel؛ الإدخال اليدوي يعمل دائماً
   const readInvoice = process.env.ANTHROPIC_API_KEY ? createInvoiceReader({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
-  return createPlatform({ db, newId: () => crypto.randomUUID(), pepper: process.env.PIN_PEPPER || null, readInvoice,
+  const readMenu = process.env.ANTHROPIC_API_KEY ? createMenuReader({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
+  return createPlatform({ db, newId: () => crypto.randomUUID(), pepper: process.env.PIN_PEPPER || null, readInvoice, readMenu,
     admins: (process.env.PLATFORM_ADMINS ?? '').split(','), support: process.env.SUPPORT_WHATSAPP || null, adminReset: process.env.PLATFORM_RESET_PASSWORD || null,
     approval: process.env.REQUIRE_APPROVAL !== 'false' });
 }

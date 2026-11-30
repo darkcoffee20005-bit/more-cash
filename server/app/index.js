@@ -13,8 +13,8 @@ import { createSales } from './sales.js';
 import { createShifts } from './shifts.js';
 import { createQr } from './qr.js';
 
-export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null }) {
-  const ctx = { db, now, newId, pepper, log, readInvoice };
+export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null }) {
+  const ctx = { db, now, newId, pepper, log, readInvoice, readMenu };
   ctx.inventory = createInventory(ctx);
   ctx.shifts = createShifts(ctx);
   ctx.expenses = createExpenses(ctx);
@@ -119,6 +119,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['GET', '/api/admin/items', async (actor) => { requireCatalog(actor); return catalog.listItems({ includeInactive: false }); }],
     ['POST', '/api/admin/items', (actor, req) => catalog.saveItem(actor, req.body)],
     ['DELETE', '/api/admin/items/:id', (actor, req, p) => catalog.archive(actor, 'items', p.id)],
+    ['POST', '/api/admin/menu/import', (actor, req) => catalog.importMenu(actor, req.body)],
+    ['POST', '/api/admin/menu/scan', (actor, req) => catalog.scanMenu(actor, req.body)],
     ['POST', '/api/admin/items/:id/image', (actor, req, p) => catalog.setImage(actor, p.id, req.body)],
     ['DELETE', '/api/admin/items/:id/image', (actor, req, p) => catalog.removeImage(actor, p.id)],
     ['GET', '/api/pos/images', async (actor) => {
