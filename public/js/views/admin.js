@@ -15,7 +15,7 @@ import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
-import { isBasic, lockTag, lockedView, locked } from '../plan.js';
+import { hidden, hideBtn, isBasic, lockTag, lockedView, locked } from '../plan.js';
 
 const COLORS = { olive: 'أخضر', petrol: 'أخضر داكن', sage: 'مريمية', teal: 'نعناعي', sand: 'ذهبي', clay: 'طيني', mocha: 'موكا', slate: 'رمادي' };
 const MAT_UNITS = ['غ', 'كغم', 'مل', 'لتر', 'قطعة', 'كوب', 'علبة'];
@@ -353,7 +353,7 @@ const PAGES = {
       ${globalThis.MORECASH_BACKEND ? '' : `<button class="btn sm" data-action="report-csv" ${r ? '' : 'disabled'}>`}${globalThis.MORECASH_BACKEND ? '' : `${icon('download', 'sm')} تصدير CSV</button>`}</div>
       <div class="toolbar"><div class="seg">${presets.map(([k, l]) => `<button class="${a.preset === k ? 'on' : ''}" data-action="report-preset" data-k="${k}">${l}</button>`).join('')}</div>
         <input type="date" id="rp-from" value="${esc(a.from ?? '')}" data-change="report-from" aria-label="من"><input type="date" id="rp-to" value="${esc(a.to ?? '')}" data-change="report-to" aria-label="إلى"></div>
-      ${isBasic() ? `<div class="plan-note">${icon('lock', 'sm')}<span>النسخة المجانية تعرض آخر 30 يوم${r?.limitedFrom ? ` (من ${esc(r.limitedFrom)})` : ''}. الأقدم محفوظ ويظهر بالاشتراك.</span><button class="btn sm" data-action="sub-open">اشترك</button></div>` : ''}`;
+      ${isBasic() && !hidden('reports-note') ? `<div class="plan-note"><span class="bn-ic">${icon('lock', 'sm')}</span><span>النسخة المجانية تعرض آخر 30 يوم${r?.limitedFrom ? ` (من ${esc(r.limitedFrom)})` : ''}. الأقدم محفوظ ويظهر بالاشتراك.</span><button class="btn sm" data-action="sub-open">اشترك</button>${hideBtn('reports-note')}</div>` : ''}`;
     if (!r) return `${head}<p class="muted">جارٍ التحميل…</p>`;
     const summary = `<div class="table-wrap"><table><tbody>
       <tr><td>إجمالي المبيعات</td><td class="num">${money(sm.gross)}</td><td>الإيصالات</td><td class="num">${sm.salesCount}</td></tr>

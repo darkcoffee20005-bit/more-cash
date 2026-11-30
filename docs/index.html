@@ -502,7 +502,10 @@ tr.audit-warn td:nth-child(3) b { color: var(--warn); }
 }
 @media (max-width: 1180px) { :root { --ticket: 350px; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 960px) {
-  .admin { grid-template-columns: 1fr; }
+  .admin { grid-template-columns: minmax(0, 1fr); }
+  .toolbar > .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .toolbar > .seg button { white-space: nowrap; flex: none; }
+  .admin > .page { min-width: 0; width: 100%; }
   .admin-nav { flex-direction: row; overflow-x: auto; border-inline-end: none; border-bottom: 1px solid var(--line); padding: 8px; }
   .admin-nav .label { display: none; }
   .admin-nav a { white-space: nowrap; }
@@ -679,11 +682,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .sub-price { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; color: var(--olive-b, #687b1b); margin: 0; }
 .sub-method { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
 .sub-number { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: .03em; text-align: end; }
-.sub-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 16px; font-weight: 600; font-size: .9rem; }
-.sub-banner.warn { background: #f8ecd6; color: #7a4b08; }
-.sub-banner.bad { background: #f7e1de; color: #8f2b20; }
-.sub-banner:not(.warn):not(.bad) { background: var(--accent-soft); color: var(--gold-ink); }
-.sub-banner .btn { margin-inline-start: auto; }
 /* شريط الاشتراك فوق الصفحة: الصفحة تأخذ الباقي (شاشة البيع بلا تمرير) */
 .main.has-banner { display: flex; flex-direction: column; }
 .main.has-banner > :last-child { flex: 1; min-height: 0; }
@@ -1225,24 +1223,71 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .mi-help { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .92rem; }
 .mi-help span { flex: 1; }
 
-/* ---------------------------------------------------------------- النسخة المجانية */
-.plan-tag { display: inline-flex; margin-inline-start: auto; opacity: .55; }
-.plan-tag svg { width: 14px; height: 14px; }
-.plan-lock { text-align: center; display: grid; gap: 10px; justify-items: center; max-width: 560px; margin: 24px auto; }
-.plan-lock > svg { width: 40px; height: 40px; color: var(--primary); }
-.plan-lock h2 { margin: 0; }
-.plan-lock p { margin: 0; color: var(--ink-2); }
-.plan-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.plan-compare > div { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-.plan-compare .full { border-color: var(--olive); background: var(--accent-soft); }
-.plan-compare h3 { margin: 0 0 6px; }
-.plan-compare ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.plan-compare li { display: flex; gap: 6px; align-items: center; font-size: .95rem; }
-.plan-compare li svg { width: 14px; height: 14px; color: var(--primary); flex: none; }
+
+/* ---------------------------------------------------------------- النسخة المجانية والاشتراك */
+/* شريط أعلى الصفحة: بطاقة عائمة ناعمة بأيقونة في دائرة، نص بسطرين، زر، و✕ للإخفاء */
+.sub-banner { --bn-bg: linear-gradient(100deg, #f4f8e4 0%, #eef3dd 55%, #e9f0d4 100%); --bn-ink: var(--gold-ink); --bn-line: #dbe5b4; --bn-ic: var(--olive-grad);
+  display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 10px 10px 10px 14px; border-radius: var(--r-lg);
+  background: var(--bn-bg); color: var(--bn-ink); border: 1px solid var(--bn-line); box-shadow: 0 6px 18px rgb(95 113 24 / 10%); font-size: .9rem; }
+.sub-banner.warn { --bn-bg: linear-gradient(100deg, #fdf5e6 0%, #f9ecd4 100%); --bn-ink: #7a4b08; --bn-line: #efd8ad; --bn-ic: linear-gradient(135deg, #e0a243, #b9771d); box-shadow: 0 6px 18px rgb(154 91 12 / 10%); }
+.sub-banner.bad { --bn-bg: linear-gradient(100deg, #fcebe8 0%, #f7e1de 100%); --bn-ink: #8f2b20; --bn-line: #eec5bf; --bn-ic: linear-gradient(135deg, #d0594b, #a8352a); box-shadow: 0 6px 18px rgb(176 58 46 / 10%); }
+.sub-banner .bn-ic, .plan-note .bn-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--bn-ic, var(--olive-grad)); box-shadow: 0 3px 8px rgb(0 0 0 / 12%); }
+.sub-banner .bn-ic svg, .plan-note .bn-ic svg { width: 16px; height: 16px; }
+.sub-banner .bn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.45; }
+.sub-banner .bn-text b { font-family: var(--font-display); font-weight: 700; font-size: .95rem; }
+.sub-banner .bn-text span { opacity: .85; font-size: .84rem; }
+.sub-banner .btn { flex: none; border-radius: 999px; padding-inline: 16px; }
+.note-x { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: inherit; opacity: .55; display: grid; place-items: center; cursor: pointer; transition: opacity .15s, background .15s; }
+.note-x:hover, .note-x:focus-visible { opacity: 1; background: rgb(0 0 0 / 6%); }
+.note-x svg { width: 15px; height: 15px; }
+@media (max-width: 960px) { .main.has-banner > :last-child { flex: none; } }
+@media (max-width: 640px) {
+  .sub-banner { margin: 8px 10px 0; padding: 8px 6px 8px 10px; gap: 8px; }
+  .sub-banner .bn-ic { width: 28px; height: 28px; }
+  .sub-banner .bn-text span { display: none; }
+  .sub-banner .bn-text b { font-size: .88rem; }
+  .sub-banner .btn { padding-inline: 12px; }
+}
+
+/* قفل صغير بجانب الأقسام المدفوعة */
+.plan-tag { display: inline-grid; place-items: center; margin-inline-start: auto; width: 20px; height: 20px; border-radius: 50%; background: var(--gold-soft); color: var(--gold-ink); flex: none; }
+.plan-tag svg { width: 11px; height: 11px; }
+.admin-nav a .plan-tag { opacity: .9; }
 .rail a { position: relative; }
-.rail a .plan-tag { position: absolute; top: 6px; inset-inline-end: 8px; margin: 0; opacity: .6; }
-.plan-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--gold-ink); font-size: .9rem; font-weight: 600; }
-.plan-note span { flex: 1; }
+.rail a .plan-tag { position: absolute; top: 5px; inset-inline-end: 6px; margin: 0; width: 16px; height: 16px; background: rgb(255 255 255 / 14%); color: var(--on-brand-muted); }
+
+/* بطاقة «ضمن الاشتراك الكامل» */
+.plan-lock { position: relative; overflow: hidden; text-align: center; display: grid; gap: 10px; justify-items: center; max-width: 560px; width: 100%; margin: 28px auto; padding: 34px 28px 28px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-1); }
+.plan-lock::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: var(--olive-grad); }
+.plan-lock::after { content: ""; position: absolute; width: 260px; height: 260px; inset-block-start: -150px; inset-inline-end: -110px; border-radius: 50%; background: radial-gradient(circle, rgb(169 184 59 / 16%), transparent 70%); pointer-events: none; }
+.plan-lock .pl-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); box-shadow: 0 10px 24px rgb(102 121 26 / 28%), inset 0 0 0 6px rgb(255 255 255 / 18%); }
+.plan-lock .pl-ic svg { width: 28px; height: 28px; }
+.plan-lock .pl-eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: var(--gold-ink); background: var(--gold-soft); padding: 4px 12px; border-radius: 999px; }
+.plan-lock h2 { margin: 2px 0 0; font-family: var(--font-display); color: var(--heading); font-size: 1.35rem; }
+.plan-lock p { margin: 0; color: var(--ink-2); line-height: 1.8; max-width: 440px; }
+.plan-lock .pl-points { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.plan-lock .pl-points li { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; }
+.plan-lock .pl-points svg { width: 13px; height: 13px; color: var(--primary); }
+.plan-lock .btn { border-radius: 999px; padding-inline: 32px; }
+.gate .plan-lock { margin: auto; }
+
+/* ملاحظة داخل الصفحة (التقارير) */
+.plan-note { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: var(--r-md); background: linear-gradient(100deg, #f4f8e4, #eef3dd); border: 1px solid #dbe5b4; color: var(--gold-ink); font-size: .88rem; font-weight: 600; }
+.plan-note .bn-ic { width: 28px; height: 28px; }
+.plan-note > span:not(.bn-ic) { flex: 1; min-width: 0; }
+.plan-note .btn { border-radius: 999px; }
+
+/* مقارنة المجاني والكامل في صفحة الاشتراك */
+.plan-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.plan-compare > div { position: relative; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 16px 14px; background: var(--surface); }
+.plan-compare .full { border: 1.5px solid var(--olive); background: linear-gradient(180deg, #f7faea 0%, var(--surface) 70%); box-shadow: 0 10px 26px rgb(102 121 26 / 12%); }
+.plan-compare .full::before { content: "موصى به"; position: absolute; inset-block-start: -11px; inset-inline-start: 16px; font-size: .72rem; font-weight: 700; color: #fff; background: var(--olive-grad); padding: 3px 10px; border-radius: 999px; }
+.plan-compare h3 { margin: 0 0 10px; font-family: var(--font-display); color: var(--heading); font-size: 1.05rem; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.plan-compare ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.plan-compare li { display: flex; gap: 8px; align-items: center; font-size: .92rem; color: var(--ink-2); }
+.plan-compare li svg { width: 12px; height: 12px; color: #fff; background: var(--primary); border-radius: 50%; padding: 3px; flex: none; box-sizing: content-box; }
+.plan-compare > div:not(.full) li svg { background: var(--muted); }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -7908,7 +7953,7 @@ return { state, setViews, on, can, onRendered, render, set, modalFrame, openModa
 const __m_public_js_plan_js = await (async () => {
 const { PAID } = __m_shared_plans_js;
 const { icon } = __m_public_js_icons_js;
-const { state } = __m_public_js_ui_js;
+const { on, render, state } = __m_public_js_ui_js;
 // النسخة المجانية في الواجهة: ما المقفل، وصفحة «ضمن الاشتراك الكامل» بدل الأخطاء. القفل الحقيقي في الخادم (server/app/plans.js).
 
 
@@ -7916,17 +7961,39 @@ const { state } = __m_public_js_ui_js;
 
 const isBasic = () => state.shop?.subscription?.plan === 'basic';
 const locked = (feature) => !!feature && isBasic();
-const lockTag = (feature) => (locked(feature) ? `<span class="plan-tag" title="ضمن الاشتراك الكامل">${icon('lock', 'sm')}</span>` : '');
+const lockTag = (feature) => (locked(feature) ? `<span class="plan-tag" title="ضمن الاشتراك الكامل" aria-label="ضمن الاشتراك الكامل">${icon('lock', 'sm')}</span>` : '');
+
+// إخفاء شريط/ملاحظة النسخة المجانية بزر ✕: يُحفظ على هذا الجهاز ويرجع بعد أسبوع
+const HIDE_DAYS = 7;
+const hideKey = (k) => `mc_hide_${k}`;
+function hidden(k) {
+  if (state.hiddenNotes?.[k]) return true;
+  try { return Number(localStorage.getItem(hideKey(k)) || 0) > Date.now(); } catch { return false; }
+}
+on({
+  'plan-hide': (el) => {
+    const k = el.dataset.k;
+    state.hiddenNotes = { ...(state.hiddenNotes ?? {}), [k]: true };
+    try { localStorage.setItem(hideKey(k), String(Date.now() + Number(el.dataset.days || HIDE_DAYS) * 86400_000)); } catch { /* المتصفح يمنع التخزين: يُخفى لهذه الجلسة فقط */ }
+    render();
+  },
+});
+/** زر ✕ لإخفاء شريط أو ملاحظة */
+const hideBtn = (k, days) => `<button class="note-x" data-action="plan-hide" data-k="${k}" ${days ? `data-days="${days}"` : ''} aria-label="إخفاء" title="إخفاء">${icon('x', 'sm')}</button>`;
 
 function lockedView(feature, { inline = false } = {}) {
   const name = PAID[feature] ?? 'هذه الميزة';
-  const card = `<div class="card pad plan-lock">${icon('lock')}<h2>${name}: ضمن الاشتراك الكامل</h2>
-    <p>أنت على النسخة المجانية: البيع والإيصالات والوردية مجانية دائماً. اشترك وتنفتح ${name} وكل الميزات، وبياناتك السابقة ترجع كما هي.</p>
-    <button class="btn primary lg" data-action="sub-open">${icon('check', 'sm')} اشترك الآن</button></div>`;
+  const card = `<div class="plan-lock">
+    <span class="pl-ic">${icon('lock')}</span>
+    <span class="pl-eyebrow">ضمن الاشتراك الكامل</span>
+    <h2>${name}</h2>
+    <p>أنت على النسخة المجانية: البيع والإيصالات والوردية مجانية دائماً. اشترك وتنفتح ${name} وكل الميزات.</p>
+    <ul class="pl-points"><li>${icon('check', 'sm')} بياناتك السابقة محفوظة وترجع كما هي</li><li>${icon('check', 'sm')} كل الميزات بنفس الاشتراك</li></ul>
+    <button class="btn primary lg" data-action="sub-open">اشترك الآن</button></div>`;
   return inline ? card : `<div class="page">${card}</div>`;
 }
 
-return { isBasic, locked, lockTag, lockedView };
+return { isBasic, locked, lockTag, hidden, hideBtn, lockedView };
 })();
 
 // ---- public/js/brand.js
@@ -11361,7 +11428,7 @@ const { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } = __m_public_js_floor_j
 const { hrPage, loadHr } = __m_public_js_views_hr_js;
 const { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } = __m_public_js_ui_js;
 const { openMenuImport } = __m_public_js_views_menu_import_js;
-const { isBasic, lockTag, lockedView, locked } = __m_public_js_plan_js;
+const { hidden, hideBtn, isBasic, lockTag, lockedView, locked } = __m_public_js_plan_js;
 // لوحة الإدارة (Back Office): المتابعة، التقارير، الأصناف، التصنيفات، الإضافات، الخصومات، المخزون، الموظفون، الورديات، الإعدادات.
 
 
@@ -11717,7 +11784,7 @@ const PAGES = {
       ${globalThis.MORECASH_BACKEND ? '' : `<button class="btn sm" data-action="report-csv" ${r ? '' : 'disabled'}>`}${globalThis.MORECASH_BACKEND ? '' : `${icon('download', 'sm')} تصدير CSV</button>`}</div>
       <div class="toolbar"><div class="seg">${presets.map(([k, l]) => `<button class="${a.preset === k ? 'on' : ''}" data-action="report-preset" data-k="${k}">${l}</button>`).join('')}</div>
         <input type="date" id="rp-from" value="${esc(a.from ?? '')}" data-change="report-from" aria-label="من"><input type="date" id="rp-to" value="${esc(a.to ?? '')}" data-change="report-to" aria-label="إلى"></div>
-      ${isBasic() ? `<div class="plan-note">${icon('lock', 'sm')}<span>النسخة المجانية تعرض آخر 30 يوم${r?.limitedFrom ? ` (من ${esc(r.limitedFrom)})` : ''}. الأقدم محفوظ ويظهر بالاشتراك.</span><button class="btn sm" data-action="sub-open">اشترك</button></div>` : ''}`;
+      ${isBasic() && !hidden('reports-note') ? `<div class="plan-note"><span class="bn-ic">${icon('lock', 'sm')}</span><span>النسخة المجانية تعرض آخر 30 يوم${r?.limitedFrom ? ` (من ${esc(r.limitedFrom)})` : ''}. الأقدم محفوظ ويظهر بالاشتراك.</span><button class="btn sm" data-action="sub-open">اشترك</button>${hideBtn('reports-note')}</div>` : ''}`;
     if (!r) return `${head}<p class="muted">جارٍ التحميل…</p>`;
     const summary = `<div class="table-wrap"><table><tbody>
       <tr><td>إجمالي المبيعات</td><td class="num">${money(sm.gross)}</td><td>الإيصالات</td><td class="num">${sm.salesCount}</td></tr>
@@ -13352,8 +13419,10 @@ const { icon } = __m_public_js_icons_js;
 const { mark } = __m_public_js_brand_js;
 const { busy, fail, field, on, render, state, toast } = __m_public_js_ui_js;
 const { FREE_LIST, PAID, TRIAL_DAYS } = __m_shared_plans_js;
+const { hidden, hideBtn } = __m_public_js_plan_js;
 // صفحة الاشتراك للعميل: تفاصيل الاشتراك وبيانات التحويل (يتحكم بها المزوّد)، وطلب اشتراك بالتحويل (رقم ووصل) أو نقداً.
 // تظهر بدل البرنامج للحساب الذي ينتظر الموافقة، ومن شريط التنبيه عند قرب الانتهاء أو بعده.
+
 
 
 
@@ -13376,13 +13445,16 @@ async function loadSubscription() {
   render();
 }
 
+const banner = (cls, ic, title, sub, cta, key, days) => `<div class="sub-banner ${cls}" role="status"><span class="bn-ic">${icon(ic, 'sm')}</span>
+  <div class="bn-text"><b>${title}</b><span>${sub}</span></div><button class="btn sm ${cls ? '' : 'primary'}" data-action="sub-open">${cta}</button>${hideBtn(key, days)}</div>`;
+
 /** شريط في أعلى البرنامج: قرب الانتهاء (للمالك)، أو بعده للجميع */
 function subscriptionBanner(s) {
   const st = s.shop?.subscription;
   if (!st || st.unlimited) return '';
   if (st.status === 'expired') return `<div class="sub-banner bad">${icon('alert', 'sm')} انتهى الاشتراك في ${day(st.until)}: التقارير متاحة والبيع موقوف. <button class="btn sm" data-action="sub-open">تجديد الاشتراك</button></div>`;
-  if (st.status === 'basic') return s.employee?.role === 'owner' && s.route !== 'pos' ? `<div class="sub-banner">${icon('lock', 'sm')} أنت على النسخة المجانية: البيع والإيصالات مجانية دائماً. <button class="btn sm" data-action="sub-open">اشترك لفتح كل الميزات</button></div>` : '';
-  if (st.auto && st.daysLeft !== null && st.daysLeft <= 7 && s.employee?.role === 'owner') return `<div class="sub-banner warn">${icon('clock', 'sm')} تجربتك الكاملة تنتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}، وبعدها تبقى النسخة المجانية. <button class="btn sm" data-action="sub-open">اشترك</button></div>`;
+  if (st.status === 'basic') return s.employee?.role === 'owner' && s.route !== 'pos' && !hidden('basic-banner') ? banner('', 'lock', 'أنت على النسخة المجانية', 'البيع والإيصالات مجانية دائماً. اشترك وتنفتح كل الميزات.', 'اشترك الآن', 'basic-banner') : '';
+  if (st.auto && st.daysLeft !== null && st.daysLeft <= 7 && s.employee?.role === 'owner' && !hidden('trial-banner')) return banner('warn', 'clock', `تجربتك الكاملة تنتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}`, 'بعدها تبقى النسخة المجانية، وبياناتك محفوظة.', 'اشترك', 'trial-banner', 1);
   if (st.daysLeft !== null && st.daysLeft <= 5 && s.employee?.role === 'owner') return `<div class="sub-banner warn">${icon('clock', 'sm')} ${st.status === 'trial' ? 'التجربة المجانية' : 'الاشتراك'} ينتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'} (${day(st.until)}). <button class="btn sm" data-action="sub-open">تجديد</button></div>`;
   return '';
 }

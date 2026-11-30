@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { mark } from '../brand.js';
 import { busy, fail, field, on, render, state, toast } from '../ui.js';
 import { FREE_LIST, PAID, TRIAL_DAYS } from '../../../shared/plans.js';
+import { hidden, hideBtn } from '../plan.js';
 
 const S = () => state.sub ?? (state.sub = { info: null, method: 'transfer', image: null });
 const day = (d) => (d ? localDate(d, 180) : '');
@@ -22,13 +23,16 @@ export async function loadSubscription() {
   render();
 }
 
+const banner = (cls, ic, title, sub, cta, key, days) => `<div class="sub-banner ${cls}" role="status"><span class="bn-ic">${icon(ic, 'sm')}</span>
+  <div class="bn-text"><b>${title}</b><span>${sub}</span></div><button class="btn sm ${cls ? '' : 'primary'}" data-action="sub-open">${cta}</button>${hideBtn(key, days)}</div>`;
+
 /** شريط في أعلى البرنامج: قرب الانتهاء (للمالك)، أو بعده للجميع */
 export function subscriptionBanner(s) {
   const st = s.shop?.subscription;
   if (!st || st.unlimited) return '';
   if (st.status === 'expired') return `<div class="sub-banner bad">${icon('alert', 'sm')} انتهى الاشتراك في ${day(st.until)}: التقارير متاحة والبيع موقوف. <button class="btn sm" data-action="sub-open">تجديد الاشتراك</button></div>`;
-  if (st.status === 'basic') return s.employee?.role === 'owner' && s.route !== 'pos' ? `<div class="sub-banner">${icon('lock', 'sm')} أنت على النسخة المجانية: البيع والإيصالات مجانية دائماً. <button class="btn sm" data-action="sub-open">اشترك لفتح كل الميزات</button></div>` : '';
-  if (st.auto && st.daysLeft !== null && st.daysLeft <= 7 && s.employee?.role === 'owner') return `<div class="sub-banner warn">${icon('clock', 'sm')} تجربتك الكاملة تنتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}، وبعدها تبقى النسخة المجانية. <button class="btn sm" data-action="sub-open">اشترك</button></div>`;
+  if (st.status === 'basic') return s.employee?.role === 'owner' && s.route !== 'pos' && !hidden('basic-banner') ? banner('', 'lock', 'أنت على النسخة المجانية', 'البيع والإيصالات مجانية دائماً. اشترك وتنفتح كل الميزات.', 'اشترك الآن', 'basic-banner') : '';
+  if (st.auto && st.daysLeft !== null && st.daysLeft <= 7 && s.employee?.role === 'owner' && !hidden('trial-banner')) return banner('warn', 'clock', `تجربتك الكاملة تنتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}`, 'بعدها تبقى النسخة المجانية، وبياناتك محفوظة.', 'اشترك', 'trial-banner', 1);
   if (st.daysLeft !== null && st.daysLeft <= 5 && s.employee?.role === 'owner') return `<div class="sub-banner warn">${icon('clock', 'sm')} ${st.status === 'trial' ? 'التجربة المجانية' : 'الاشتراك'} ينتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'} (${day(st.until)}). <button class="btn sm" data-action="sub-open">تجديد</button></div>`;
   return '';
 }
