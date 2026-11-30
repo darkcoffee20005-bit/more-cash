@@ -81,6 +81,103 @@ function barChart(values, labels, { height = 200, highlight = -1, fmt = (v) => m
   const xl = labels.map((l, i) => (i % step === 0 ? `<text x="${pad.l + i * bw + bw / 2}" y="${height - 8}" text-anchor="middle">${esc(l)}</text>` : '')).join('');
   return `<div class="chart"><svg viewBox="0 0 ${w} ${height}" role="img" aria-label="رسم بياني">${grid}${bars}${xl}</svg></div>`;
 }
+// ---------------------------------------------------------------- رسم تفاعلي للتقارير: مقياس واحد في كل مرة (محور واحد)،
+// يوم بيوم للفترات (ساعة بساعة ليوم واحد)، لمس/تمرير على العمود يُظهر التفاصيل، وخط المتوسط وأعلى قيمة.
+const TREND_METRICS = { net: 'صافي المبيعات', profit: 'الربح الإجمالي', salesCount: 'الإيصالات' };
+function trendPoints(r, from, to) {
+  if (!from || !to || from === to) {
+    return { hourly: true, points: r.byHour.map((h) => ({ label: String(h.hour), long: `الساعة ${h.hour}:00 – ${h.hour}:59`, net: h.net, salesCount: h.salesCount, profit: null })) };
+  }
+  const have = new Map(r.byDay.map((d) => [d.key, d]));
+  const points = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); t <= end && points.length < 400; t += 86400_000) {
+    const key = new Date(t).toISOString().slice(0, 10);
+    const d = have.get(key);
+    const long = new Date(t).toLocaleDateString('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    points.push({ label: String(Number(key.slice(8))), long, net: d?.net ?? 0, salesCount: d?.salesCount ?? 0, profit: d?.profit ?? 0 });
+  }
+  return { hourly: false, points };
+}
+// ملاحظة: النصوص عربية (من اليمين لليسار)، فـ text-anchor="start" يضع حافتها اليمنى عند x
+const compact = (v) => (Math.abs(v) >= 1e6 ? `${+(v / 1e6).toFixed(1)} مليون` : Math.abs(v) >= 1000 ? `${Math.round(v / 1000)} ألف` : String(v));
+function trendChart(r, a) {
+  const { hourly, points } = trendPoints(r, a.from, a.to);
+  const metric = hourly && a.trendMetric === 'profit' ? 'net' : (a.trendMetric ?? 'net');
+  const isMoney = metric !== 'salesCount';
+  const fmt = (v) => (isMoney ? money(v) : `${v} إيصال`);
+  const vals = points.map((p) => p[metric] ?? 0);
+  const W = 960; const H = 280; const pad = { t: 34, b: 34, l: 64, r: 12 };
+  const top = niceMax(Math.max(1, ...vals));
+  const min = Math.min(0, ...vals);
+  const span = top - min;
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - (v - min) / span);
+  const bw = (W - pad.l - pad.r) / points.length;
+  const gap = Math.min(6, Math.max(2, bw * 0.22));
+  const hover = Number.isInteger(a.trendHover) && a.trendHover < points.length ? a.trendHover : null;
+  const maxI = vals.indexOf(Math.max(...vals));
+  const avg = Math.round(vals.reduce((x, v) => x + v, 0) / Math.max(1, vals.length));
+  const grid = [0, 0.5, 1].map((f) => { const v = min + span * f; return `<line class="tc-grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text class="tc-ax" x="${pad.l - 8}" y="${y(v) + 5}" text-anchor="start">${isMoney ? compact(Math.round(v)) : Math.round(v)}</text>`; }).join('');
+  const bars = vals.map((v, i) => {
+    const x = pad.l + i * bw + gap / 2; const w = Math.max(1, bw - gap);
+    const y0 = y(0); const y1 = y(v); const h = Math.abs(y0 - y1);
+    // عمود بأطراف مدوّرة من جهة القيمة فقط (القاعدة مستقيمة على خط الصفر)
+    const rr = Math.min(4, w / 2, h);
+    const up = v >= 0;
+    const path = h < 0.5 ? '' : up
+      ? `M${x} ${y0} V${y1 + rr} Q${x} ${y1} ${x + rr} ${y1} H${x + w - rr} Q${x + w} ${y1} ${x + w} ${y1 + rr} V${y0} Z`
+      : `M${x} ${y0} V${y1 - rr} Q${x} ${y1} ${x + rr} ${y1} H${x + w - rr} Q${x + w} ${y1} ${x + w} ${y1 - rr} V${y0} Z`;
+    return path ? `<path class="tc-bar ${i === hover ? 'on' : ''} ${v < 0 ? 'neg' : ''}" d="${path}"/>` : '';
+  }).join('');
+  const step = Math.ceil(points.length / (hourly ? 12 : 16));
+  const xl = points.map((p, i) => (i % step === 0 || i === points.length - 1 ? `<text class="tc-ax" x="${pad.l + i * bw + bw / 2}" y="${H - 10}" text-anchor="middle">${esc(p.label)}</text>` : '')).join('');
+  const avgLine = vals.some((v) => v) ? `<line class="tc-avg" x1="${pad.l}" x2="${W - pad.r}" y1="${y(avg)}" y2="${y(avg)}"/>` : '';
+  const avgLabel = vals.some((v) => v) ? `<text class="tc-avg-l" x="${pad.l + 6}" y="${y(avg) - 7}" text-anchor="end">المتوسط ${isMoney ? compact(avg) : avg}</text>` : '';
+  const best = vals[maxI] > 0 ? `<text class="tc-best" x="${pad.l + maxI * bw + bw / 2}" y="${y(vals[maxI]) - 8}" text-anchor="middle">${isMoney ? compact(vals[maxI]) : vals[maxI]}</text>` : '';
+  const cross = hover !== null ? `<line class="tc-cross" x1="${pad.l + hover * bw + bw / 2}" x2="${pad.l + hover * bw + bw / 2}" y1="${pad.t - 10}" y2="${H - pad.b}"/>` : '';
+  const p = hover !== null ? points[hover] : null;
+  const leftPct = p ? ((pad.l + hover * bw + bw / 2) / W) * 100 : 0;
+  const tip = p ? `<div class="tc-tip" style="left:${leftPct}%;--shift:${leftPct > 75 ? '-100%' : leftPct < 25 ? '0%' : '-50%'}" role="status">
+      <b>${esc(p.long)}</b><span class="tc-tip-v">${fmt(p[metric] ?? 0)}</span>
+      <span>صافي المبيعات <b class="num">${money(p.net)}</b></span><span>الإيصالات <b class="num">${p.salesCount}</b></span>${p.profit !== null ? `<span>الربح <b class="num">${money(p.profit)}</b></span>` : ''}</div>` : '';
+  const total = vals.reduce((x, v) => x + v, 0);
+  const metrics = Object.entries(TREND_METRICS).filter(([k]) => !(hourly && k === 'profit'));
+  return `<section class="card pad stack trend">
+    <div class="row wrap"><h2 style="margin-inline-end:auto">${hourly ? 'المبيعات ساعة بساعة' : 'المبيعات يوم بيوم'}</h2>
+      <div class="seg">${metrics.map(([k, l]) => `<button class="${metric === k ? 'on' : ''}" data-action="trend-metric" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <p class="muted small" style="margin:0">${TREND_METRICS[metric]}: <b>${fmt(total)}</b> · أعلى ${hourly ? 'ساعة' : 'يوم'}: <b>${esc(points[maxI]?.long ?? '—')}</b> · المتوسط ${fmt(avg)}${hourly ? '' : ' باليوم'}. المس أي عمود للتفاصيل.</p>
+    <div class="tc" tabindex="0" aria-label="الرسم التفاعلي: الأسهم للتنقل بين ${hourly ? 'الساعات' : 'الأيام'}" data-n="${points.length}" data-l="${pad.l / W}" data-r="${pad.r / W}">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${TREND_METRICS[metric]} ${hourly ? 'حسب الساعة' : 'حسب اليوم'}: المجموع ${fmt(total)}، الأعلى ${esc(points[maxI]?.long ?? '')}">${grid}${cross}${bars}${avgLine}${avgLabel}${best}${xl}</svg>${tip}</div>
+  </section>`;
+}
+
+/** لمس أو تمرير فوق الرسم: يحدد العمود من موقع الإصبع/المؤشر (أكبر من العمود نفسه)، والأسهم من لوحة المفاتيح */
+function trendPick(box, clientX) {
+  const rect = box.querySelector('svg').getBoundingClientRect();
+  const n = Number(box.dataset.n); const l = Number(box.dataset.l); const r = Number(box.dataset.r);
+  const i = Math.floor((((clientX - rect.left) / rect.width) - l) / (1 - l - r) * n);
+  const idx = i >= 0 && i < n ? i : null;
+  if (idx !== A().trendHover) { A().trendHover = idx; render(); }
+}
+if (globalThis.document) {
+  for (const t of ['pointermove', 'pointerdown']) {
+    document.addEventListener(t, (e) => { const box = e.target.closest?.('.tc'); if (box) trendPick(box, e.clientX); });
+  }
+  document.addEventListener('pointerout', (e) => {
+    const box = e.target.closest?.('.tc');
+    if (box && !box.contains(e.relatedTarget) && e.pointerType === 'mouse' && A().trendHover != null) { A().trendHover = null; render(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    const box = e.target.closest?.('.tc');
+    if (!box || !['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
+    e.preventDefault();
+    const n = Number(box.dataset.n);
+    const cur = A().trendHover ?? -1;
+    A().trendHover = e.key === 'Escape' ? null : Math.max(0, Math.min(n - 1, cur + (e.key === 'ArrowRight' ? 1 : -1)));
+    render();
+    requestAnimationFrame(() => document.querySelector('.tc')?.focus());
+  });
+}
+
 function niceMax(v) {
   const p = 10 ** Math.floor(Math.log10(v));
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v);
@@ -262,7 +359,7 @@ const PAGES = {
       <tr><td><b>صافي الربح</b></td><td class="num"><b>${money(sm.netProfit ?? sm.profit)}</b></td><td></td><td></td></tr>
     </tbody></table></div>`;
     const table = reportTable(tab, r);
-    return `${head}${summary}
+    return `${head}${trendChart(r, a)}${summary}
       <div class="seg" style="overflow-x:auto;max-width:100%">${Object.entries(TABS).map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-action="report-tab" data-k="${k}">${l}</button>`).join('')}</div>
       <div class="table-wrap">${table}</div>`;
   },
@@ -995,6 +1092,7 @@ on({
   },
 
   // الأصناف
+  'trend-metric': (el) => { A().trendMetric = el.dataset.k; A().trendHover = null; render(); },
   'items-filter': (el) => { A().itemFilter = el.dataset.f; render(); },
   'items-search': (el) => { A().itemSearch = el.value; render(); },
   'item-new': () => {

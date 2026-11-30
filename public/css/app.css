@@ -1186,3 +1186,25 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-card-add { width: 32px; height: 32px; border-radius: 50%; background: #b4c83d; color: #0a2c27; display: grid; place-items: center; flex: none; }
 .qg-card-count { position: absolute; top: 8px; inset-inline-start: 8px; background: #b4c83d; color: #0a2c27; font-weight: 800; font-size: .75rem; border-radius: 999px; padding: 3px 9px; }
 .qg-card-out { position: absolute; top: 8px; inset-inline-end: 8px; background: rgb(0 0 0 / 55%); border-radius: 999px; padding: 3px 10px; font-size: .78rem; font-weight: 700; }
+
+/* رسم التقارير التفاعلي (trendChart) */
+.trend .seg { flex-wrap: wrap; }
+.tc { position: relative; touch-action: pan-y; outline: none; border-radius: var(--r-md); }
+.tc:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
+.tc svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tc-bar { fill: #71851e; transition: fill .12s; }
+.tc-bar.on { fill: #3f4d0f; }
+.tc-bar.neg { fill: #b03a2e; }
+.tc-grid { stroke: var(--line); stroke-width: 1; }
+.tc-ax { fill: var(--muted); font: 500 15px var(--font-body); font-variant-numeric: tabular-nums; }
+.tc-avg { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 5; opacity: .7; }
+.tc-avg-l { fill: var(--ink-2); font: 600 14px var(--font-body); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.tc-best { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.tc-best { fill: var(--ink); font: 700 15px var(--font-display); }
+.tc-cross { stroke: var(--ink-2); stroke-width: 1; opacity: .35; }
+.tc-tip { position: absolute; top: 0; transform: translateX(var(--shift, -50%)); pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--shadow-2);
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 170px; font-size: .85rem; color: var(--ink-2); z-index: 2; }
+.tc-tip > b { color: var(--ink); font-size: .9rem; }
+.tc-tip-v { font: 700 1.15rem var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.tc-tip span b { color: var(--ink); }
+@media (max-width: 600px) { .tc-ax { font-size: 28px; } .tc-avg-l, .tc-best { font-size: 26px; } .tc-tip { min-width: 150px; font-size: .8rem; } }
