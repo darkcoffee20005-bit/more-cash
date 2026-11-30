@@ -22,7 +22,13 @@ export function createReports(ctx) {
     let r;
     try { r = dayRange(from, to, settings.tzOffsetMin); } catch { throw bad('INVALID_RANGE'); }
     if (r.to - r.from > 400 * 86400000) throw bad('RANGE_TOO_LONG');
-    return { ...r, settings };
+    // النسخة المجانية: التقارير لآخر 30 يوماً فقط (الأقدم محفوظ ويظهر بالاشتراك)
+    if (ctx.plan === 'basic') {
+      const floorDay = localDate(now().getTime() - (BASIC.historyDays - 1) * 86400000, settings.tzOffsetMin);
+      if (to < floorDay) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
+      if (from < floorDay) return { ...dayRange(floorDay, to, settings.tzOffsetMin), settings, fromDay: floorDay, limitedFrom: floorDay };
+    }
+    return { ...r, settings, fromDay: from };
   }
 
   async function receiptsIn(fromDate, toDate) {
@@ -35,12 +41,12 @@ export function createReports(ctx) {
     const r = await range(from, to);
     const receipts = await receiptsIn(r.from, r.to);
     const rep = buildReport(receipts, { tzOffsetMin: r.settings.tzOffsetMin });
-    const exp = await ctx.expenses.totalBetween(from, to);
+    const exp = await ctx.expenses.totalBetween(r.fromDay, to);
     // صافي الربح = الربح الإجمالي − المصروفات − نقص المخزون (هدر وفروقات جرد)
     rep.summary.expenses = exp.total;
     rep.summary.stockLoss = await stockLossBetween(db, r.from, r.to);
     rep.summary.netProfit = rep.summary.profit - exp.total - rep.summary.stockLoss;
-    return { from, to, ...rep };
+    return { from: r.fromDay, to, ...(r.limitedFrom ? { limitedFrom: r.limitedFrom } : {}), ...rep };
   }
 
   /**
@@ -90,7 +96,6 @@ export function createReports(ctx) {
   async function daily(actor, { date } = {}) {
     requirePerm(actor, 'admin.reports');
     const r = await range(date, date);
-    if (ctx.plan === 'basic' && new Date(r.from).getTime() < now().getTime() - (BASIC.historyDays + 1) * 86400_000) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
     const opts = { tzOffsetMin: r.settings.tzOffsetMin };
     const rep = buildReport(await receiptsIn(r.from, r.to), opts);
     const moves = await db.collection('stock_moves').find({ at: { $gte: r.from, $lt: r.to }, reason: { $in: ['sale', 'refund', 'loss'] } })
@@ -167,11 +172,11 @@ export function createReports(ctx) {
     const weekRep = buildReport(weekR, opts);
     const tracked = await db.collection('variants').find({ active: true, trackStock: true }).project({ stock: 1, lowStock: 1 }).toArray();
     return {
-      weekdays: await weekdays(settings),
+      weekdays: await weekdays(settings, ctx.plan === 'basic' ? 4 : 8),
       today, todaySummary: todayRep.summary, yesterdaySummary: buildReport(yesterdayR, opts).summary,
       byHour: todayRep.byHour, topItems: todayRep.byItem.slice(0, 6), byPayment: todayRep.byPayment,
       week: fillDays(weekRep.byDay, weekAgo, 7),
-      lowStock: tracked.filter((v) => v.stock <= v.lowStock).length,
+      lowStock: ctx.plan === 'basic' ? 0 : tracked.filter((v) => v.stock <= v.lowStock).length,
       openShift: await db.collection('shifts').findOne({ status: 'open' }, { projection: { number: 1, openedAt: 1, openedByName: 1 } }),
       openTickets: await db.collection('tickets').countDocuments({}),
     };

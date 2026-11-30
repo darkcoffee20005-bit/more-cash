@@ -1241,6 +1241,8 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .plan-compare li svg { width: 14px; height: 14px; color: var(--primary); flex: none; }
 .rail a { position: relative; }
 .rail a .plan-tag { position: absolute; top: 6px; inset-inline-end: 8px; margin: 0; opacity: .6; }
+.plan-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--gold-ink); font-size: .9rem; font-weight: 600; }
+.plan-note span { flex: 1; }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -1793,6 +1795,31 @@ function parseAmount(text) {
 const pct = (bp) => `${(bp / 100).toString()}%`;
 
 return { money, arabicDigits, dateTime, time, localDate, dayRange, esc, parseAmount, pct };
+})();
+
+// ---- shared/plans.js
+const __m_shared_plans_js = await (async () => {
+
+// حدود النسخة المجانية (الأساسية) وأسماء ميزات الاشتراك — مشتركة بين الخادم (server/app/plans.js) والواجهة.
+
+const TRIAL_DAYS = 30;
+const BASIC = { items: 30, historyDays: 30 };
+/** ميزات الاشتراك الكامل (اسمها للعرض) */
+const PAID = {
+  inventory: 'المخزون والوصفات والمشتريات',
+  expenses: 'المصروفات وصافي الربح',
+  hr: 'الموظفون والرواتب والحضور',
+  loyalty: 'الولاء والنقاط',
+  qr: 'الطلب من الطاولة',
+  branches: 'الفروع',
+  reports: 'التقارير والسجلات لأكثر من 30 يوماً',
+  scan: 'قراءة الصور',
+};
+
+/** ما يبقى مجانياً دائماً (للعرض في صفحة الاشتراك والموقع) */
+const FREE_LIST = ['البيع والإيصالات والوردية', 'شاشة التحضير والتذاكر والطاولات', 'حسابات الكاشير برمز', 'أكثر من جهاز', `حتى ${BASIC.items} صنفاً للبيع`, `التقارير والمتابعة لآخر ${BASIC.historyDays} يوماً`];
+
+return { TRIAL_DAYS, BASIC, PAID, FREE_LIST };
 })();
 
 // ---- shared/perms.js
@@ -3688,31 +3715,6 @@ function buildReport(receipts, { tzOffsetMin = 180 } = {}) {
 return { buildReport };
 })();
 
-// ---- shared/plans.js
-const __m_shared_plans_js = await (async () => {
-
-// حدود النسخة المجانية (الأساسية) وأسماء ميزات الاشتراك — مشتركة بين الخادم (server/app/plans.js) والواجهة.
-
-const TRIAL_DAYS = 30;
-const BASIC = { items: 30, historyDays: 30 };
-/** ميزات الاشتراك الكامل (اسمها للعرض) */
-const PAID = {
-  inventory: 'المخزون والوصفات والمشتريات',
-  expenses: 'المصروفات وصافي الربح',
-  hr: 'الموظفون والرواتب والحضور',
-  loyalty: 'الولاء والنقاط',
-  qr: 'الطلب من الطاولة',
-  branches: 'الفروع',
-  reports: 'التقارير المتقدمة',
-  scan: 'قراءة الصور',
-};
-
-/** ما يبقى مجانياً دائماً (للعرض في صفحة الاشتراك والموقع) */
-const FREE_LIST = ['البيع والإيصالات والوردية', 'شاشة التحضير والتذاكر والطاولات', 'حسابات الكاشير برمز', 'أكثر من جهاز', `حتى ${BASIC.items} صنفاً للبيع`, `التقرير اليومي وسجل آخر ${BASIC.historyDays} يوماً`];
-
-return { TRIAL_DAYS, BASIC, PAID, FREE_LIST };
-})();
-
 // ---- server/app/plans.js
 const __m_server_app_plans_js = await (async () => {
 const { AppError } = __m_server_app_core_js;
@@ -3735,8 +3737,6 @@ const BLOCKED = [
   [/^\/api\/admin\/inventory(\/|$)/, 'inventory'],
   [/^\/api\/admin\/expenses(\/|$)/, 'expenses'],
   [/^\/api\/hr(\/|$)/, 'hr'],
-  [/^\/api\/admin\/dashboard$/, 'reports'],
-  [/^\/api\/admin\/reports$/, 'reports'],
   [/^\/api\/admin\/qr-links(\/|$)/, 'qr'],
   [/^\/api\/pos\/qr(\/|-blocks|$)/, 'qr'],
   [/^\/api\/admin\/menu\/scan$/, 'scan'],
@@ -3813,7 +3813,13 @@ function createReports(ctx) {
     let r;
     try { r = dayRange(from, to, settings.tzOffsetMin); } catch { throw bad('INVALID_RANGE'); }
     if (r.to - r.from > 400 * 86400000) throw bad('RANGE_TOO_LONG');
-    return { ...r, settings };
+    // النسخة المجانية: التقارير لآخر 30 يوماً فقط (الأقدم محفوظ ويظهر بالاشتراك)
+    if (ctx.plan === 'basic') {
+      const floorDay = localDate(now().getTime() - (BASIC.historyDays - 1) * 86400000, settings.tzOffsetMin);
+      if (to < floorDay) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
+      if (from < floorDay) return { ...dayRange(floorDay, to, settings.tzOffsetMin), settings, fromDay: floorDay, limitedFrom: floorDay };
+    }
+    return { ...r, settings, fromDay: from };
   }
 
   async function receiptsIn(fromDate, toDate) {
@@ -3826,12 +3832,12 @@ function createReports(ctx) {
     const r = await range(from, to);
     const receipts = await receiptsIn(r.from, r.to);
     const rep = buildReport(receipts, { tzOffsetMin: r.settings.tzOffsetMin });
-    const exp = await ctx.expenses.totalBetween(from, to);
+    const exp = await ctx.expenses.totalBetween(r.fromDay, to);
     // صافي الربح = الربح الإجمالي − المصروفات − نقص المخزون (هدر وفروقات جرد)
     rep.summary.expenses = exp.total;
     rep.summary.stockLoss = await stockLossBetween(db, r.from, r.to);
     rep.summary.netProfit = rep.summary.profit - exp.total - rep.summary.stockLoss;
-    return { from, to, ...rep };
+    return { from: r.fromDay, to, ...(r.limitedFrom ? { limitedFrom: r.limitedFrom } : {}), ...rep };
   }
 
   /**
@@ -3881,7 +3887,6 @@ function createReports(ctx) {
   async function daily(actor, { date } = {}) {
     requirePerm(actor, 'admin.reports');
     const r = await range(date, date);
-    if (ctx.plan === 'basic' && new Date(r.from).getTime() < now().getTime() - (BASIC.historyDays + 1) * 86400_000) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
     const opts = { tzOffsetMin: r.settings.tzOffsetMin };
     const rep = buildReport(await receiptsIn(r.from, r.to), opts);
     const moves = await db.collection('stock_moves').find({ at: { $gte: r.from, $lt: r.to }, reason: { $in: ['sale', 'refund', 'loss'] } })
@@ -3958,11 +3963,11 @@ function createReports(ctx) {
     const weekRep = buildReport(weekR, opts);
     const tracked = await db.collection('variants').find({ active: true, trackStock: true }).project({ stock: 1, lowStock: 1 }).toArray();
     return {
-      weekdays: await weekdays(settings),
+      weekdays: await weekdays(settings, ctx.plan === 'basic' ? 4 : 8),
       today, todaySummary: todayRep.summary, yesterdaySummary: buildReport(yesterdayR, opts).summary,
       byHour: todayRep.byHour, topItems: todayRep.byItem.slice(0, 6), byPayment: todayRep.byPayment,
       week: fillDays(weekRep.byDay, weekAgo, 7),
-      lowStock: tracked.filter((v) => v.stock <= v.lowStock).length,
+      lowStock: ctx.plan === 'basic' ? 0 : tracked.filter((v) => v.stock <= v.lowStock).length,
       openShift: await db.collection('shifts').findOne({ status: 'open' }, { projection: { number: 1, openedAt: 1, openedByName: 1 } }),
       openTickets: await db.collection('tickets').countDocuments({}),
     };
@@ -5760,6 +5765,7 @@ return { QR_STATUS, createQr };
 // ---- server/app/index.js
 const __m_server_app_index_js = await (async () => {
 const { dayRange } = __m_shared_format_js;
+const { BASIC } = __m_shared_plans_js;
 const { AppError, getSettings, requirePerm } = __m_server_app_core_js;
 const { can } = __m_shared_perms_js;
 const { createAuth, createSettings, publicEmployee } = __m_server_app_auth_js;
@@ -5773,6 +5779,7 @@ const { createShifts } = __m_server_app_shifts_js;
 const { createQr } = __m_server_app_qr_js;
 // تجميع الخدمات وواجهة API كدالة نقية: handle(request) → response.
 // خادم Node (server/http.js) والنسخة التجريبية في المتصفح يستخدمان نفس الدالة.
+
 
 
 
@@ -5803,9 +5810,15 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
 
   const toRange = async (q) => {
-    if (!q.from || !q.to) return {};
+    // النسخة المجانية: السجلات (الإيصالات، الورديات، سجل العمليات) لآخر 30 يوماً فقط
+    const floor = ctx.plan === 'basic' ? new Date(ctx.now().getTime() - BASIC.historyDays * 86400000) : null;
+    if (!q.from || !q.to) return floor ? { from: floor, to: new Date(ctx.now().getTime() + 86400000) } : {};
     const s = await getSettings(db);
-    try { return dayRange(q.from, q.to, s.tzOffsetMin); } catch { throw new AppError(400, 'INVALID_RANGE'); }
+    let r;
+    try { r = dayRange(q.from, q.to, s.tzOffsetMin); } catch { throw new AppError(400, 'INVALID_RANGE'); }
+    if (floor && new Date(r.to) <= floor) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
+    if (floor && new Date(r.from) < floor) r = { ...r, from: floor };
+    return r;
   };
 
   // [method, pattern, handler(actor, req, params), {public}]
@@ -11390,7 +11403,7 @@ const SECTIONS = [
 ];
 
 // أقسام ضمن الاشتراك الكامل (مقفلة في النسخة المجانية)
-const SECTION_FEATURE = { dashboard: 'reports', reports: 'reports', expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr' };
+const SECTION_FEATURE = { expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr' };
 const firstSection = () => SECTIONS.find(([k, , , p]) => can(p) && !locked(SECTION_FEATURE[k]))?.[0] ?? SECTIONS.find(([, , , p]) => can(p))?.[0];
 
 const tz = () => state.settings?.tzOffsetMin ?? 180;
@@ -11703,7 +11716,8 @@ const PAGES = {
     const head = `<div class="page-head"><h1>التقارير</h1>
       ${globalThis.MORECASH_BACKEND ? '' : `<button class="btn sm" data-action="report-csv" ${r ? '' : 'disabled'}>`}${globalThis.MORECASH_BACKEND ? '' : `${icon('download', 'sm')} تصدير CSV</button>`}</div>
       <div class="toolbar"><div class="seg">${presets.map(([k, l]) => `<button class="${a.preset === k ? 'on' : ''}" data-action="report-preset" data-k="${k}">${l}</button>`).join('')}</div>
-        <input type="date" id="rp-from" value="${esc(a.from ?? '')}" data-change="report-from" aria-label="من"><input type="date" id="rp-to" value="${esc(a.to ?? '')}" data-change="report-to" aria-label="إلى"></div>`;
+        <input type="date" id="rp-from" value="${esc(a.from ?? '')}" data-change="report-from" aria-label="من"><input type="date" id="rp-to" value="${esc(a.to ?? '')}" data-change="report-to" aria-label="إلى"></div>
+      ${isBasic() ? `<div class="plan-note">${icon('lock', 'sm')}<span>النسخة المجانية تعرض آخر 30 يوم${r?.limitedFrom ? ` (من ${esc(r.limitedFrom)})` : ''}. الأقدم محفوظ ويظهر بالاشتراك.</span><button class="btn sm" data-action="sub-open">اشترك</button></div>` : ''}`;
     if (!r) return `${head}<p class="muted">جارٍ التحميل…</p>`;
     const summary = `<div class="table-wrap"><table><tbody>
       <tr><td>إجمالي المبيعات</td><td class="num">${money(sm.gross)}</td><td>الإيصالات</td><td class="num">${sm.salesCount}</td></tr>

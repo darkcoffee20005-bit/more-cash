@@ -16,8 +16,6 @@ const BLOCKED = [
   [/^\/api\/admin\/inventory(\/|$)/, 'inventory'],
   [/^\/api\/admin\/expenses(\/|$)/, 'expenses'],
   [/^\/api\/hr(\/|$)/, 'hr'],
-  [/^\/api\/admin\/dashboard$/, 'reports'],
-  [/^\/api\/admin\/reports$/, 'reports'],
   [/^\/api\/admin\/qr-links(\/|$)/, 'qr'],
   [/^\/api\/pos\/qr(\/|-blocks|$)/, 'qr'],
   [/^\/api\/admin\/menu\/scan$/, 'scan'],

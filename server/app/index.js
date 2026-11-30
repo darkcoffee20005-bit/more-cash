@@ -1,6 +1,7 @@
 // تجميع الخدمات وواجهة API كدالة نقية: handle(request) → response.
 // خادم Node (server/http.js) والنسخة التجريبية في المتصفح يستخدمان نفس الدالة.
 import { dayRange } from '../../shared/format.js';
+import { BASIC } from '../../shared/plans.js';
 import { AppError, getSettings, requirePerm } from './core.js';
 import { can } from '../../shared/perms.js';
 import { createAuth, createSettings, publicEmployee } from './auth.js';
@@ -30,9 +31,15 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
 
   const toRange = async (q) => {
-    if (!q.from || !q.to) return {};
+    // النسخة المجانية: السجلات (الإيصالات، الورديات، سجل العمليات) لآخر 30 يوماً فقط
+    const floor = ctx.plan === 'basic' ? new Date(ctx.now().getTime() - BASIC.historyDays * 86400000) : null;
+    if (!q.from || !q.to) return floor ? { from: floor, to: new Date(ctx.now().getTime() + 86400000) } : {};
     const s = await getSettings(db);
-    try { return dayRange(q.from, q.to, s.tzOffsetMin); } catch { throw new AppError(400, 'INVALID_RANGE'); }
+    let r;
+    try { r = dayRange(q.from, q.to, s.tzOffsetMin); } catch { throw new AppError(400, 'INVALID_RANGE'); }
+    if (floor && new Date(r.to) <= floor) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
+    if (floor && new Date(r.from) < floor) r = { ...r, from: floor };
+    return r;
   };
 
   // [method, pattern, handler(actor, req, params), {public}]

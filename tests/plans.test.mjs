@@ -61,7 +61,7 @@ test('أول 30 يوماً كاملة ثم الأساسي: البيع يعمل �
   assert.equal(st.status, 'basic');
   assert.equal(st.plan, 'basic');
   for (const [m, path, q] of [['GET', '/api/admin/inventory'], ['GET', '/api/hr/overview', { month: '2027-01' }], ['GET', '/api/admin/expenses', { from: '2027-01-01', to: '2027-01-01' }],
-    ['GET', '/api/admin/dashboard'], ['GET', '/api/admin/reports', { from: '2027-01-01', to: '2027-01-01' }], ['GET', '/api/pos/qr'], ['GET', '/api/admin/qr-links']]) {
+    ['GET', '/api/pos/qr'], ['GET', '/api/admin/qr-links']]) {
     assert.match(await err('a', m, path, null, q), /^PLAN_UPGRADE:/, `${path} مقفل`);
   }
   assert.equal(await err('a', 'POST', '/api/account/branches', { name: 'فرع' }), 'PLAN_UPGRADE:branches');
@@ -76,6 +76,13 @@ test('أول 30 يوماً كاملة ثم الأساسي: البيع يعمل �
   await sell(ok, 'a', latte.id, 4000, { customerId: cust.id });
   assert.equal((await ok('a', 'GET', `/api/customers/${cust.id}`)).points, pointsBefore, 'لا نقاط في الأساسي، والرصيد باقٍ');
   await ok('a', 'GET', '/api/admin/reports/daily', null, { date: '2027-01-01' });
+  // التقارير والمتابعة متاحة لآخر 30 يوماً فقط
+  await ok('a', 'GET', '/api/admin/dashboard');
+  const rep = await ok('a', 'GET', '/api/admin/reports', null, { from: '2026-12-01', to: '2027-01-01' });
+  assert.ok(rep.limitedFrom > '2026-12-01', 'الفترة تُقصّ لآخر 30 يوماً');
+  assert.equal(rep.summary.salesCount, 1, 'بيع أول يوم (قبل 31 يوماً) لا يظهر، وبيع اليوم يظهر');
+  assert.equal(await err('a', 'GET', '/api/admin/reports', null, { from: '2026-12-01', to: '2026-12-01' }), 'PLAN_HISTORY:30');
+  assert.equal(await err('a', 'GET', '/api/shifts', null, { from: '2026-12-01', to: '2026-12-01' }), 'PLAN_HISTORY:30');
   assert.equal(await err('a', 'GET', '/api/admin/reports/daily', null, { date: '2026-12-01' }), 'PLAN_HISTORY:30');
   const recent = await ok('a', 'GET', '/api/receipts');
   assert.ok(!recent.some((r) => r.id === first.receipt.id), 'الإيصال الأقدم من 30 يوماً لا يظهر');

@@ -1238,3 +1238,5 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .plan-compare li svg { width: 14px; height: 14px; color: var(--primary); flex: none; }
 .rail a { position: relative; }
 .rail a .plan-tag { position: absolute; top: 6px; inset-inline-end: 8px; margin: 0; opacity: .6; }
+.plan-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--gold-ink); font-size: .9rem; font-weight: 600; }
+.plan-note span { flex: 1; }
