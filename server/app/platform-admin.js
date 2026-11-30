@@ -63,7 +63,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
       rows,
       totals: { shops: rows.length, active7: rows.filter((r) => r.lastSaleAt && new Date(r.lastSaleAt).getTime() >= weekAgo).length, disabled: rows.filter((r) => r.disabled).length,
         pending: rows.filter((r) => r.subscription?.status === 'pending' && !r.branchOf).length, expired: rows.filter((r) => r.subscription?.status === 'expired' && !r.branchOf).length,
-        paying: rows.filter((r) => r.subscription?.status === 'active' && !r.subscription.unlimited && !r.branchOf).length, trial: rows.filter((r) => r.subscription?.status === 'trial' && !r.branchOf).length,
+        paying: rows.filter((r) => r.subscription?.status === 'active' && !r.subscription.unlimited && !r.branchOf).length, basic: rows.filter((r) => r.subscription?.status === 'basic' && !r.branchOf).length, freeTier: !!subs?.freeTier, trial: rows.filter((r) => r.subscription?.status === 'trial' && !r.branchOf).length,
         requests: pendingReq.size, approval: !!subs?.enabled },
     };
   }

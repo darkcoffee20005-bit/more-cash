@@ -46,9 +46,9 @@ async function matchPassword(pass, hash) {
   return false;
 }
 
-export function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, admins = [], support = null, approval = false, adminReset = null } = {}) {
+export function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, admins = [], support = null, approval = false, freeTier = true, adminReset = null } = {}) {
   const adminSet = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
-  const subs = createSubscriptions({ db, now, newId, admins: adminSet, enabled: approval });
+  const subs = createSubscriptions({ db, now, newId, admins: adminSet, enabled: approval, freeTier });
   const leads = createLeads({ db, now, audit: subs.audit });
   const qrLinks = createQrLinks({ db, now });
   const apps = new Map(); // tenantId → {app, ready}
@@ -300,7 +300,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       // صفحة الاشتراك: تعمل دائماً على الجهاز المرتبط (كلمة مرور الحساب أُدخلت عند ربطه)
       if (key === 'GET /api/subscription') return { status: 200, body: await subs.clientInfo(device) };
       if (key === 'POST /api/subscription/request') return { status: 200, body: await subs.submitRequest(device, req.body, await shopInfo(device.tenantId)) };
-      if (key !== 'POST /api/account/password') await subs.gate(device, req);
+      const plan = key === 'POST /api/account/password' ? 'full' : (await subs.gate(device, req))?.plan ?? 'full';
 
       if (key === 'POST /api/account/password') {
         const actor = await app.ctx.services.auth.resolve(req.token);
@@ -330,7 +330,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         return { status: 200, body: await qrLinks.list(device.tenantId, tables) };
       }
       if (req.path === '/api/setup') return { status: 404, body: { error: 'NOT_FOUND' } };
-      return await app.handle(req);
+      return await app.handle({ ...req, plan });
     } catch (e) {
       if (e instanceof AppError) return { status: e.status, body: { error: e.code, detail: e.detail } };
       log.error?.(e);

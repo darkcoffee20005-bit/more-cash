@@ -4,6 +4,7 @@
 // ويرسل طلباً (تحويل برقم ووصل، أو نقد). المزوّد يوافق بمدة (أشهر أو أيام، مدفوع أو مجاني) فينفتح البرنامج حتى تاريخ الانتهاء.
 // بعد الانتهاء: القراءة (التقارير) مسموحة والكتابة (البيع…) موقوفة حتى التجديد. الفروع تتبع اشتراك حساب المالك.
 import { AppError, bad, id as checkId, int, str } from './core.js';
+import { TRIAL_DAYS, basicGate } from './plans.js';
 
 const MAX_IMAGE = 600_000; // base64 لوصل التحويل (يصغّره المتصفح قبل الرفع)
 const DEFAULT_CONFIG = {
@@ -25,20 +26,32 @@ export function addMonths(date, months) {
   return d;
 }
 
-export function createSubscriptions({ db, now, newId, admins = new Set(), enabled = false, onChange = () => {} }) {
+export function createSubscriptions({ db, now, newId, admins = new Set(), enabled = false, freeTier = false, onChange = () => {} }) {
   const REQ = () => db.collection('sub_requests');
   const AUDIT = () => db.collection('platform_audit');
   const CONFIG = () => db.collection('platform_config');
 
-  /** حالة اشتراك الحساب: active | trial | expired | pending */
+  /**
+   * حالة اشتراك الحساب: active | trial | basic (النسخة المجانية) | expired | pending (الأخيرتان بلا النسخة المجانية فقط).
+   * plan: full = كل الميزات، basic = النسخة الأساسية (plans.js)، none = مقفل.
+   * مع النسخة المجانية: الحساب بلا اشتراك قط = أول 30 يوماً من التسجيل بكل الميزات (auto)، وبعدها basic، وكذلك بعد انتهاء أي اشتراك.
+   */
   function stateOf(acc) {
-    if (!enabled || !acc || admins.has(acc.email)) return { status: 'active', until: null, free: false, daysLeft: null, unlimited: true };
+    if (!enabled || !acc || admins.has(acc.email)) return { status: 'active', until: null, free: false, daysLeft: null, unlimited: true, plan: 'full' };
     const s = acc.sub ?? {};
     const until = s.until ? new Date(s.until) : null;
-    if (!until) return { status: 'pending', until: null, free: false, daysLeft: null };
-    const ms = until.getTime() - now().getTime();
-    if (ms <= 0) return { status: 'expired', until, free: !!s.free, daysLeft: 0 };
-    return { status: s.free ? 'trial' : 'active', until, free: !!s.free, daysLeft: Math.ceil(ms / 86400_000) };
+    const t = now().getTime();
+    const left = (d) => Math.ceil((d.getTime() - t) / 86400_000);
+    if (until && until.getTime() > t) return { status: s.free ? 'trial' : 'active', until, free: !!s.free, daysLeft: left(until), plan: 'full' };
+    if (freeTier) {
+      if (!until && acc.createdAt) {
+        const end = new Date(new Date(acc.createdAt).getTime() + TRIAL_DAYS * 86400_000);
+        if (end.getTime() > t) return { status: 'trial', auto: true, until: end, free: true, daysLeft: left(end), plan: 'full' };
+      }
+      return { status: 'basic', until, free: false, daysLeft: null, plan: 'basic' };
+    }
+    if (!until) return { status: 'pending', until: null, free: false, daysLeft: null, plan: 'none' };
+    return { status: 'expired', until, free: !!s.free, daysLeft: 0, plan: 'none' };
   }
   const isOpen = (st) => st.status === 'active' || st.status === 'trial';
 
@@ -48,7 +61,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const c = cache.get(accountId);
     const t = now().getTime();
     if (c && t - c.at >= 0 && t - c.at < 20_000) return c.state;
-    const acc = await db.collection('accounts').findOne({ _id: accountId }, { projection: { email: 1, sub: 1 } });
+    const acc = await db.collection('accounts').findOne({ _id: accountId }, { projection: { email: 1, sub: 1, createdAt: 1 } });
     const state = stateOf(acc);
     cache.set(accountId, { state, at: t });
     if (cache.size > 5000) cache.clear();
@@ -57,17 +70,21 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
   const forget = (accountId) => { cache.delete(accountId); onChange(accountId); };
 
   /**
-   * بوابة كل طلب لمقهى: بانتظار الموافقة = لا شيء غير صفحة الاشتراك؛ منتهٍ = قراءة ودخول الموظف فقط.
-   * يُستدعى بعد التأكد من ربط الجهاز.
+   * بوابة كل طلب لمقهى (بعد التأكد من ربط الجهاز). ترجع حالة الحساب (plan) لتعرف خدمات المقهى حدودها.
+   * النسخة المجانية: الأساسي = حدود plans.js. بدونها: بانتظار الموافقة = صفحة الاشتراك فقط، ومنتهٍ = قراءة ودخول الموظف.
    */
   async function gate(device, req) {
-    if (!enabled) return;
+    if (!enabled) return { plan: 'full' };
     const st = await stateForAccount(device.accountId);
-    if (isOpen(st)) return;
+    if (isOpen(st)) return st;
     const key = `${req.method} ${req.path}`;
-    if (req.path.startsWith('/api/subscription')) return;
-    if (key === 'POST /api/auth/logout') return;
-    if (st.status === 'expired' && (req.method === 'GET' || key === 'POST /api/auth/pin')) return;
+    if (req.path.startsWith('/api/subscription')) return st;
+    if (key === 'POST /api/auth/logout') return st;
+    if (st.plan === 'basic') {
+      await basicGate({ db, tenantId: device.tenantId, req });
+      return st;
+    }
+    if (st.status === 'expired' && (req.method === 'GET' || key === 'POST /api/auth/pin')) return st;
     throw new AppError(402, st.status === 'expired' ? 'SUBSCRIPTION_EXPIRED' : 'SUBSCRIPTION_PENDING');
   }
 
@@ -84,7 +101,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const acc = await db.collection('accounts').findOne({ _id: device.accountId });
     const st = stateOf(acc);
     const requests = (await REQ().find({ accountId: device.accountId }).sort({ createdAt: -1 }).limit(5).toArray()).map(publicRequest);
-    return { ...st, enabled, config: await config(), requests };
+    return { ...st, enabled, freeTier, config: await config(), requests };
   }
 
   async function submitRequest(device, body = {}, shop) {
@@ -211,5 +228,5 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     return (await AUDIT().find({}).sort({ at: -1 }).limit(Math.min(Number(limit) || 200, 500)).toArray()).map(({ _id, ...x }) => x);
   }
 
-  return { enabled, stateOf, stateForAccount, gate, clientInfo, submitRequest, config, listRequests, requestImage, decide, setForTenant, saveConfig, auditLog, audit, forget };
+  return { enabled, freeTier, stateOf, stateForAccount, gate, clientInfo, submitRequest, config, listRequests, requestImage, decide, setForTenant, saveConfig, auditLog, audit, forget };
 }

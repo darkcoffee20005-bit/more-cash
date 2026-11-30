@@ -11,7 +11,7 @@ async function setup() {
   const db = new MemoryDb({ newId: () => crypto.randomUUID() });
   await ensureIndexes(db);
   let clock = new Date('2026-10-14T09:00:00Z');
-  const p = createPlatform({ db, now: () => clock, passwordIterations: 1000, log: { error() {}, warn() {}, info() {} }, admins: ['boss@morecash.iq'], approval: true });
+  const p = createPlatform({ db, now: () => clock, passwordIterations: 1000, log: { error() {}, warn() {}, info() {} }, admins: ['boss@morecash.iq'], approval: true, freeTier: false });
   const jar = {};
   const call = async (dev, method, path, body, query) => {
     const c = (jar[dev] ??= {});

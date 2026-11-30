@@ -340,13 +340,15 @@ export function createCatalog(ctx) {
       variants: i.variants.map((v) => {
         // متوفر = المخزون كافٍ لقطعة واحدة على الأقل (من الصنف نفسه أو من مكونات وصفته)
         let available = null;
+        // النسخة الأساسية: المخزون مقفل (لا استلام)، فلا يتوقف البيع عليه؛ يُخصم المتوفر فقط
+        if (ctx.plan === 'basic') return { id: v.id, name: v.name, price: v.price, sku: v.sku, available };
         if (v.trackStock) available = v.stock;
         else if (v.recipe.length) available = Math.min(...v.recipe.map((r) => Math.floor((stockOf.get(r.variantId)?.stock ?? 0) / r.qty)));
         return { id: v.id, name: v.name, price: v.price, sku: v.sku, available };
       }),
     }));
     // تنبيه المخزون المنخفض يظهر على شاشة البيع لكل الموظفين (أسماء وكميات فقط، بلا تكاليف)
-    const lowStock = items.flatMap((i) => i.variants.filter((v) => v.trackStock && v.stock <= v.lowStock).map((v) => ({
+    const lowStock = ctx.plan === 'basic' ? [] : items.flatMap((i) => i.variants.filter((v) => v.trackStock && v.stock <= v.lowStock).map((v) => ({
       variantId: v.id, name: v.name ? `${i.name} — ${v.name}` : i.name, stock: v.stock, unit: i.unit ?? 'قطعة', out: v.stock <= 0,
     }))).sort((a, b) => Number(b.out) - Number(a.out) || a.stock - b.stock);
     return {

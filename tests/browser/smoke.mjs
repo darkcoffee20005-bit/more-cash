@@ -436,7 +436,7 @@ try {
     await sp.goto(`http://127.0.0.1:${PORT}/#/site`);
     await sp.waitForSelector('.st-plan.main .st-price:has-text("25,000")');
     await sp.close();
-    // عميل جديد: بانتظار الموافقة، يرى السعر ورقم التحويل، ويرسل طلباً
+    // عميل جديد: يعمل فوراً بالتجربة الكاملة، يفتح صفحة الاشتراك، يرى السعر ورقم التحويل، ويرسل طلباً
     const cc = await browser.newContext({ viewport: { width: 1180, height: 820 } });
     const cp = await cc.newPage();
     cp.on('pageerror', (e) => errors.push(`pageerror(client): ${e.message}`));
@@ -451,7 +451,12 @@ try {
     await cp.fill('#su-pin', '2580');
     await cp.fill('#su-pin2', '2580');
     await cp.click('form[data-form="signup"] button[type=submit]');
+    // النسخة المجانية: الحساب الجديد يعمل فوراً (أول 30 يوم كاملة)، والاشتراك من الإعدادات
+    await cp.waitForSelector('.shell');
+    await cp.goto(`http://127.0.0.1:${PORT}/#/admin/settings`);
+    await cp.click('#st-sub [data-action="sub-open"]');
     await cp.waitForSelector('.sub-page');
+    await cp.waitForSelector('.plan-compare');
     await cp.waitForSelector('.sub-number:has-text("07701234567")');
     await cp.waitForSelector('.sub-price:has-text("25,000")');
     await cp.fill('#sub-phone', '07709998877');

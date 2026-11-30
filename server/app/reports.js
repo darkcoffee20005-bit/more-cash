@@ -2,7 +2,8 @@
 import { costOf } from '../../shared/calc.js';
 import { dayRange, localDate } from '../../shared/format.js';
 import { buildReport } from '../../shared/reports.js';
-import { bad, getSettings, requirePerm } from './core.js';
+import { AppError, bad, getSettings, requirePerm } from './core.js';
+import { BASIC } from './plans.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -89,6 +90,7 @@ export function createReports(ctx) {
   async function daily(actor, { date } = {}) {
     requirePerm(actor, 'admin.reports');
     const r = await range(date, date);
+    if (ctx.plan === 'basic' && new Date(r.from).getTime() < now().getTime() - (BASIC.historyDays + 1) * 86400_000) throw new AppError(402, 'PLAN_HISTORY', String(BASIC.historyDays));
     const opts = { tzOffsetMin: r.settings.tzOffsetMin };
     const rep = buildReport(await receiptsIn(r.from, r.to), opts);
     const moves = await db.collection('stock_moves').find({ at: { $gte: r.from, $lt: r.to }, reason: { $in: ['sale', 'refund', 'loss'] } })

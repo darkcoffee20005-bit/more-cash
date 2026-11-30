@@ -26,6 +26,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   const reports = createReports(ctx);
   const qr = createQr({ ...ctx, catalog });
   ctx.services = { auth, settings, catalog, sales, reports, qr };
+  // النسخة الأساسية: شاشة البيع لا تعرض النقاط ولا طلبات الطاولات
+  const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
 
   const toRange = async (q) => {
     if (!q.from || !q.to) return {};
@@ -44,7 +46,7 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['POST', '/api/auth/logout', async (_a, req) => { await auth.logout(req.token); return { ok: true }; }, { public: true, logout: true }],
 
     ['GET', '/api/pos/bootstrap', async (actor) => ({
-      settings: await settings.get(actor), catalog: await catalog.posCatalog(), shift: await ctx.shifts.current(actor),
+      settings: maskPlan(await settings.get(actor)), plan: ctx.plan, catalog: await catalog.posCatalog(), shift: await ctx.shifts.current(actor),
       ticketsCount: (await db.collection('tickets').countDocuments({})),
     })],
     ['GET', '/api/shifts/current', (actor) => ctx.shifts.current(actor)],
@@ -166,6 +168,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
    * @returns {Promise<{status:number, body:any, setToken?:string|null}>}
    */
   async function handle(req) {
+    // خطة المقهى (من طبقة المنصة): full أو basic — نفس القيمة لكل طلبات هذا المقهى
+    ctx.plan = req.plan ?? 'full';
     const route = routes.find((r) => r.method === req.method && r.re.test(req.path));
     if (!route) return { status: 404, body: { error: 'NOT_FOUND' } };
     const params = Object.fromEntries(route.keys.map((k, i) => [k, req.path.match(route.re)[i + 1]]));

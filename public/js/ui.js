@@ -1,5 +1,6 @@
 // الحالة العامة، الرسم، تفويض الأحداث، الرسائل، والنوافذ.
 import { esc } from '../../shared/format.js';
+import { PAID } from '../../shared/plans.js';
 import { icon } from './icons.js';
 
 export const state = {
@@ -215,6 +216,9 @@ const ERRORS = {
 
 export function errorText(e) {
   if (!e) return '';
+  if (e.code === 'PLAN_UPGRADE') return `«${PAID[e.detail] ?? 'هذه الميزة'}» ضمن الاشتراك الكامل. اشترك لفتحها.`;
+  if (e.code === 'PLAN_LIMIT_ITEMS') return `النسخة المجانية حتى ${e.detail ?? 30} صنفاً للبيع. اشترك لإضافة المزيد.`;
+  if (e.code === 'PLAN_HISTORY') return `النسخة المجانية تعرض آخر ${e.detail ?? 30} يوماً. اشترك لعرض السجل كاملاً (بياناتك محفوظة).`;
   if (e.code === 'OUT_OF_STOCK' && e.detail) return `«${e.detail}» غير متوفر حالياً — نفد من المخزون.`;
   if (e.code === 'ADVANCE_LIMIT' && e.detail) return `مجموع السحوبات أكبر من راتب الموظف. المتاح للسحب الآن ${Number(e.detail).toLocaleString('en-US')} د.ع.`;
   if (e.code === 'LEAVE_BALANCE' && e.detail) return `رصيد الإجازة السنوية لا يكفي: المتبقي ${e.detail} يوم.`;

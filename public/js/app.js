@@ -16,6 +16,7 @@ import * as subscription from './views/subscription.js';
 import * as site from './views/site.js';
 import * as qrGuest from './views/qr-guest.js';
 import * as menuImport from './views/menu-import.js';
+import { lockTag, lockedView, locked } from './plan.js';
 import { mark } from './brand.js';
 import { flushSales, initOffline, rememberSession, savedSession } from './offline.js';
 
@@ -30,7 +31,7 @@ const NAV = [
   ['shift', 'الوردية', 'clock', 'shift.manage'],
   ['customers', 'العملاء', 'users', 'customers.manage'],
   ['admin', 'الإدارة', 'chart', 'admin.reports'],
-  ['me', 'سجلي', 'user', null], // لكل موظف: حضوره وحوافزه وإجازاته
+  ['me', 'سجلي', 'user', null, 'hr'], // لكل موظف: حضوره وحوافزه وإجازاته (ضمن الموارد البشرية)
 ];
 const allowedNav = (p) => !p || can(p);
 
@@ -60,6 +61,7 @@ export async function navigate() {
   state.modal = null;
   render();
   const mod = modules.find((m) => m.routes?.[name]);
+  if (locked(allowed?.[4])) return render(); // مقفل في النسخة المجانية: بطاقة الاشتراك بلا تحميل
   if (mod?.enter) await mod.enter(state.params).catch(fail);
   return render();
 }
@@ -78,7 +80,8 @@ export const views = {
     if (s.shop && (s.shop.subscription?.status === 'pending' || s.subPage)) return subscription.subscriptionView(s);
     if (s.kiosk && s.shop) return kiosk.kioskView(s);
     if (!s.employee) return account.gateView(s);
-    const body = (routes[s.route] ?? routes.pos)(s);
+    const navFeature = NAV.find(([r]) => r === s.route)?.[4];
+    const body = locked(navFeature) ? lockedView(navFeature) : (routes[s.route] ?? routes.pos)(s);
     return `<div class="shell">${topbarView(s)}${railView(s)}<main class="main ${subscription.subscriptionBanner(s) ? 'has-banner' : ''}" id="main">${subscription.subscriptionBanner(s)}${body}</main></div>`;
   },
   modal(s) {
@@ -114,13 +117,13 @@ function topbarView(s) {
 }
 
 function railView(s) {
-  const links = NAV.filter(([r, , , p]) => allowedNav(p) || (r === 'admin' && (can('admin.catalog') || can('hr.manage')))).map(([r, label, ic]) => {
+  const links = NAV.filter(([r, , , p]) => allowedNav(p) || (r === 'admin' && (can('admin.catalog') || can('hr.manage')))).map(([r, label, ic, , feat]) => {
     const low = s.catalog?.lowStock?.length ?? 0;
     const badge = r === 'pos' && s.ticketsCount ? `<span class="badge">${s.ticketsCount}</span>`
       : r === 'admin' && low && can('admin.inventory') ? `<span class="badge bad" title="مواد تحت حد التنبيه">${low}</span>`
       : r === 'admin' && s.me?.pendingLeaves ? `<span class="badge" title="طلبات إجازة بانتظار الموافقة">${s.me.pendingLeaves}</span>`
       : r === 'me' && s.me?.clockedIn?.forgot ? '<span class="badge bad" title="نسيت تسجيل الانصراف">!</span>' : '';
-    return `<a href="#/${r}" class="${s.route === r ? 'on' : ''}" ${s.route === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge}</a>`;
+    return `<a href="#/${r}" class="${s.route === r ? 'on' : ''}" ${s.route === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge}${lockTag(feat)}</a>`;
   }).join('');
   return `<nav class="rail" aria-label="التنقل الرئيسي">
     <a class="rail-brand" href="#/${defaultRoute()}" aria-label="مور كاش">${mark()}<span><b>مور كاش</b><small>More Cash</small></span></a>

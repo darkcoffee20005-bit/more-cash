@@ -2,6 +2,7 @@
 // المحتوى حقيقي من البرنامج: اللقطات من النسخة التجريبية، والميزات الموجودة فعلاً فقط.
 // «يثقون بمور كاش» وآراء العملاء يحررها المزوّد من لوحته (GET /api/site)، وتظهر مستطيلات فارغة حتى يضيفها.
 import { esc } from '../../../shared/format.js';
+import { FREE_LIST, TRIAL_DAYS } from '../../../shared/plans.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark } from '../brand.js';
@@ -99,7 +100,7 @@ const FAQ = [
   ['عندي أكثر من فرع، يجمعها البرنامج؟', 'إي. كل فرع بمخزونه وموظفيه، والمالك يبدّل بين الفروع ويشوف تقرير مجمّع لكلها.'],
   ['بياناتي آمنة؟', 'كل مقهى معزول تماماً عن غيره، والدخول من جهاز جديد يحتاج بريد المالك وكلمة مروره، ولكل موظف رمزه وصلاحياته، وكل عملية حساسة تنسجل.'],
   ['شكد ياخذ التشغيل؟', 'تسوي الحساب وتضيف أصنافك وتبدي تبيع بنفس اليوم. وإذا تحب، نساعدك بالإعداد بعرض مجاني.'],
-  ['أقدر أجرّب قبل ما أشترك؟', 'إي. احجز عرضك المجاني ونوريك البرنامج على مقهاك، أو جرّب النسخة التجريبية بنفسك.'],
+  ['أقدر أجرّب قبل ما أشترك؟', 'إي. سجّل مجاناً: أول 30 يوم بكل الميزات، وبعدها يبقى البيع والإيصالات مجانية دائماً. تشترك لما تحتاج المخزون والموظفين والتقارير، وبياناتك ما تنحذف.'],
   ['شلون الدعم الفني؟', 'دعم بالعربي على واتساب، وتحديثات مستمرة بدون كلفة إضافية.'],
 ];
 
@@ -253,13 +254,20 @@ function pricing(s) {
   const months = Math.floor(save / P.month);
   const link = wa('مرحباً، عندي أكثر من فرع وأريد سعر مور كاش للسلسلة.');
   return `<section class="st-sec" id="pricing"><div class="st-wrap">
-    ${head('الباقات والأسعار', 'سعر واضح… كل شي مشمول', 'كل الوحدات · تحديثات مستمرة · دعم بالعربي')}
+    ${head('الباقات والأسعار', 'ابدأ مجاناً… واشترك لما تحتاج أكثر', `أول ${TRIAL_DAYS} يوم بكل الميزات · البيع مجاني دائماً · دعم بالعربي`)}
     <div class="st-seg-row">
       <div class="st-seg" role="tablist">${Object.entries(KINDS).map(([k, t]) => `<button type="button" class="${s.kind === k ? 'on' : ''}" data-action="st-kind" data-k="${k}">${t}</button>`).join('')}</div>
       <div class="st-bill"><button type="button" class="${!yearly ? 'on' : ''}" data-action="st-bill" data-k="month">شهري</button>
         <button type="button" class="${yearly ? 'on' : ''}" data-action="st-bill" data-k="year">سنوي${months > 0 ? ` <span class="save">وفّر ${months === 1 ? 'شهر' : months === 2 ? 'شهرين' : `${months} أشهر`}</span>` : ''}</button></div>
     </div>
     <div class="st-plans">
+      <article class="st-plan">
+        <h3>مور كاش المجاني</h3><p class="muted">لمقهى يبدأ</p>
+        <p class="st-price"><b>0</b><span>د.ع · دائماً</span></p>
+        <p class="st-price-note">أول ${TRIAL_DAYS} يوم بكل ميزات «الكامل»</p>
+        <ul>${FREE_LIST.map((f) => `<li>${icon('check', 'sm')}${f}</li>`).join('')}</ul>
+        <a class="st-btn light block" href="${href('signup')}">ابدأ مجاناً</a>
+      </article>
       <article class="st-plan main">
         <span class="st-badge">الأكثر طلباً</span>
         <h3>مور كاش الكامل</h3><p class="muted">لـ${KINDS[s.kind]} · لكل فرع</p>

@@ -24,7 +24,7 @@ export async function loadMe() {
 
 export function clockButton(s) {
   const c = s.me?.clockedIn;
-  if (s.me === undefined || s.online === false) return '';
+  if (s.me === undefined || s.online === false || s.shop?.subscription?.plan === 'basic') return '';
   // الحضور والانصراف لكل الموظفين من شاشة واحدة على جهاز الكاشير (اسم + رمز)
   return `<button class="tb-btn ${c?.forgot ? 'warn' : ''}" data-action="kiosk-open" title="${c?.forgot ? 'عندك حضور مفتوح من يوم سابق' : 'شاشة الحضور والانصراف'}">${icon('clock', 'sm')}<span>الحضور والانصراف</span></button>`;
 }

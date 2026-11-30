@@ -234,7 +234,7 @@ function lowBanner(s) {
   return `<div class="low-banner ${outN ? 'has-out' : ''}" role="alert">${icon('alert', 'sm')}
     <div class="low-text"><b>${outN ? `نفد ${outN} ومنخفض ${low.length - outN}` : `مخزون منخفض: ${low.length} ${low.length === 1 ? 'مادة' : 'مواد'}`}</b>
       <span class="low-list">${shown}${low.length > 4 ? `<span>+${low.length - 4}</span>` : ''}</span></div>
-    ${can('admin.inventory') ? '<a class="btn sm" href="#/admin/inventory">المخزون</a>' : ''}
+    ${can('admin.inventory') && state.shop?.subscription?.plan !== 'basic' ? '<a class="btn sm" href="#/admin/inventory">المخزون</a>' : ''}
     <button class="icon-btn" data-action="low-dismiss" aria-label="إخفاء التنبيه">${icon('x', 'sm')}</button></div>`;
 }
 

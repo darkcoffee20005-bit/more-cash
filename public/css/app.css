@@ -679,6 +679,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .sub-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 16px; font-weight: 600; font-size: .9rem; }
 .sub-banner.warn { background: #f8ecd6; color: #7a4b08; }
 .sub-banner.bad { background: #f7e1de; color: #8f2b20; }
+.sub-banner:not(.warn):not(.bad) { background: var(--accent-soft); color: var(--gold-ink); }
 .sub-banner .btn { margin-inline-start: auto; }
 /* شريط الاشتراك فوق الصفحة: الصفحة تأخذ الباقي (شاشة البيع بلا تمرير) */
 .main.has-banner { display: flex; flex-direction: column; }
@@ -853,7 +854,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-seg button.on { background: var(--st-brand); color: #fff; }
 .st-bill button.on { background: var(--st-bg-2); color: var(--st-ink); }
 .st-bill .save { background: #f3e7c6; color: var(--st-gold); font-size: .76rem; padding: 2px 8px; border-radius: 999px; }
-.st-plans { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 18px; max-width: 900px; margin: 0 auto; align-items: stretch; }
+.st-plans { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .9fr); gap: 18px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
 .st-plan { position: relative; background: var(--st-card); border: 1px solid var(--st-line); border-radius: 26px; padding: 32px 30px; display: flex; flex-direction: column; gap: 10px; }
 .st-plan.main { background: #fff; border: 2px solid var(--st-brand); box-shadow: 0 30px 60px rgb(7 60 60 / 14%); }
 .st-plan h3 { font-size: 1.4rem; }
@@ -1220,3 +1221,20 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .mi-item .num { white-space: nowrap; color: var(--muted); }
 .mi-help { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .92rem; }
 .mi-help span { flex: 1; }
+
+/* ---------------------------------------------------------------- النسخة المجانية */
+.plan-tag { display: inline-flex; margin-inline-start: auto; opacity: .55; }
+.plan-tag svg { width: 14px; height: 14px; }
+.plan-lock { text-align: center; display: grid; gap: 10px; justify-items: center; max-width: 560px; margin: 24px auto; }
+.plan-lock > svg { width: 40px; height: 40px; color: var(--primary); }
+.plan-lock h2 { margin: 0; }
+.plan-lock p { margin: 0; color: var(--ink-2); }
+.plan-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.plan-compare > div { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.plan-compare .full { border-color: var(--olive); background: var(--accent-soft); }
+.plan-compare h3 { margin: 0 0 6px; }
+.plan-compare ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.plan-compare li { display: flex; gap: 6px; align-items: center; font-size: .95rem; }
+.plan-compare li svg { width: 14px; height: 14px; color: var(--primary); flex: none; }
+.rail a { position: relative; }
+.rail a .plan-tag { position: absolute; top: 6px; inset-inline-end: 8px; margin: 0; opacity: .6; }

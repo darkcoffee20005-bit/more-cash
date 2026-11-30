@@ -16,12 +16,12 @@ const ago = (d) => {
 const day = (d) => (d ? localDate(d, TZ) : '—');
 const METHOD = { transfer: 'تحويل', cash: 'نقداً', free: 'مجاني' };
 const SUB = {
-  pending: ['بانتظار الموافقة', 'warn'], active: ['مشترك', 'ok'], trial: ['تجريبي مجاني', 'olive'], expired: ['منتهي', 'bad'],
+  pending: ['بانتظار الموافقة', 'warn'], active: ['مشترك', 'ok'], trial: ['تجريبي مجاني', 'olive'], expired: ['منتهي', 'bad'], basic: ['مجاني (أساسي)', ''],
 };
 const subPill = (s) => {
   if (!s) return '';
   if (s.unlimited) return '<span class="pill">حساب المزوّد</span>';
-  const [label, cls] = SUB[s.status] ?? [s.status, ''];
+  const [label, cls] = s.auto ? ['تجربة أول 30 يوم', 'olive'] : SUB[s.status] ?? [s.status, ''];
   return `<span class="pill ${cls}">${label}</span>${s.until ? `<div class="muted small">${s.status === 'expired' ? 'انتهى' : 'حتى'} ${day(s.until)}${s.daysLeft && s.daysLeft <= 7 ? ` · باقي ${s.daysLeft} يوم` : ''}</div>` : ''}`;
 };
 const ACTIONS = {
@@ -79,11 +79,12 @@ export function platformView() {
       <span class="spacer"></span><a class="btn sm" href="/#/site" target="_blank" rel="noopener">${icon('expand', 'sm')} عرض الموقع</a><button class="btn sm" data-action="platform-refresh">${icon('check', 'sm')} تحديث</button>
       <button class="btn sm ghost" data-action="platform-logout">${icon('lock', 'sm')} خروج</button></div>
     ${l ? `<div class="kpis">
-      <div class="kpi lead"><span class="label">طلبات تنتظرك</span><b>${T.requests ?? 0}</b><span class="small">${T.pending ?? 0} حساب بانتظار الموافقة</span></div>
-      <div class="kpi"><span class="label">مشتركون</span><b>${T.paying ?? 0}</b><span class="muted small">${T.trial ?? 0} تجريبي مجاني</span></div>
-      <div class="kpi"><span class="label">منتهية</span><b style="color:${T.expired ? 'var(--bad)' : 'inherit'}">${T.expired ?? 0}</b></div>
+      <div class="kpi lead"><span class="label">طلبات تنتظرك</span><b>${T.requests ?? 0}</b><span class="small">${T.freeTier ? 'طلبات اشتراك' : `${T.pending ?? 0} حساب بانتظار الموافقة`}</span></div>
+      <div class="kpi"><span class="label">مشتركون</span><b>${T.paying ?? 0}</b><span class="muted small">${T.trial ?? 0} بالتجربة الكاملة</span></div>
+      ${T.freeTier ? `<div class="kpi"><span class="label">على النسخة المجانية</span><b>${T.basic ?? 0}</b><span class="muted small">فرصتك: كلّمهم عن الاشتراك</span></div>`
+        : `<div class="kpi"><span class="label">منتهية</span><b style="color:${T.expired ? 'var(--bad)' : 'inherit'}">${T.expired ?? 0}</b></div>`}
       <div class="kpi"><span class="label">نشطة آخر 7 أيام</span><b>${T.active7 ?? 0}</b><span class="muted small">من ${T.shops ?? 0} مقهى</span></div></div>
-      ${T.approval === false ? '<p class="small" style="color:var(--warn)">الموافقة على الحسابات معطّلة على هذا الخادم (REQUIRE_APPROVAL=false): كل حساب جديد يعمل مباشرة.</p>' : ''}` : ''}
+      ${T.approval === false ? '<p class="small" style="color:var(--warn)">الاشتراكات معطّلة على هذا الخادم (REQUIRE_APPROVAL=false): كل حساب يعمل بكل الميزات.</p>' : ''}` : ''}
     <div class="toolbar"><div class="seg wrap-seg">${TABS.map(([k, label]) => `<button class="${p.tab === k ? 'on' : ''}" data-action="pf-tab" data-k="${k}">${label}</button>`).join('')}</div></div>`;
   const body = {
     overview: () => overviewView(p, pendingReqs),
@@ -94,7 +95,7 @@ export function platformView() {
           <td class="small">${dateTime(r.decidedAt ?? r.createdAt, TZ)}</td><td class="small">${esc(r.decisionNote ?? r.note ?? '')}</td></tr>`).join('')}</tbody></table></div>` : ''}`,
     clients: () => {
       const rows = (l?.rows ?? []).filter((r) => p.filter === 'all' || (p.filter === 'branch' ? r.branchOf : !r.branchOf && r.subscription?.status === p.filter));
-      const F = [['all', 'الكل'], ['pending', 'بانتظار الموافقة'], ['active', 'مشتركون'], ['trial', 'تجريبي'], ['expired', 'منتهية']];
+      const F = T.freeTier ? [['all', 'الكل'], ['active', 'مشتركون'], ['trial', 'تجريبي'], ['basic', 'مجاني']] : [['all', 'الكل'], ['pending', 'بانتظار الموافقة'], ['active', 'مشتركون'], ['trial', 'تجريبي'], ['expired', 'منتهية']];
       return `<div class="row wrap"><div class="search-box" style="flex:1">${icon('search', 'sm')}<input type="search" id="pf-search" placeholder="ابحث باسم المقهى أو البريد" value="${esc(p.search)}" data-input="platform-search" autocomplete="off"></div>
         <div class="seg">${F.map(([k, label]) => `<button class="${p.filter === k ? 'on' : ''}" data-action="pf-filter" data-k="${k}">${label}</button>`).join('')}</div></div>
       <div class="table-wrap"><table><thead><tr><th>المقهى</th><th>المالك</th><th>الاشتراك</th><th>التسجيل</th><th>آخر دخول</th><th>آخر بيع</th><th class="num">مبيعات 30 يوم</th><th class="num">أجهزة</th><th></th></tr></thead>
@@ -137,7 +138,7 @@ function overviewView(p, pendingReqs) {
   const todo = [
     [c.new, `${c.new} طلب عرض جديد من الموقع`, 'تواصل معهم على واتساب', 'leads'],
     [pendingReqs.length, `${pendingReqs.length} طلب اشتراك ينتظر موافقتك`, 'راجع الدفع وفعّل الحساب', 'requests'],
-    [expiring.length, `${expiring.length} اشتراك ينتهي خلال 7 أيام`, expiring.slice(0, 3).map((r) => r.name).join('، '), 'clients'],
+    [expiring.length, `${expiring.length} اشتراك أو تجربة تنتهي خلال 7 أيام`, expiring.slice(0, 3).map((r) => r.name).join('، '), 'clients'],
     [waiting.length, `${waiting.length} حساب جديد لم يرسل طلب اشتراك`, 'ذكّرهم بإرسال الطلب أو فعّلهم تجريبياً', 'clients'],
     [p.errors?.count24h, `${p.errors?.count24h} خطأ في الخادم خلال 24 ساعة`, 'افحص التفاصيل', 'errors'],
   ].filter(([n]) => n);

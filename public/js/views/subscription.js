@@ -5,12 +5,14 @@ import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark } from '../brand.js';
 import { busy, fail, field, on, render, state, toast } from '../ui.js';
+import { FREE_LIST, PAID, TRIAL_DAYS } from '../../../shared/plans.js';
 
 const S = () => state.sub ?? (state.sub = { info: null, method: 'transfer', image: null });
 const day = (d) => (d ? localDate(d, 180) : '');
 const STATUS = {
   pending: ['بانتظار الموافقة', 'warn', 'حسابك جاهز، وينفتح البرنامج كامل بعد ما نستلم الاشتراك ونوافق عليه.'],
   active: ['مشترك', 'ok', ''], trial: ['تجريبي مجاني', 'olive', ''],
+  basic: ['النسخة المجانية', 'olive', 'البيع والإيصالات والوردية مجانية دائماً. اشترك وتنفتح كل الميزات، وبياناتك السابقة ترجع كما هي.'],
   expired: ['انتهى الاشتراك', 'bad', 'بياناتك وتقاريرك محفوظة وتقدر تقرأها، والبيع موقوف حتى التجديد.'],
 };
 const REQ = { pending: ['وصل طلبك وينتظر الموافقة', 'warn'], approved: ['تمت الموافقة', 'ok'], rejected: ['رُفض', 'bad'] };
@@ -25,6 +27,8 @@ export function subscriptionBanner(s) {
   const st = s.shop?.subscription;
   if (!st || st.unlimited) return '';
   if (st.status === 'expired') return `<div class="sub-banner bad">${icon('alert', 'sm')} انتهى الاشتراك في ${day(st.until)}: التقارير متاحة والبيع موقوف. <button class="btn sm" data-action="sub-open">تجديد الاشتراك</button></div>`;
+  if (st.status === 'basic') return s.employee?.role === 'owner' && s.route !== 'pos' ? `<div class="sub-banner">${icon('lock', 'sm')} أنت على النسخة المجانية: البيع والإيصالات مجانية دائماً. <button class="btn sm" data-action="sub-open">اشترك لفتح كل الميزات</button></div>` : '';
+  if (st.auto && st.daysLeft !== null && st.daysLeft <= 7 && s.employee?.role === 'owner') return `<div class="sub-banner warn">${icon('clock', 'sm')} تجربتك الكاملة تنتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}، وبعدها تبقى النسخة المجانية. <button class="btn sm" data-action="sub-open">اشترك</button></div>`;
   if (st.daysLeft !== null && st.daysLeft <= 5 && s.employee?.role === 'owner') return `<div class="sub-banner warn">${icon('clock', 'sm')} ${st.status === 'trial' ? 'التجربة المجانية' : 'الاشتراك'} ينتهي خلال ${st.daysLeft} ${st.daysLeft === 1 ? 'يوم' : 'أيام'} (${day(st.until)}). <button class="btn sm" data-action="sub-open">تجديد</button></div>`;
   return '';
 }
@@ -47,11 +51,17 @@ export function subscriptionView(s) {
       <section class="card pad stack">
         <div class="row wrap"><h2 style="margin-inline-end:auto">حالة الحساب</h2><span class="pill ${cls}">${label}</span></div>
         ${st.until && st.status !== 'pending' ? `<p style="margin:0">${st.status === 'expired' ? 'انتهى في' : 'فعّال حتى'} <b>${day(st.until)}</b>${st.daysLeft ? ` · باقي ${st.daysLeft} يوم` : ''}</p>` : ''}
+        ${st.auto ? `<p class="muted" style="margin:0">أول ${TRIAL_DAYS} يوم بكل الميزات مجاناً. بعدها يبقى البيع مجانياً، وتنقفل الميزات المتقدمة حتى تشترك (بلا حذف لأي بيانات).</p>` : ''}
         ${hint ? `<p class="muted" style="margin:0">${hint}</p>` : ''}
         ${pendingReq ? `<div class="alert-low" style="background:#eef6e0;border-color:#c9d86b;color:#3f4d0f">${icon('check')}<div><b>وصل طلبك (${pendingReq.method === 'cash' ? 'دفع نقدي' : 'تحويل'})</b><div class="small">أُرسل ${dateTime(pendingReq.createdAt, 180)}. ننتظر تأكيد الدفع، وبعدها ينفتح البرنامج تلقائياً.</div></div></div>
           <button class="btn" data-action="sub-refresh">${icon('check', 'sm')} تحديث الحالة</button>` : ''}
         ${lastRejected && !pendingReq ? `<div class="alert-low">${icon('alert')}<div><b>لم يُقبل الطلب السابق</b><div class="small">${esc(lastRejected.decisionNote ?? '')}</div></div></div>` : ''}
       </section>
+      ${info?.freeTier ? `<section class="card pad stack">
+        <h2>المجاني والاشتراك</h2>
+        <div class="plan-compare"><div><h3>مجاني دائماً</h3><ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')} ${x}</li>`).join('')}</ul></div>
+          <div class="full"><h3>الاشتراك الكامل</h3><ul><li>${icon('check', 'sm')} كل ما في المجاني</li>${Object.values(PAID).map((x) => `<li>${icon('check', 'sm')} ${x}</li>`).join('')}</ul></div></div>
+      </section>` : ''}
       <section class="card pad stack">
         <h2>تفاصيل الاشتراك</h2>
         ${cfg?.plans ? `<div><p class="sub-price" style="margin:0">${cfg.plans.month.toLocaleString('en-US')} د.ع <span style="font-size:.55em">شهرياً</span></p>
@@ -63,7 +73,7 @@ export function subscriptionView(s) {
         ${cfg?.whatsapp ? `<a class="btn" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener">تواصل عبر واتساب</a>` : ''}
       </section>
       ${st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq ? '' : `<section class="card pad stack">
-        <h2>${st.status === 'pending' ? 'طلب الاشتراك' : 'طلب تجديد'}</h2>
+        <h2>${st.status === 'pending' || st.status === 'basic' || st.auto ? 'طلب الاشتراك' : 'طلب تجديد'}</h2>
         <div class="seg"><button type="button" class="${sub.method === 'transfer' ? 'on' : ''}" data-action="sub-method" data-k="transfer">دفعت بالتحويل</button>
           <button type="button" class="${sub.method === 'cash' ? 'on' : ''}" data-action="sub-method" data-k="cash">أدفع نقداً</button></div>
         <form class="stack" data-form="sub-submit" id="sub-form">
@@ -98,7 +108,7 @@ async function shrink(file) {
 }
 
 on({
-  'sub-open': () => { state.subPage = true; render(); loadSubscription(); },
+  'sub-open': () => { state.subPage = true; state.modal = null; render(); loadSubscription(); },
   'sub-close': () => { state.subPage = false; render(); },
   'sub-refresh': () => busy(async () => {
     const st = await get('/api/state');

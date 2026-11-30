@@ -8,6 +8,7 @@
 import { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } from '../../shared/calc.js';
 import { MoneyError } from '../../shared/money.js';
 import { earnPoints, loyaltyOf } from '../../shared/loyalty.js';
+import { BASIC } from './plans.js';
 import { can } from '../../shared/perms.js';
 import { AppError, audit, bad, conflict, escapeRegex, forbidden, getSettings, id as checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } from './core.js';
 
@@ -17,6 +18,8 @@ const PREP_FLOW = { new: 'preparing', preparing: 'ready', ready: 'served' };
 const PREP_JUMPS = { new: ['preparing', 'ready'], preparing: ['ready'], ready: ['served'] };
 
 export function createSales(ctx) {
+  // النسخة الأساسية: الولاء لا يعمل (الإعدادات والنقاط محفوظة وتعود بالاشتراك)
+  const planSettings = (st) => (ctx.plan === 'basic' ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false } } : st);
   const { db, now, newId } = ctx;
   const C = (n) => db.collection(n);
 
@@ -116,7 +119,7 @@ export function createSales(ctx) {
       if (prior.type !== 'sale') throw conflict('IDEMPOTENCY_KEY_REUSED');
       return { receipt: out(prior), duplicate: true };
     }
-    const settings = await getSettings(db);
+    const settings = planSettings(await getSettings(db));
     // بيع سُجّل بلا إنترنت يُنسب لوردية لحظة البيع الفعلية (حتى لو أُغلقت بعدها)، فيبقى نقد كل درج صحيحاً
     let offlineAt = null;
     if (input.offlineAt) {
@@ -127,7 +130,8 @@ export function createSales(ctx) {
     const t = await buildTicket(actor, input, settings);
     // المخزون لا يصبح سالباً: البيع المباشر يُرفض إن لم يكفِ رصيد الصنف أو مكونات وصفته.
     // البيع بلا إنترنت قد حدث فعلاً، فيُقبل ويُخصم من المخزون ما هو متوفر فقط (لا ينزل تحت الصفر).
-    if (!offlineAt) await checkStock(t.lines);
+    // النسخة الأساسية: لا استلام مخزون فيها، فالبيع لا يُرفض لنفاده (يُخصم المتوفر فقط كالبيع بلا إنترنت)
+    if (!offlineAt && ctx.plan !== 'basic') await checkStock(t.lines);
 
     if (!Number.isSafeInteger(input.clientTotal) || input.clientTotal !== t.totals.total) {
       throw conflict('TOTAL_MISMATCH', `client=${input.clientTotal} server=${t.totals.total}`);
@@ -479,6 +483,11 @@ export function createSales(ctx) {
     const q = {};
     if (from && to) q.createdAt = { $gte: from, $lt: to };
     if (before) q.createdAt = { ...(q.createdAt ?? {}), $lt: before };
+    // النسخة الأساسية: سجل آخر 30 يوماً فقط (الأقدم محفوظ ويظهر بالاشتراك)
+    if (ctx.plan === 'basic') {
+      const floor = new Date(now().getTime() - BASIC.historyDays * 86400_000);
+      q.createdAt = { ...(q.createdAt ?? {}), $gte: q.createdAt?.$gte && q.createdAt.$gte > floor ? q.createdAt.$gte : floor };
+    }
     const s = String(search).trim().replace(/^#/, '');
     if (s) {
       if (/^\d+$/.test(s)) q.number = Number(s);
@@ -625,7 +634,7 @@ export function createSales(ctx) {
         return out(await C('customers').findOne({ _id: input.id }));
       }
       // نقاط الترحيب: تُسجَّل في دفتر النقاط مثل أي حركة (رصيد الزبون = مجموع دفتره)
-      const welcome = loyaltyOf(await getSettings(db));
+      const welcome = loyaltyOf(planSettings(await getSettings(db)));
       const gift = welcome.enabled ? welcome.welcomePoints : 0;
       const created = { _id: newId(), ...doc, points: gift, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now() };
       await C('customers').insertOne(created);

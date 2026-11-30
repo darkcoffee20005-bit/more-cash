@@ -15,6 +15,7 @@ import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
+import { isBasic, lockTag, lockedView, locked } from '../plan.js';
 
 const COLORS = { olive: 'أخضر', petrol: 'أخضر داكن', sage: 'مريمية', teal: 'نعناعي', sand: 'ذهبي', clay: 'طيني', mocha: 'موكا', slate: 'رمادي' };
 const MAT_UNITS = ['غ', 'كغم', 'مل', 'لتر', 'قطعة', 'كوب', 'علبة'];
@@ -37,15 +38,19 @@ const SECTIONS = [
   ['settings', 'الإعدادات', 'gear', 'admin.settings'],
 ];
 
+// أقسام ضمن الاشتراك الكامل (مقفلة في النسخة المجانية)
+const SECTION_FEATURE = { dashboard: 'reports', reports: 'reports', expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr' };
+const firstSection = () => SECTIONS.find(([k, , , p]) => can(p) && !locked(SECTION_FEATURE[k]))?.[0] ?? SECTIONS.find(([, , , p]) => can(p))?.[0];
+
 const tz = () => state.settings?.tzOffsetMin ?? 180;
 const A = () => state.view.admin ?? (state.view.admin = {});
 
 export const routes = {
   admin(s) {
-    const sub = s.params.sub || SECTIONS.find(([, , , p]) => can(p))?.[0];
+    const sub = s.params.sub || firstSection();
     const nav = `<nav class="admin-nav" aria-label="أقسام الإدارة"><span class="label">الإدارة</span>
-      ${SECTIONS.filter(([, , , p]) => can(p)).map(([k, label, ic]) => `<a href="#/admin/${k}" class="${sub === k ? 'on' : ''}">${icon(ic, 'sm')} ${label}${k === 'inventory' && A().lowCount ? `<span class="count pill warn">${A().lowCount}</span>` : ''}</a>`).join('')}</nav>`;
-    const body = (PAGES[sub] ?? (() => ''))(s, A());
+      ${SECTIONS.filter(([, , , p]) => can(p)).map(([k, label, ic]) => `<a href="#/admin/${k}" class="${sub === k ? 'on' : ''}">${icon(ic, 'sm')} ${label}${k === 'inventory' && A().lowCount && !isBasic() ? `<span class="count pill warn">${A().lowCount}</span>` : ''}${lockTag(SECTION_FEATURE[k])}</a>`).join('')}</nav>`;
+    const body = locked(SECTION_FEATURE[sub]) ? lockedView(SECTION_FEATURE[sub], { inline: true }) : (PAGES[sub] ?? (() => ''))(s, A());
     return `<div class="admin">${nav}<div class="page">${body}</div></div>`;
   },
 };
@@ -382,6 +387,9 @@ const PAGES = {
     const f = a.itemFilter ?? 'sale';
     const q = (a.itemSearch ?? '').trim();
     const list = (items ?? []).filter((i) => (f === 'sale' ? i.forSale : !i.forSale) && (!q || i.name.includes(q)));
+    if (f === 'ing' && isBasic()) {
+      return `<div class="page-head"><h1>الأصناف</h1></div><div class="toolbar"><div class="seg"><button data-action="items-filter" data-f="sale">للبيع</button><button class="on" data-action="items-filter" data-f="ing">المكونات ${lockTag('inventory')}</button></div></div>${lockedView('inventory', { inline: true })}`;
+    }
     return `<div class="page-head"><h1>الأصناف</h1><span class="row"><button class="btn" data-action="menu-import-open">${icon('download', 'sm')} استيراد المنيو</button><button class="btn primary" data-action="item-new">${icon('plus', 'sm')} صنف جديد</button></span></div>
       <div class="toolbar"><div class="seg"><button class="${f === 'sale' ? 'on' : ''}" data-action="items-filter" data-f="sale">للبيع</button><button class="${f === 'ing' ? 'on' : ''}" data-action="items-filter" data-f="ing">المكونات</button></div>
         <input type="search" id="it-search" placeholder="بحث" value="${esc(q)}" data-input="items-search"></div>
@@ -443,7 +451,13 @@ const PAGES = {
   settings(s, a) {
     const st = a.settings;
     if (!st) return '<p class="muted">جارٍ التحميل…</p>';
+    const sub = s.shop?.subscription;
+    const SUBL = { active: 'مشترك', trial: sub?.auto ? 'التجربة الكاملة (أول 30 يوم)' : 'تجريبي مجاني', basic: 'النسخة المجانية', expired: 'منتهي', pending: 'بانتظار الموافقة' };
+    const subCard = sub && !sub.unlimited && s.employee?.role === 'owner' ? `<section class="card pad row wrap" id="st-sub"><div style="flex:1;min-width:200px"><h2 style="margin:0">الاشتراك</h2>
+        <p class="muted" style="margin:4px 0 0">${SUBL[sub.status] ?? sub.status}${sub.until && sub.status !== 'basic' ? ` · حتى ${localDate(sub.until, tz())}` : ''}${sub.daysLeft ? ` · باقي ${sub.daysLeft} يوم` : ''}</p></div>
+        <button type="button" class="btn ${sub.status === 'active' ? '' : 'primary'}" data-action="sub-open">${sub.status === 'active' ? 'تفاصيل الاشتراك' : 'اشترك الآن'}</button></section>` : '';
     return `<div class="page-head"><h1>الإعدادات</h1></div>
+      ${subCard}
       <form class="stack" data-form="settings-save">
         <section class="card pad stack"><h2>المقهى والإيصال</h2>
           <div class="grid-3">${field('الاسم', `<input name="name" id="st-name" required value="${esc(st.name)}">`)}${field('العنوان', `<input name="address" id="st-address" value="${esc(st.address)}">`)}${field('الهاتف', `<input name="phone" id="st-phone" dir="ltr" value="${esc(st.phone)}">`)}</div>
@@ -457,7 +471,7 @@ const PAGES = {
             ${field('اسم الضريبة', `<input name="taxName" id="st-tax-name" value="${esc(st.tax.name)}">`)}
           </div>
           <div class="grid-3">
-            <label class="check"><input type="checkbox" name="loyaltyEnabled" ${st.loyalty.enabled ? 'checked' : ''}> برنامج النقاط</label>
+            <label class="check"><input type="checkbox" name="loyaltyEnabled" ${st.loyalty.enabled ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> برنامج النقاط ${lockTag('loyalty')}</label>
             ${field('نسبة النقاط %', `<input name="loyaltyRate" id="st-loyalty" inputmode="decimal" value="${st.loyalty.rateBp / 100}">`, 'من المبلغ المدفوع. 1 نقطة = 1 د.ع عند الاستبدال')}
             ${field('تنبيه فرق الصندوق (د.ع)', `<input name="cashVarianceAlert" id="st-var" inputmode="numeric" value="${st.cashVarianceAlert}">`, 'فوقه تُطلب ملاحظة عند الإغلاق')}
           </div>
@@ -484,7 +498,7 @@ const PAGES = {
           ${field('أنواع الطلب (مفصولة بفاصلة)', `<input name="dining" id="st-dining" value="${esc(st.diningOptions.map((d) => d.name).join('، '))}">`)}
           <label class="check"><input type="checkbox" name="kds" ${st.features.kds ? 'checked' : ''}> شاشة التحضير للباريستا</label>
           <label class="check"><input type="checkbox" name="openTickets" ${st.features.openTickets ? 'checked' : ''}> التذاكر المفتوحة (حفظ الطلبات للطاولات)</label>
-          <label class="check"><input type="checkbox" name="qr" ${st.features.qr ? 'checked' : ''}> الطلب من الطاولة (QR): الزبون يطلب من موبايله وهو على واي فاي المقهى، والكاشير يقبل أو يرفض</label>
+          <label class="check"><input type="checkbox" name="qr" ${st.features.qr ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> ${lockTag('qr')}الطلب من الطاولة (QR): الزبون يطلب من موبايله وهو على واي فاي المقهى، والكاشير يقبل أو يرفض</label>
           ${field('اسم شبكة الواي فاي للزبائن', `<input name="qrWifi" id="st-qr-wifi" maxlength="40" dir="auto" value="${esc(st.qrWifi ?? '')}" placeholder="مثلاً: Zaytoon-Guests">`, 'يظهر للزبون إذا مسح الرمز وهو مو على شبكة المقهى، ويُطبع تحت الرمز')}</section>
         <div><button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ الإعدادات</button></div>
       </form>
@@ -653,10 +667,11 @@ export const modals = {
         ${it.forSale ? `<input id="v-sku-${i}" data-input="v-field" data-i="${i}" data-k="sku" value="${esc(v.sku ?? '')}" placeholder="SKU" dir="ltr" style="flex:1;min-width:80px" aria-label="SKU">` : ''}
         ${it.variants.length > 1 ? `<button type="button" class="icon-btn" data-action="v-remove" data-i="${i}" aria-label="حذف الحجم">${icon('trash', 'sm')}</button>` : ''}
       </div>
-      ${it.forSale && !v.recipe?.length ? `<label class="check"><input type="checkbox" data-change="v-track" data-i="${i}" ${v.trackStock ? 'checked' : ''}> تتبع مخزون هذا الصنف (مخبوزات، ماء)</label>` : ''}
+      ${it.forSale && isBasic() ? '<p class="muted small" style="margin:0">الوصفات وتتبع المخزون ضمن الاشتراك الكامل.</p>' : ''}
+      ${it.forSale && !isBasic() && !v.recipe?.length ? `<label class="check"><input type="checkbox" data-change="v-track" data-i="${i}" ${v.trackStock ? 'checked' : ''}> تتبع مخزون هذا الصنف (مخبوزات، ماء)</label>` : ''}
       ${v.trackStock || !it.forSale ? `<div class="row wrap"><input id="v-low-${i}" data-input="v-field" data-i="${i}" data-k="lowStock" value="${esc(v.lowStock)}" inputmode="numeric" placeholder="حد التنبيه" style="max-width:160px" aria-label="حد التنبيه">
         ${!v.id ? `<input id="v-init-${i}" data-input="v-field" data-i="${i}" data-k="initialStock" value="${esc(v.initialStock ?? '')}" inputmode="numeric" placeholder="الرصيد الافتتاحي" style="max-width:180px" aria-label="الرصيد الافتتاحي">` : '<span class="muted small">عدّل الرصيد من شاشة المخزون</span>'}</div>` : ''}
-      ${it.forSale && !v.trackStock ? `<div class="stack" style="gap:8px"><span class="label">الكميات التقريبية لكل وحدة مباعة — تُطرح من المخزون تلقائياً مع كل بيع، وتظهر في التقرير اليومي</span>
+      ${it.forSale && !v.trackStock && !isBasic() ? `<div class="stack" style="gap:8px"><span class="label">الكميات التقريبية لكل وحدة مباعة — تُطرح من المخزون تلقائياً مع كل بيع، وتظهر في التقرير اليومي</span>
         ${(v.recipe ?? []).map((r, j) => `<div class="row"><select data-change="r-field" data-i="${i}" data-j="${j}" data-k="variantId" id="r-v-${i}-${j}" style="flex:2" aria-label="المكون">
           ${ingredients.map((g) => `<option value="${g.id}" ${g.id === r.variantId ? 'selected' : ''}>${esc(g.name)} (${esc(g.unit)})</option>`).join('')}</select>
           <input data-input="r-field" data-i="${i}" data-j="${j}" data-k="qty" id="r-q-${i}-${j}" value="${esc(r.qty)}" inputmode="numeric" style="flex:1" aria-label="الكمية">
@@ -876,6 +891,7 @@ function presetRange(k) {
 installFloorEditor(() => (state.route === 'admin' && state.params?.sub === 'floor' ? A().floor : null));
 
 async function loadSection(sub) {
+  if (locked(SECTION_FEATURE[sub])) return render();
   const a = A();
   const loaders = {
     dashboard: async () => { a.dashboard = await get('/api/admin/dashboard'); },
@@ -928,11 +944,11 @@ async function loadSection(sub) {
 }
 
 export async function enter(params) {
-  const sub = params.sub || SECTIONS.find(([, , , p]) => can(p))?.[0];
+  const sub = params.sub || firstSection();
   await loadSection(sub);
 }
 
-const sub = () => state.params.sub || SECTIONS.find(([, , , p]) => can(p))?.[0];
+const sub = () => state.params.sub || firstSection();
 const blankVariant = (forSale) => ({ name: '', price: '', cost: '', sku: '', trackStock: !forSale, lowStock: '', initialStock: '', recipe: [] });
 const num = (v, field) => { const n = parseAmount(v); if (n === null) return 0; if (!Number.isSafeInteger(n)) throw new Error(`رقم غير صالح: ${field}`); return n; };
 const percentToBp = (v) => { const s = String(v ?? '').trim(); if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error('نسبة غير صالحة'); const [w, f = ''] = s.split('.'); return Number(w) * 100 + Number(f.padEnd(2, '0')); };
