@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { printHtml } from './receipts.js';
 import { openCancel } from './cancel.js';
-import { loyaltyOf, nextTier, tierOf } from '../../../shared/loyalty.js';
+import { loyaltyOf, tierOf } from '../../../shared/loyalty.js';
 
 const PREP = { new: ['جديد', 'بدء التحضير'], preparing: ['قيد التحضير', 'جاهز'], ready: ['جاهز للتسليم', 'تم التسليم'] };
 const LATE_MIN = 8;
@@ -208,6 +208,9 @@ export const modals = {
   },
 };
 
+// الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
+const openShift = (r) => (r?.id ? r : null);
+
 export async function enter() {
   clearInterval(kdsTimer);
   if (state.route === 'kds') {
@@ -216,7 +219,7 @@ export async function enter() {
   } else if (state.route === 'shift') {
     state.view.shift = undefined;
     render();
-    state.view.shift = await get('/api/shifts/current');
+    state.view.shift = openShift(await get('/api/shifts/current'));
     state.shift = state.view.shift;
   } else if (state.route === 'customers') {
     state.view.customers = state.view.customers ?? { search: '' };
@@ -253,7 +256,7 @@ on({
     if (m.moveType === 'pay_out' && data.kind && data.kind !== 'transfer') {
       // مصروف من الدرج: يُسجَّل في المصروفات ويُسحب من الوردية بنفس العملية (لا يتكرر عند إعادة المحاولة)
       await post('/api/admin/expenses', { clientId: m.clientId, amount, category: data.kind, note: data.note, fromDrawer: true });
-      state.view.shift = await get('/api/shifts/current');
+      state.view.shift = openShift(await get('/api/shifts/current'));
     } else {
       state.view.shift = await post('/api/shifts/move', { clientId: m.clientId, type: m.moveType, amount, note: data.note });
     }

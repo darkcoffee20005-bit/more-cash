@@ -2,7 +2,7 @@
 import { esc, time } from '../../shared/format.js';
 import { get, post } from './api.js';
 import { icon } from './icons.js';
-import { bindEvents, busy, can, errorText, fail, field, initials, on, render, set, setViews, state, toast } from './ui.js';
+import { bindEvents, busy, can, errorText, fail, initials, on, render, set, setViews, state, toast } from './ui.js';
 import * as pos from './views/pos.js';
 import * as receipts from './views/receipts.js';
 import * as ops from './views/ops.js';

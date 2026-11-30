@@ -91,7 +91,7 @@ const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.q
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
-const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'] };
+const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 
 /** شاشة «مو على شبكة المقهى» وباقي الأسباب: مرتبة، بالسبب والخطوات */
 function blockedView(g) {

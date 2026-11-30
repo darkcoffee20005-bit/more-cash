@@ -140,3 +140,23 @@ test('رمز السفري واسم الواي فاي: الاسم مطلوب، ت
   assert.equal(k.diningOption, 'سفري');
   assert.equal(k.customerName, 'مصطفى');
 });
+
+test('الطلب المعلّق ينتهي بعد 3 ساعات: يخرج من صندوق الكاشير ومن الحدود، ولا يُقبل، ويراه الزبون منتهياً', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items.find((i) => i.name === 'ماء');
+  const send = () => call('g', 'POST', '/api/qr/order', { t: t1, guestId: 'g-1', clientId: crypto.randomUUID(), lines: [{ variantId: water.variants[0].id, qty: 1 }] });
+  const ids = [];
+  for (let i = 0; i < 3; i++) ids.push((await send()).body.id);
+  assert.equal((await send()).body.error, 'QR_TOO_MANY', '3 معلّقة للزبون');
+  // مرّت 4 ساعات بلا قرار
+  await db.collection('qr_orders').updateMany({}, { $set: { createdAt: new Date(Date.now() - 4 * 3600_000) } });
+  assert.equal((await ok('pos', 'GET', '/api/pos/qr')).length, 0, 'صندوق الكاشير فارغ');
+  const late = await call('pos', 'POST', `/api/pos/qr/${ids[0]}/accept`);
+  assert.equal(late.body.error, 'QR_EXPIRED');
+  const status = (await call('g', 'GET', '/api/qr/status', null, { t: t1, g: 'g-1' })).body;
+  assert.ok(status.length >= 1 && status.every((o) => o.status === 'expired'), JSON.stringify(status.map((o) => o.status)));
+  assert.equal((await send()).status, 200, 'الزبون يطلب من جديد');
+  assert.equal((await ok('pos', 'GET', '/api/pos/qr')).length, 1);
+});

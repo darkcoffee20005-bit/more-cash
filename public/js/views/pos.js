@@ -4,7 +4,7 @@ import { loyaltyOf, nextTier, tierOf } from '../../../shared/loyalty.js';
 import { esc, money, parseAmount, pct, time } from '../../../shared/format.js';
 import { del, get, post, uid } from '../api.js';
 import { icon } from '../icons.js';
-import { busy, can, closeModal, fail, field, modalFrame, on, onRendered, openModal, render, set, state, toast } from '../ui.js';
+import { busy, can, closeModal, fail, field, modalFrame, on, onRendered, openModal, render, state, toast } from '../ui.js';
 import { printReceipt } from './receipts.js';
 import { imageSrc, syncImages } from '../images.js';
 import { itemEmoji } from '../emoji.js';

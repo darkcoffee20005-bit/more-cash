@@ -8,6 +8,8 @@ import { AppError, audit, bad, conflict, getSettings, id as checkId, int, isDup,
 const MAX_LINES = 30;
 const MAX_PENDING_PER_GUEST = 3;
 const MAX_PENDING_PER_TABLE = 8;
+// طلب لم يقرر فيه الكاشير خلال 3 ساعات ينتهي: يخرج من صندوق الكاشير ومن حدود الطاولة والزبون
+const PENDING_TTL_MS = 3 * 3600_000;
 export const QR_STATUS = ['pending', 'accepted', 'rejected'];
 
 export function createQr(ctx) {
@@ -56,8 +58,8 @@ export function createQr(ctx) {
     const existing = await C('qr_orders').findOne({ clientId });
     if (existing) return view(existing);
     if (await C('qr_blocks').findOne({ guestId })) throw new AppError(403, 'QR_BLOCKED');
-    if (await C('qr_orders').countDocuments({ guestId, status: 'pending' }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
-    if (await C('qr_orders').countDocuments({ tableId, status: 'pending' }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
+    if (await C('qr_orders').countDocuments({ guestId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
+    if (await C('qr_orders').countDocuments({ tableId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
     if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > MAX_LINES) throw bad('INVALID_LIST', 'lines');
 
     const cat = await catalog.posCatalog();
@@ -99,7 +101,9 @@ export function createQr(ctx) {
     return view(doc);
   }
 
-  const view = ({ ipKey, guestId, ...o }) => out(o);
+  const freshSince = () => new Date(now().getTime() - PENDING_TTL_MS);
+  const isStale = (o) => o.status === 'pending' && new Date(o.createdAt).getTime() < freshSince().getTime();
+  const view = ({ ipKey, guestId, ...o }) => out(isStale(o) ? { ...o, status: 'expired' } : o);
 
   /** حالة طلبات الزبون على هذه الطاولة اليوم (ليعرف هل قُبل طلبه) */
   async function guestOrders(tableId, guestId) {
@@ -112,7 +116,7 @@ export function createQr(ctx) {
   // ---------------------------------------------------------------- جهة الكاشير
   async function pending(actor) {
     requirePerm(actor, 'pos.sell');
-    const rows = await C('qr_orders').find({ status: 'pending' }).sort({ createdAt: 1 }).limit(50).toArray();
+    const rows = await C('qr_orders').find({ status: 'pending', createdAt: { $gte: freshSince() } }).sort({ createdAt: 1 }).limit(50).toArray();
     return rows.map((o) => ({ ...view(o), guest: o.guestId.slice(0, 6) }));
   }
 
@@ -125,8 +129,11 @@ export function createQr(ctx) {
         prep: { status: settings.features?.kds ? 'new' : 'served', updatedAt: now() } }
       : { status: 'rejected', decidedAt: now(), decidedBy: actor.name, reason: str(reason, { field: 'reason', max: 120, optional: true }) };
     // القرار مرة واحدة: كاشيران يضغطان معاً لا يقبلان الطلب مرتين
-    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending' }, { $set: set });
-    if (!r.matchedCount) throw conflict('QR_ALREADY_DECIDED');
+    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending', createdAt: { $gte: freshSince() } }, { $set: set });
+    if (!r.matchedCount) {
+      const cur = await C('qr_orders').findOne({ _id: id });
+      throw conflict(cur && isStale(cur) ? 'QR_EXPIRED' : 'QR_ALREADY_DECIDED');
+    }
     const o = await C('qr_orders').findOne({ _id: id });
     if (accept) await addToTicket(actor, o, settings);
     await audit({ ...ctx, actor }, accept ? 'qr.accept' : 'qr.reject', { table: o.tableName, total: o.total, reason: set.reason ?? null });

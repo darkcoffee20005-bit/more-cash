@@ -5191,6 +5191,8 @@ const { AppError, audit, bad, conflict, getSettings, id: checkId, int, isDup, ne
 const MAX_LINES = 30;
 const MAX_PENDING_PER_GUEST = 3;
 const MAX_PENDING_PER_TABLE = 8;
+// طلب لم يقرر فيه الكاشير خلال 3 ساعات ينتهي: يخرج من صندوق الكاشير ومن حدود الطاولة والزبون
+const PENDING_TTL_MS = 3 * 3600_000;
 const QR_STATUS = ['pending', 'accepted', 'rejected'];
 
 function createQr(ctx) {
@@ -5239,8 +5241,8 @@ function createQr(ctx) {
     const existing = await C('qr_orders').findOne({ clientId });
     if (existing) return view(existing);
     if (await C('qr_blocks').findOne({ guestId })) throw new AppError(403, 'QR_BLOCKED');
-    if (await C('qr_orders').countDocuments({ guestId, status: 'pending' }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
-    if (await C('qr_orders').countDocuments({ tableId, status: 'pending' }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
+    if (await C('qr_orders').countDocuments({ guestId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
+    if (await C('qr_orders').countDocuments({ tableId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
     if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > MAX_LINES) throw bad('INVALID_LIST', 'lines');
 
     const cat = await catalog.posCatalog();
@@ -5282,7 +5284,9 @@ function createQr(ctx) {
     return view(doc);
   }
 
-  const view = ({ ipKey, guestId, ...o }) => out(o);
+  const freshSince = () => new Date(now().getTime() - PENDING_TTL_MS);
+  const isStale = (o) => o.status === 'pending' && new Date(o.createdAt).getTime() < freshSince().getTime();
+  const view = ({ ipKey, guestId, ...o }) => out(isStale(o) ? { ...o, status: 'expired' } : o);
 
   /** حالة طلبات الزبون على هذه الطاولة اليوم (ليعرف هل قُبل طلبه) */
   async function guestOrders(tableId, guestId) {
@@ -5295,7 +5299,7 @@ function createQr(ctx) {
   // ---------------------------------------------------------------- جهة الكاشير
   async function pending(actor) {
     requirePerm(actor, 'pos.sell');
-    const rows = await C('qr_orders').find({ status: 'pending' }).sort({ createdAt: 1 }).limit(50).toArray();
+    const rows = await C('qr_orders').find({ status: 'pending', createdAt: { $gte: freshSince() } }).sort({ createdAt: 1 }).limit(50).toArray();
     return rows.map((o) => ({ ...view(o), guest: o.guestId.slice(0, 6) }));
   }
 
@@ -5308,8 +5312,11 @@ function createQr(ctx) {
         prep: { status: settings.features?.kds ? 'new' : 'served', updatedAt: now() } }
       : { status: 'rejected', decidedAt: now(), decidedBy: actor.name, reason: str(reason, { field: 'reason', max: 120, optional: true }) };
     // القرار مرة واحدة: كاشيران يضغطان معاً لا يقبلان الطلب مرتين
-    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending' }, { $set: set });
-    if (!r.matchedCount) throw conflict('QR_ALREADY_DECIDED');
+    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending', createdAt: { $gte: freshSince() } }, { $set: set });
+    if (!r.matchedCount) {
+      const cur = await C('qr_orders').findOne({ _id: id });
+      throw conflict(cur && isStale(cur) ? 'QR_EXPIRED' : 'QR_ALREADY_DECIDED');
+    }
     const o = await C('qr_orders').findOne({ _id: id });
     if (accept) await addToTicket(actor, o, settings);
     await audit({ ...ctx, actor }, accept ? 'qr.accept' : 'qr.reject', { table: o.tableName, total: o.total, reason: set.reason ?? null });
@@ -7226,6 +7233,53 @@ function toast(text, kind = '') {
 }
 
 const ERRORS = {
+  // أخطاء التحقق من المدخلات وغيرها (كي لا يظهر رمز إنجليزي للمستخدم)
+  AMOUNT_OVERFLOW: 'المبلغ كبير جداً.',
+  INVALID_AMOUNT: 'المبلغ غير صحيح.',
+  NEGATIVE_AMOUNT: 'المبلغ لا يكون سالباً.',
+  NEGATIVE_BASE: 'المبلغ لا يكون سالباً.',
+  INVALID_PRICE: 'السعر غير صحيح.',
+  INVALID_QUANTITY: 'الكمية غير صحيحة.',
+  INVALID_BASIS_POINTS: 'النسبة غير صحيحة.',
+  INVALID_POINTS: 'عدد النقاط غير صحيح.',
+  INVALID_PAYMENT: 'بيانات الدفع غير صحيحة.',
+  PAYMENT_REQUIRED: 'اختر طريقة الدفع.',
+  UNKNOWN_PAYMENT_TYPE: 'طريقة الدفع لم تعد موجودة. حدّث الصفحة.',
+  INVALID_DISCOUNT_TYPE: 'نوع الخصم غير صحيح.',
+  UNKNOWN_DISCOUNT: 'الخصم لم يعد موجوداً. حدّث الصفحة.',
+  INVALID_TAX_MODE: 'طريقة الضريبة غير صحيحة.',
+  INVALID_TEXT: 'نص غير صالح في أحد الحقول.',
+  TOO_LONG: 'نص أطول من المسموح في أحد الحقول.',
+  INVALID_ID: 'معرّف غير صالح. حدّث الصفحة وحاول مجدداً.',
+  INVALID_LIST: 'القائمة فارغة أو غير صحيحة.',
+  INVALID_CHOICE: 'اختيار غير صالح.',
+  INVALID_DATE: 'التاريخ غير صحيح.',
+  RANGE_TOO_LONG: 'الفترة طويلة جداً. اختر فترة أقصر.',
+  INVALID_MODIFIERS: 'الإضافات المختارة غير صحيحة لهذا الصنف.',
+  MODIFIER_SINGLE: 'يُسمح باختيار واحد فقط في هذه الإضافة.',
+  UNKNOWN_MODIFIER: 'إضافة لم تعد موجودة. حدّث الصفحة.',
+  UNKNOWN_CATEGORY: 'التصنيف لم يعد موجوداً.',
+  UNKNOWN_CUSTOMER: 'الزبون غير موجود.',
+  UNKNOWN_DINING_OPTION: 'نوع الطلب غير موجود.',
+  DUPLICATE_ID: 'عنصر مكرر في القائمة.',
+  DUPLICATE_VARIANT_NAME: 'اسم الحجم مكرر في نفس الصنف.',
+  EMPTY_REFUND: 'اختر سطراً واحداً على الأقل للاسترجاع.',
+  EMPTY_TICKET: 'التذكرة فارغة.',
+  TOO_MANY_LINES: 'أسطر كثيرة في طلب واحد.',
+  NOT_FOUND: 'غير موجود (ربما حُذف). حدّث الصفحة.',
+  RECEIPT_NOT_FOUND: 'الإيصال غير موجود.',
+  NOT_SET_UP: 'المقهى غير مُعدّ بعد.',
+  SHIFT_ALREADY_CLOSED: 'أُغلقت هذه الوردية مسبقاً.',
+  DRAWER_ONLY_TODAY: 'حركات الدرج لوردية اليوم المفتوحة فقط.',
+  POINTS_NOT_AVAILABLE: 'الدفع بالنقاط يحتاج تفعيل الولاء واختيار زبون.',
+  RECIPE_SELF: 'لا يمكن أن يكون الصنف مكوّناً في وصفته نفسها.',
+  RECIPE_NESTED: 'المكوّن لا يكون صنفاً له وصفة.',
+  VARIANT_NOT_TRACKED: 'هذا الصنف لا يتتبع المخزون.',
+  TOO_MANY_BRANCHES: 'وصلت للحد الأقصى من الفروع.',
+  IDEMPOTENCY_KEY_REUSED: 'تعارض في إرسال العملية. حدّث الصفحة وحاول مجدداً.',
+  QR_ALREADY_DECIDED: 'قرّر كاشير آخر في هذا الطلب مسبقاً.',
+  QR_EXPIRED: 'انتهت مهلة هذا الطلب (أكثر من 3 ساعات).',
+  QR_TOO_MANY: 'طلبات معلّقة كثيرة. انتظر موافقة الكاشير.',
   NETWORK: 'تعذر الاتصال بالخادم. تحقق من الشبكة.',
   SCAN_NOT_CONFIGURED: 'قراءة صور الفواتير غير مفعّلة بعد (يلزم ANTHROPIC_API_KEY في إعدادات الخادم). يمكنك إدخال المشتريات يدوياً.',
   SCAN_FAILED: 'تعذرت قراءة الفاتورة. جرّب صورة أوضح بإضاءة جيدة، أو أدخل الأسطر يدوياً.',
@@ -8019,7 +8073,7 @@ const { loyaltyOf, nextTier, tierOf } = __m_shared_loyalty_js;
 const { esc, money, parseAmount, pct, time } = __m_shared_format_js;
 const { del, get, post, uid } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
-const { busy, can, closeModal, fail, field, modalFrame, on, onRendered, openModal, render, set, state, toast } = __m_public_js_ui_js;
+const { busy, can, closeModal, fail, field, modalFrame, on, onRendered, openModal, render, state, toast } = __m_public_js_ui_js;
 const { printReceipt } = __m_public_js_views_receipts_js;
 const { imageSrc, syncImages } = __m_public_js_images_js;
 const { itemEmoji } = __m_public_js_emoji_js;
@@ -8907,7 +8961,7 @@ const { icon } = __m_public_js_icons_js;
 const { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } = __m_public_js_ui_js;
 const { printHtml } = __m_public_js_views_receipts_js;
 const { openCancel } = __m_public_js_views_cancel_js;
-const { loyaltyOf, nextTier, tierOf } = __m_shared_loyalty_js;
+const { loyaltyOf, tierOf } = __m_shared_loyalty_js;
 // شاشة التحضير (KDS)، الوردية وإدارة النقد، والعملاء.
 
 
@@ -9118,6 +9172,9 @@ const modals = {
   },
 };
 
+// الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
+const openShift = (r) => (r?.id ? r : null);
+
 async function enter() {
   clearInterval(kdsTimer);
   if (state.route === 'kds') {
@@ -9126,7 +9183,7 @@ async function enter() {
   } else if (state.route === 'shift') {
     state.view.shift = undefined;
     render();
-    state.view.shift = await get('/api/shifts/current');
+    state.view.shift = openShift(await get('/api/shifts/current'));
     state.shift = state.view.shift;
   } else if (state.route === 'customers') {
     state.view.customers = state.view.customers ?? { search: '' };
@@ -9163,7 +9220,7 @@ on({
     if (m.moveType === 'pay_out' && data.kind && data.kind !== 'transfer') {
       // مصروف من الدرج: يُسجَّل في المصروفات ويُسحب من الوردية بنفس العملية (لا يتكرر عند إعادة المحاولة)
       await post('/api/admin/expenses', { clientId: m.clientId, amount, category: data.kind, note: data.note, fromDrawer: true });
-      state.view.shift = await get('/api/shifts/current');
+      state.view.shift = openShift(await get('/api/shifts/current'));
     } else {
       state.view.shift = await post('/api/shifts/move', { clientId: m.clientId, type: m.moveType, amount, note: data.note });
     }
@@ -12837,7 +12894,7 @@ const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.q
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
-const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'] };
+const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 
 /** شاشة «مو على شبكة المقهى» وباقي الأسباب: مرتبة، بالسبب والخطوات */
 function blockedView(g) {
@@ -13015,7 +13072,7 @@ const __m_public_js_app_js = await (async () => {
 const { esc, time } = __m_shared_format_js;
 const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
-const { bindEvents, busy, can, errorText, fail, field, initials, on, render, set, setViews, state, toast } = __m_public_js_ui_js;
+const { bindEvents, busy, can, errorText, fail, initials, on, render, set, setViews, state, toast } = __m_public_js_ui_js;
 const { mark } = __m_public_js_brand_js;
 const { flushSales, initOffline, rememberSession, savedSession } = __m_public_js_offline_js;
 const pos = __m_public_js_views_pos_js;
