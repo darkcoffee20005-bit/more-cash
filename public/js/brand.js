@@ -1,8 +1,9 @@
-// علامة مور كاش: حبة بن شقّها حافة إيصال ممزقة (قهوة + كاشير في رمز واحد).
-const CREASE = 'M32 10.5l3.2 4.8-6.4 4.8 6.4 4.8-6.4 4.8 6.4 4.8-6.4 4.8 6.4 4.8-6.4 4.8 3.2 2.4';
+// علامة مور كاش (2026-12): حرف الميم بالخط الكوفي المربع + نقطة بيضاء كعملة.
+// مربع بترولي #0b4a4a، ميم ليموني #b4c83d، والنقطة بيضاء. على الخلفيات البترولية تُقلب الألوان (--mark-tile/--mark-letter في app.css).
+const MEEM = 'M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z';
 
 export function mark(cls = 'mark') {
-  return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="18" fill="#0b4a4a"/><g transform="rotate(32 32 32)"><ellipse cx="32" cy="32" rx="14" ry="22" fill="#b4c83d"/><path d="${CREASE}" fill="none" stroke="#0b4a4a" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></g></svg>`;
+  return `<svg class="${cls}" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><rect width="400" height="400" rx="112" style="fill:var(--mark-tile,#0b4a4a)"/><path style="fill:var(--mark-letter,#b4c83d)" fill-rule="evenodd" d="${MEEM}"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg>`;
 }
 
 export const wordmark = (href = '#/') => `<a class="wordmark" href="${href}" aria-label="مور كاش — الرئيسية">${mark()}<span>مور كاش</span></a>`;

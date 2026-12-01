@@ -154,7 +154,7 @@ function hero() {
     : link ? `<a class="st-btn light lg" href="${link}" target="_blank" rel="noopener">${icon('chat', 'sm')} تواصل واتساب</a>`
       : `<a class="st-btn light lg" href="${SAME_ORIGIN() ? '/demo.html' : `${LIVE_URL}/demo.html`}">جرّب النسخة التجريبية</a>`;
   return `<section class="st-hero"><div class="st-wrap">
-    <p class="st-pill">${icon('bean', 'sm')} نظام كاشير وإدارة للمقاهي والمطاعم في العراق</p>
+    <p class="st-pill">${mark('mark st-pill-mark')} نظام كاشير وإدارة للمقاهي والمطاعم في العراق</p>
     <h1>كل يوم بمقهاك…<br><em>بنظام واحد</em></h1>
     <p class="st-lead">مور كاش يجمع الكاشير، والطاولات، وشاشة التحضير، والمخزون، والموظفين والرواتب، والتقارير. بالعربي، على الآيباد، وبالدينار بلا كسور.</p>
     <div class="st-cta-row"><a class="st-btn dark lg" href="${href('book')}">احجز عرضك المجاني</a>${second}</div>
