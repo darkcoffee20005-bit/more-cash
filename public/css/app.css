@@ -1356,3 +1356,14 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .plan-compare li { display: flex; gap: 8px; align-items: center; font-size: .92rem; color: var(--ink-2); }
 .plan-compare li svg { width: 12px; height: 12px; color: #fff; background: var(--primary); border-radius: 50%; padding: 3px; flex: none; box-sizing: content-box; }
 .plan-compare > div:not(.full) li svg { background: var(--muted); }
+
+/* بطاقة الولاء أعلى صفحة العملاء */
+.loy-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-lg); border: 1px solid #dbe5b4; background: linear-gradient(100deg, #f7faea, var(--surface) 70%); box-shadow: var(--shadow-1); }
+.loy-card.off { border-color: var(--line); background: var(--surface); }
+.loy-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); }
+.loy-card.off .loy-ic { background: var(--muted); }
+.loy-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.loy-main > span { color: var(--muted); font-size: .9rem; }
+.loy-tiers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.loy-card > .btn { flex: none; }
+@media (max-width: 640px) { .loy-card { flex-wrap: wrap; } .loy-card > .btn { width: 100%; justify-content: center; } }

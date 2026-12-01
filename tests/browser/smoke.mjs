@@ -540,7 +540,12 @@ try {
   await page.click('tr.click:has-text("موكا")');
   await page.waitForSelector('.item-photo');
   const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#6b4a3a'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#f2e9d3'; g.beginPath(); g.arc(200, 150, 90, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
-  await page.setInputFiles('#it-image', { name: 'mocha.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  // المعرض يُفتح بعنصر خارج الشاشة المرسومة: إعادة الرسم أثناء الاختيار (تحديث الطلبات كل 10 ثوانٍ) لا تضيّع الصورة
+  const chooserP = page.waitForEvent('filechooser');
+  await page.click('label:has(#it-image)');
+  const chooser = await chooserP;
+  await page.evaluate(() => { const a = document.getElementById('app'); a.innerHTML = a.innerHTML; });
+  await chooser.setFiles({ name: 'mocha.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await page.waitForSelector('.item-photo img');
   await shot('23c-item-photo');
   await page.click('[data-action="item-submit"]');

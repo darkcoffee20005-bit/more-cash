@@ -1,6 +1,7 @@
 // شاشة التحضير (KDS)، الوردية وإدارة النقد، والعملاء.
 import { dateTime, esc, money, parseAmount, time } from '../../../shared/format.js';
-import { get, post, uid } from '../api.js';
+import { get, post, put, uid } from '../api.js';
+import { isBasic, lockTag } from '../plan.js';
 import { icon } from '../icons.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { printHtml } from './receipts.js';
@@ -128,6 +129,7 @@ export const routes = {
     const tierPill = (c) => { const t = tierOf(c.totalSpent, L.tiers); return `<span class="pill tier-${esc(t.id)}">${esc(t.name)}</span>`; };
     return `<div class="page">
       <div class="page-head"><h1>العملاء</h1><button class="btn primary" data-action="customer-new">${icon('plus', 'sm')} عميل جديد</button></div>
+      ${loyaltyCard(L)}
       <div class="toolbar"><div class="seg"><button class="${away ? '' : 'on'}" data-action="customers-away" data-v="0">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="1">الغائبون (${L.awayDays} يوم+)</button></div>
         ${away ? '' : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
@@ -197,6 +199,24 @@ export const modals = {
         'المصروف يُخصم من صافي الربح ويظهر في المصروفات. الإيداع بالبنك أو التسليم للمالك لا يُعد مصروفاً.') : ''}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>تسجيل</button></form>` });
   },
+  'loyalty-form'(s) {
+    const L = loyaltyOf(s.settings);
+    const tiers = [...L.tiers, ...Array(Math.max(0, 3 - L.tiers.length)).fill(null)].slice(0, 3);
+    return modalFrame({ title: 'الولاء والنقاط', sub: 'كل زبون مسجّل يجمع نقاطاً من مشترياته ويستبدلها بخصم', cls: 'wide', body: `<form class="stack" data-form="loyalty-save">
+      <label class="check"><input type="checkbox" name="enabled" id="lo-enabled" ${L.enabled ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> تفعيل برنامج النقاط ${lockTag('loyalty')}</label>
+      <div class="grid-3">
+        ${field('نسبة النقاط %', `<input name="rate" id="lo-rate" inputmode="decimal" value="${L.rateBp / 100}">`, 'من المبلغ المدفوع. 1 نقطة = 1 د.ع عند الاستبدال')}
+        ${field('نقاط الترحيب', `<input name="welcome" id="lo-welcome" inputmode="numeric" value="${L.welcomePoints}">`, 'تنضاف للزبون الجديد أول تسجيل')}
+        ${field('الغياب بعد (يوم)', `<input name="away" id="lo-away" inputmode="numeric" value="${L.awayDays}">`, 'قائمة «الغائبون» تحت')}
+      </div>
+      <h3 style="margin:4px 0 0">المستويات</h3>
+      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
+      ${tiers.map((t, i) => `<div class="grid-3">
+        ${field(`المستوى ${i + 2}`, `<input name="tier_name_${i}" id="lo-tier-n-${i}" maxlength="20" value="${esc(t?.name ?? '')}" placeholder="${['فضي', 'ذهبي', 'ماسي'][i]}">`)}
+        ${field('من صرف (د.ع)', `<input name="tier_min_${i}" id="lo-tier-m-${i}" inputmode="numeric" value="${t?.minSpent ?? ''}" placeholder="${[150000, 500000, 1500000][i]}">`)}
+        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}</div>`).join('')}
+      <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
+  },
   'customer-form'(s) {
     const c = s.modal.customer ?? {};
     return modalFrame({ title: c.id ? c.name : 'عميل جديد', cls: 'wide', body: `<form class="stack" data-form="customer-save">
@@ -207,6 +227,19 @@ export const modals = {
       ${c.receipts ? `<h3>آخر الإيصالات</h3><div class="table-wrap"><table><tbody>${c.receipts.map((r) => `<tr><td class="num">#${r.number}</td><td class="muted small">${dateTime(r.createdAt, s.settings?.tzOffsetMin)}</td><td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`).join('') || '<tr><td class="muted">لا إيصالات</td></tr>'}</tbody></table></div>` : ''}` });
   },
 };
+
+const percentBp = (v, label) => { const t = String(v ?? '').trim().replace('٫', '.'); if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`${label}: نسبة غير صالحة`); const [w, f = ''] = t.split('.'); return Number(w) * 100 + Number(f.padEnd(2, '0')); };
+const wholeNum = (v, label) => { const n = parseAmount(String(v ?? '')); if (n === null || n < 0) throw new Error(`${label}: رقم غير صالح`); return n; };
+
+/** بطاقة الولاء أعلى صفحة العملاء: الحالة والمستويات بلمحة، والتعديل لمن يملك صلاحية الإعدادات */
+function loyaltyCard(L) {
+  const edit = can('admin.settings') ? `<button class="btn sm" data-action="loyalty-edit">${icon('gear', 'sm')} إعدادات الولاء</button>` : '';
+  if (!L.enabled) return `<div class="loy-card off"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط متوقف ${lockTag('loyalty')}</b><span>فعّله وكل زبون مسجّل يجمع نقاطاً من مشترياته ويستبدلها بخصم، ويترقّى بمستويات حسب صرفه.</span></div>${edit}</div>`;
+  const tiers = [{ name: 'برونزي', minSpent: 0, bonusBp: 0 }, ...L.tiers];
+  return `<div class="loy-card"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط مفعّل</b>
+    <span>${L.rateBp / 100}% من كل فاتورة نقاطاً${L.welcomePoints ? ` · ${money(L.welcomePoints, { symbol: false })} نقطة ترحيب` : ''} · الغائب بعد ${L.awayDays} يوم</span>
+    <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · +${t.bonusBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
+}
 
 // الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
 const openShift = (r) => (r?.id ? r : null);
@@ -296,6 +329,21 @@ on({
     v.timer = setTimeout(() => loadCustomers().catch(fail), 250);
   },
   'customer-new': () => openModal({ type: 'customer-form', customer: null }),
+  'loyalty-edit': () => openModal({ type: 'loyalty-form' }),
+  'loyalty-save': (_el, _e, d) => busy(async () => {
+    const cur = loyaltyOf(state.settings);
+    const loyalty = {
+      enabled: isBasic() ? cur.enabled : !!d.enabled, rateBp: percentBp(d.rate, 'نسبة النقاط'),
+      welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'),
+      tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
+        id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
+        minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
+      })),
+    };
+    state.settings = await put('/api/admin/settings', { loyalty });
+    state.modal = null;
+    toast('حُفظت إعدادات الولاء', 'ok');
+  }),
   'customer-edit': async (el) => { openModal({ type: 'customer-form', customer: await get(`/api/customers/${el.dataset.id}`) }); },
   'customer-save': (_el, _e, data) => busy(async () => {
     await post('/api/customers', { id: state.modal.customer?.id, name: data.name, phone: data.phone || null, note: data.note || null });

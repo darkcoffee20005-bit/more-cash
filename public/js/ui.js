@@ -264,6 +264,10 @@ export async function busy(fn) {
 // ---------------------------------------------------------------- تفويض الأحداث
 export function bindEvents(root) {
   root.addEventListener('click', (e) => {
+    // اختيار ملف (صورة صنف، وصل، فاتورة): العنصر داخل #app يُستبدل مع أي إعادة رسم (تحديث الطلبات كل 10 ثوانٍ)،
+    // فيضيع الاختيار إن طال فتح المعرض. نفتح بدله عنصراً ثابتاً خارج الشاشة المرسومة
+    const fileIn = e.target.closest('label')?.querySelector('input[type=file][data-change]') ?? (e.target.matches?.('input[type=file][data-change]') ? e.target : null);
+    if (fileIn) { e.preventDefault(); pickFile(fileIn, e); return; }
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
     if (el.dataset.action === 'modal-back' && e.target !== el) return;
@@ -287,6 +291,17 @@ export function bindEvents(root) {
     if (e.key === 'Escape' && state.modal) { state.modal = null; render(); }
     if (actions.keydown) actions.keydown(null, e);
   });
+}
+
+function pickFile(src, e) {
+  document.getElementById('mc-file-pick')?.remove();
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.id = 'mc-file-pick'; inp.hidden = true;
+  for (const a of ['accept', 'capture', 'multiple']) if (src.hasAttribute(a)) inp.setAttribute(a, src.getAttribute(a));
+  const name = src.dataset.change; const dataset = { ...src.dataset };
+  inp.addEventListener('change', () => { run(name, { files: inp.files, dataset, value: '' }, e); inp.remove(); }, { once: true });
+  document.body.append(inp);
+  inp.click();
 }
 
 /** تشغيل إجراء مباشرة (للاختبارات) */

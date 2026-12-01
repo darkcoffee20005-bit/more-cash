@@ -197,6 +197,7 @@ test('التذاكر المفتوحة، التحضير، الوردية، الع
   await go('#/customers');
   html = screen(); clean(html, 'العملاء');
   assert.match(text(html), /نور الهدى/);
+  assert.doesNotMatch(text(html), /إعدادات الولاء/, 'الكاشير لا يعدّل الولاء');
 
   await go('#/receipts');
   html = screen(); clean(html, 'الإيصالات');
@@ -329,6 +330,19 @@ test('المدير: استرجاع جزئي، إغلاق وردية، ولوحة
   assert.equal(state.settings.tax.rateBp, 1000);
   assert.equal(state.settings.reportPhone, '9647701234567', 'رقم واتساب بصيغة دولية');
   assert.equal(state.settings.diningOptions.length, 2);
+
+  // إعدادات الولاء من صفحة العملاء (انتقلت من الإعدادات العامة)
+  await go('#/customers');
+  assert.match(text(screen()), /إعدادات الولاء/);
+  await runAction('loyalty-edit');
+  clean(screen(), 'نافذة الولاء');
+  await runAction('loyalty-save', el(), {}, { enabled: true, rate: '5', welcome: '100', away: '21', tier_name_0: 'فضي', tier_min_0: '150,000', tier_bonus_0: '25' });
+  assert.equal(state.modal, null);
+  assert.equal(state.settings.loyalty.rateBp, 500);
+  assert.equal(state.settings.loyalty.welcomePoints, 100);
+  assert.equal(state.settings.loyalty.awayDays, 21);
+  assert.deepEqual(state.settings.loyalty.tiers.map((t) => [t.name, t.minSpent, t.bonusBp]), [['فضي', 150000, 2500]]);
+  assert.match(text(screen()), /برنامج النقاط مفعّل/);
 
   // إغلاق الوردية
   await go('#/shift');

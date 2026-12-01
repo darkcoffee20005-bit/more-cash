@@ -1360,6 +1360,17 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .plan-compare li svg { width: 12px; height: 12px; color: #fff; background: var(--primary); border-radius: 50%; padding: 3px; flex: none; box-sizing: content-box; }
 .plan-compare > div:not(.full) li svg { background: var(--muted); }
 
+/* بطاقة الولاء أعلى صفحة العملاء */
+.loy-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-lg); border: 1px solid #dbe5b4; background: linear-gradient(100deg, #f7faea, var(--surface) 70%); box-shadow: var(--shadow-1); }
+.loy-card.off { border-color: var(--line); background: var(--surface); }
+.loy-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); }
+.loy-card.off .loy-ic { background: var(--muted); }
+.loy-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.loy-main > span { color: var(--muted); font-size: .9rem; }
+.loy-tiers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.loy-card > .btn { flex: none; }
+@media (max-width: 640px) { .loy-card { flex-wrap: wrap; } .loy-card > .btn { width: 100%; justify-content: center; } }
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -7981,6 +7992,10 @@ async function busy(fn) {
 // ---------------------------------------------------------------- تفويض الأحداث
 function bindEvents(root) {
   root.addEventListener('click', (e) => {
+    // اختيار ملف (صورة صنف، وصل، فاتورة): العنصر داخل #app يُستبدل مع أي إعادة رسم (تحديث الطلبات كل 10 ثوانٍ)،
+    // فيضيع الاختيار إن طال فتح المعرض. نفتح بدله عنصراً ثابتاً خارج الشاشة المرسومة
+    const fileIn = e.target.closest('label')?.querySelector('input[type=file][data-change]') ?? (e.target.matches?.('input[type=file][data-change]') ? e.target : null);
+    if (fileIn) { e.preventDefault(); pickFile(fileIn, e); return; }
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
     if (el.dataset.action === 'modal-back' && e.target !== el) return;
@@ -8004,6 +8019,17 @@ function bindEvents(root) {
     if (e.key === 'Escape' && state.modal) { state.modal = null; render(); }
     if (actions.keydown) actions.keydown(null, e);
   });
+}
+
+function pickFile(src, e) {
+  document.getElementById('mc-file-pick')?.remove();
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.id = 'mc-file-pick'; inp.hidden = true;
+  for (const a of ['accept', 'capture', 'multiple']) if (src.hasAttribute(a)) inp.setAttribute(a, src.getAttribute(a));
+  const name = src.dataset.change; const dataset = { ...src.dataset };
+  inp.addEventListener('change', () => { run(name, { files: inp.files, dataset, value: '' }, e); inp.remove(); }, { once: true });
+  document.body.append(inp);
+  inp.click();
 }
 
 /** تشغيل إجراء مباشرة (للاختبارات) */
@@ -9585,13 +9611,15 @@ return { loadBootstrap, cartTotals, routes, modals, enter };
 // ---- public/js/views/ops.js
 const __m_public_js_views_ops_js = await (async () => {
 const { dateTime, esc, money, parseAmount, time } = __m_shared_format_js;
-const { get, post, uid } = __m_public_js_api_js;
+const { get, post, put, uid } = __m_public_js_api_js;
+const { isBasic, lockTag } = __m_public_js_plan_js;
 const { icon } = __m_public_js_icons_js;
 const { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } = __m_public_js_ui_js;
 const { printHtml } = __m_public_js_views_receipts_js;
 const { openCancel } = __m_public_js_views_cancel_js;
 const { loyaltyOf, tierOf } = __m_shared_loyalty_js;
 // شاشة التحضير (KDS)، الوردية وإدارة النقد، والعملاء.
+
 
 
 
@@ -9721,6 +9749,7 @@ const routes = {
     const tierPill = (c) => { const t = tierOf(c.totalSpent, L.tiers); return `<span class="pill tier-${esc(t.id)}">${esc(t.name)}</span>`; };
     return `<div class="page">
       <div class="page-head"><h1>العملاء</h1><button class="btn primary" data-action="customer-new">${icon('plus', 'sm')} عميل جديد</button></div>
+      ${loyaltyCard(L)}
       <div class="toolbar"><div class="seg"><button class="${away ? '' : 'on'}" data-action="customers-away" data-v="0">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="1">الغائبون (${L.awayDays} يوم+)</button></div>
         ${away ? '' : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
@@ -9790,6 +9819,24 @@ const modals = {
         'المصروف يُخصم من صافي الربح ويظهر في المصروفات. الإيداع بالبنك أو التسليم للمالك لا يُعد مصروفاً.') : ''}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>تسجيل</button></form>` });
   },
+  'loyalty-form'(s) {
+    const L = loyaltyOf(s.settings);
+    const tiers = [...L.tiers, ...Array(Math.max(0, 3 - L.tiers.length)).fill(null)].slice(0, 3);
+    return modalFrame({ title: 'الولاء والنقاط', sub: 'كل زبون مسجّل يجمع نقاطاً من مشترياته ويستبدلها بخصم', cls: 'wide', body: `<form class="stack" data-form="loyalty-save">
+      <label class="check"><input type="checkbox" name="enabled" id="lo-enabled" ${L.enabled ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> تفعيل برنامج النقاط ${lockTag('loyalty')}</label>
+      <div class="grid-3">
+        ${field('نسبة النقاط %', `<input name="rate" id="lo-rate" inputmode="decimal" value="${L.rateBp / 100}">`, 'من المبلغ المدفوع. 1 نقطة = 1 د.ع عند الاستبدال')}
+        ${field('نقاط الترحيب', `<input name="welcome" id="lo-welcome" inputmode="numeric" value="${L.welcomePoints}">`, 'تنضاف للزبون الجديد أول تسجيل')}
+        ${field('الغياب بعد (يوم)', `<input name="away" id="lo-away" inputmode="numeric" value="${L.awayDays}">`, 'قائمة «الغائبون» تحت')}
+      </div>
+      <h3 style="margin:4px 0 0">المستويات</h3>
+      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
+      ${tiers.map((t, i) => `<div class="grid-3">
+        ${field(`المستوى ${i + 2}`, `<input name="tier_name_${i}" id="lo-tier-n-${i}" maxlength="20" value="${esc(t?.name ?? '')}" placeholder="${['فضي', 'ذهبي', 'ماسي'][i]}">`)}
+        ${field('من صرف (د.ع)', `<input name="tier_min_${i}" id="lo-tier-m-${i}" inputmode="numeric" value="${t?.minSpent ?? ''}" placeholder="${[150000, 500000, 1500000][i]}">`)}
+        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}</div>`).join('')}
+      <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
+  },
   'customer-form'(s) {
     const c = s.modal.customer ?? {};
     return modalFrame({ title: c.id ? c.name : 'عميل جديد', cls: 'wide', body: `<form class="stack" data-form="customer-save">
@@ -9800,6 +9847,19 @@ const modals = {
       ${c.receipts ? `<h3>آخر الإيصالات</h3><div class="table-wrap"><table><tbody>${c.receipts.map((r) => `<tr><td class="num">#${r.number}</td><td class="muted small">${dateTime(r.createdAt, s.settings?.tzOffsetMin)}</td><td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`).join('') || '<tr><td class="muted">لا إيصالات</td></tr>'}</tbody></table></div>` : ''}` });
   },
 };
+
+const percentBp = (v, label) => { const t = String(v ?? '').trim().replace('٫', '.'); if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`${label}: نسبة غير صالحة`); const [w, f = ''] = t.split('.'); return Number(w) * 100 + Number(f.padEnd(2, '0')); };
+const wholeNum = (v, label) => { const n = parseAmount(String(v ?? '')); if (n === null || n < 0) throw new Error(`${label}: رقم غير صالح`); return n; };
+
+/** بطاقة الولاء أعلى صفحة العملاء: الحالة والمستويات بلمحة، والتعديل لمن يملك صلاحية الإعدادات */
+function loyaltyCard(L) {
+  const edit = can('admin.settings') ? `<button class="btn sm" data-action="loyalty-edit">${icon('gear', 'sm')} إعدادات الولاء</button>` : '';
+  if (!L.enabled) return `<div class="loy-card off"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط متوقف ${lockTag('loyalty')}</b><span>فعّله وكل زبون مسجّل يجمع نقاطاً من مشترياته ويستبدلها بخصم، ويترقّى بمستويات حسب صرفه.</span></div>${edit}</div>`;
+  const tiers = [{ name: 'برونزي', minSpent: 0, bonusBp: 0 }, ...L.tiers];
+  return `<div class="loy-card"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط مفعّل</b>
+    <span>${L.rateBp / 100}% من كل فاتورة نقاطاً${L.welcomePoints ? ` · ${money(L.welcomePoints, { symbol: false })} نقطة ترحيب` : ''} · الغائب بعد ${L.awayDays} يوم</span>
+    <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · +${t.bonusBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
+}
 
 // الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
 const openShift = (r) => (r?.id ? r : null);
@@ -9889,6 +9949,21 @@ on({
     v.timer = setTimeout(() => loadCustomers().catch(fail), 250);
   },
   'customer-new': () => openModal({ type: 'customer-form', customer: null }),
+  'loyalty-edit': () => openModal({ type: 'loyalty-form' }),
+  'loyalty-save': (_el, _e, d) => busy(async () => {
+    const cur = loyaltyOf(state.settings);
+    const loyalty = {
+      enabled: isBasic() ? cur.enabled : !!d.enabled, rateBp: percentBp(d.rate, 'نسبة النقاط'),
+      welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'),
+      tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
+        id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
+        minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
+      })),
+    };
+    state.settings = await put('/api/admin/settings', { loyalty });
+    state.modal = null;
+    toast('حُفظت إعدادات الولاء', 'ok');
+  }),
   'customer-edit': async (el) => { openModal({ type: 'customer-form', customer: await get(`/api/customers/${el.dataset.id}`) }); },
   'customer-save': (_el, _e, data) => busy(async () => {
     await post('/api/customers', { id: state.modal.customer?.id, name: data.name, phone: data.phone || null, note: data.note || null });
@@ -11486,7 +11561,6 @@ return { openMenuImport, modals };
 // ---- public/js/views/admin.js
 const __m_public_js_views_admin_js = await (async () => {
 const { formatMilli } = __m_shared_calc_js;
-const { loyaltyOf } = __m_shared_loyalty_js;
 const { qrSvg } = __m_shared_qrcode_js;
 const { dateTime, esc, localDate, money, parseAmount, pct, time } = __m_shared_format_js;
 const { ROLES } = __m_shared_perms_js;
@@ -11503,7 +11577,6 @@ const { busy, can, fail, field, modalFrame, on, openModal, render, state, toast 
 const { openMenuImport } = __m_public_js_views_menu_import_js;
 const { hidden, hideBtn, isBasic, lockTag, lockedView, locked } = __m_public_js_plan_js;
 // لوحة الإدارة (Back Office): المتابعة، التقارير، الأصناف، التصنيفات، الإضافات، الخصومات، المخزون، الموظفون، الورديات، الإعدادات.
-
 
 
 
@@ -11969,31 +12042,16 @@ const PAGES = {
           ${field('واتساب لاستلام تقرير الوردية', `<input name="reportPhone" id="st-report-phone" dir="ltr" inputmode="tel" value="${esc(st.reportPhone ?? '')}" placeholder="07701234567">`, 'عند إغلاق كل وردية يظهر زر يرسل التقرير لهذا الرقم على واتساب')}
           <div class="grid-2">${field('ترويسة الإيصال', `<input name="header" id="st-header" value="${esc(st.receipt.header)}">`)}${field('تذييل الإيصال', `<input name="footer" id="st-footer" value="${esc(st.receipt.footer)}">`)}</div>
           <label class="check"><input type="checkbox" name="showCustomer" ${st.receipt.showCustomer ? 'checked' : ''}> إظهار اسم العميل على الإيصال</label></section>
-        <section class="card pad stack"><h2>الضريبة والولاء والنقد</h2>
+        <section class="card pad stack"><h2>الضريبة والنقد</h2>
           <div class="grid-3">
             ${field('الضريبة', `<select name="taxMode" id="st-tax-mode"><option value="none" ${st.tax.mode === 'none' ? 'selected' : ''}>بلا ضريبة</option><option value="added" ${st.tax.mode === 'added' ? 'selected' : ''}>مضافة على السعر</option><option value="included" ${st.tax.mode === 'included' ? 'selected' : ''}>مشمولة في السعر</option></select>`)}
             ${field('نسبة الضريبة %', `<input name="taxRate" id="st-tax-rate" inputmode="decimal" value="${st.tax.rateBp / 100}">`)}
             ${field('اسم الضريبة', `<input name="taxName" id="st-tax-name" value="${esc(st.tax.name)}">`)}
           </div>
           <div class="grid-3">
-            <label class="check"><input type="checkbox" name="loyaltyEnabled" ${st.loyalty.enabled ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> برنامج النقاط ${lockTag('loyalty')}</label>
-            ${field('نسبة النقاط %', `<input name="loyaltyRate" id="st-loyalty" inputmode="decimal" value="${st.loyalty.rateBp / 100}">`, 'من المبلغ المدفوع. 1 نقطة = 1 د.ع عند الاستبدال')}
             ${field('تنبيه فرق الصندوق (د.ع)', `<input name="cashVarianceAlert" id="st-var" inputmode="numeric" value="${st.cashVarianceAlert}">`, 'فوقه تُطلب ملاحظة عند الإغلاق')}
           </div>
-          ${(() => {
-            const L = loyaltyOf(st);
-            const tiers = [...L.tiers, ...Array(Math.max(0, 2 - L.tiers.length)).fill(null)].slice(0, 3);
-            return `<h3 style="margin-top:6px">مستويات الولاء</h3>
-          <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. المستوى الأول «برونزي» للجميع.</p>
-          <div class="grid-3">
-            ${field('نقاط الترحيب', `<input name="welcomePoints" id="st-welcome" inputmode="numeric" value="${L.welcomePoints}">`, 'تنضاف للزبون الجديد أول تسجيل')}
-            ${field('الغياب بعد (يوم)', `<input name="awayDays" id="st-away" inputmode="numeric" value="${L.awayDays}">`, 'قائمة «الغائبون» في صفحة العملاء')}
-          </div>
-          ${tiers.map((t, i) => `<div class="grid-3">
-            ${field(`المستوى ${i + 2}`, `<input name="tier_name_${i}" id="st-tier-n-${i}" maxlength="20" value="${esc(t?.name ?? '')}" placeholder="${['فضي', 'ذهبي', 'ماسي'][i]}">`)}
-            ${field('من صرف (د.ع)', `<input name="tier_min_${i}" id="st-tier-m-${i}" inputmode="numeric" value="${t?.minSpent ?? ''}" placeholder="${[150000, 500000, 1500000][i]}">`)}
-            ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="st-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}</div>`).join('')}`;
-          })()}</section>
+          <p class="muted small" style="margin:0">برنامج النقاط ومستويات الولاء صارت في <a href="#/customers">صفحة العملاء</a>.</p></section>
         <section class="card pad stack"><h2>طرق الدفع</h2>
           ${st.paymentTypes.map((p, i) => `<div class="row wrap"><input name="pt_name_${i}" id="pt-name-${i}" value="${esc(p.name)}" style="flex:1;min-width:140px" aria-label="اسم طريقة الدفع">
             <select name="pt_kind_${i}" id="pt-kind-${i}" style="width:auto" aria-label="النوع"><option value="cash" ${p.kind === 'cash' ? 'selected' : ''}>نقد (يدخل الدرج)</option><option value="card" ${p.kind === 'card' ? 'selected' : ''}>بطاقة</option><option value="other" ${p.kind === 'other' ? 'selected' : ''}>محفظة/أخرى</option></select>
@@ -12845,14 +12903,6 @@ on({
       name: d.name, address: d.address, phone: d.phone, reportPhone: d.reportPhone ?? '',
       receipt: { header: d.header, footer: d.footer, showCustomer: d.showCustomer },
       tax: { mode: d.taxMode, rateBp: d.taxMode === 'none' ? 0 : percentToBp(d.taxRate), name: d.taxName || 'ضريبة' },
-      loyalty: {
-        enabled: d.loyaltyEnabled, rateBp: percentToBp(d.loyaltyRate),
-        welcomePoints: num(d.welcomePoints || '0', 'نقاط الترحيب'), awayDays: num(d.awayDays || '30', 'أيام الغياب'),
-        tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
-          id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
-          minSpent: num(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentToBp(d[`tier_bonus_${i}`] || '0'),
-        })),
-      },
       cashVarianceAlert: num(d.cashVarianceAlert, 'تنبيه الفرق'),
       paymentTypes: st.paymentTypes.map((p, i) => ({ id: p.id, name: d[`pt_name_${i}`], kind: d[`pt_kind_${i}`], active: d[`pt_active_${i}`] })),
       diningOptions: names.map((n, i) => ({ id: st.diningOptions.find((x) => x.name === n)?.id ?? `d${i}${Date.now().toString(36)}`, name: n })),
