@@ -93,7 +93,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     return { ...DEFAULT_CONFIG, ...(c ?? {}), _id: undefined };
   }
 
-  const publicRequest = (r) => ({ id: r._id, method: r.method, reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
+  const publicRequest = (r) => ({ id: r._id, method: r.method, period: r.period ?? null, reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
     status: r.status, createdAt: r.createdAt, decidedAt: r.decidedAt ?? null, decisionNote: r.decisionNote ?? null, months: r.months ?? null, days: r.days ?? null, free: !!r.free, manual: !!r.manual });
 
   // ---------------------------------------------------------------- جهة العميل
@@ -114,6 +114,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     if (!/^[0-9+\- ]{7,20}$/.test(phone)) throw bad('INVALID_PHONE');
     const reference = str(body.reference, { field: 'reference', max: 60, optional: true });
     const note = str(body.note, { field: 'note', max: 300, optional: true });
+    const period = body.period === 'year' ? 'year' : 'month'; // الباقة التي اختارها العميل (المزوّد يقرر المدة عند الموافقة)
     let image = null;
     let mediaType = null;
     if (body.image) {
@@ -124,7 +125,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     if (method === 'transfer' && !reference && !image) throw bad('REQUIRED', 'reference');
     const doc = {
       accountId: acc._id, tenantId: acc.tenantId, email: acc.email, ownerName: acc.name, shopName: shop?.name ?? null,
-      method, phone: phone.replace(/[\s-]/g, ''), reference, note, image, mediaType, status: 'pending', createdAt: now(),
+      method, period, phone: phone.replace(/[\s-]/g, ''), reference, note, image, mediaType, status: 'pending', createdAt: now(),
     };
     // طلب معلّق واحد لكل حساب: الإرسال من جديد يحدّثه بدل تكرار الطلبات عند المزوّد
     const prev = await REQ().findOne({ accountId: acc._id, status: 'pending' });

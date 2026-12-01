@@ -456,9 +456,9 @@ try {
     await cp.goto(`http://127.0.0.1:${PORT}/#/admin/settings`);
     await cp.click('#st-sub [data-action="sub-open"]');
     await cp.waitForSelector('.sub-page');
-    await cp.waitForSelector('.plan-compare');
+    await cp.waitForSelector('.sub-plans .sp-card.full');
     await cp.waitForSelector('.sub-number:has-text("07701234567")');
-    await cp.waitForSelector('.sub-price:has-text("25,000")');
+    await cp.waitForSelector('.sp-card.full .sp-price:has-text("25,000")');
     await cp.fill('#sub-phone', '07709998877');
     await cp.fill('#sub-ref', 'ZC-778899');
     await cp.click('form[data-form="sub-submit"] button[type=submit]');

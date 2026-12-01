@@ -676,13 +676,80 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 @media (max-width: 760px) { .kiosk-body { grid-template-columns: 1fr; } .kiosk-pad { width: auto; position: static; order: -1; } }
 
 /* صفحة الاشتراك (حساب بانتظار الموافقة أو تجديد) وشريط تنبيه الاشتراك */
-.sub-page { min-height: 100dvh; background: var(--bg); display: flex; flex-direction: column; overflow: auto; }
-.sub-head { display: flex; align-items: center; gap: 14px; padding: 18px 24px; background: var(--brand-900, #0a1a15); color: #e8f1ef; }
-.sub-head h1 { margin: 0; color: #fff; font-size: 1.4rem; }
-.sub-head p { color: #a9c3bc; }
-.sub-head svg { width: 44px; height: 44px; }
-.sub-body { width: min(1100px, 100%); margin: 0 auto; padding: 20px 16px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
-.sub-price { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; color: var(--olive-b, #687b1b); margin: 0; }
+.sub-page { min-height: 100dvh; height: 100dvh; background: var(--bg); overflow: auto; scroll-behavior: smooth; }
+/* رأس الصفحة: الحالة أولاً بخط كبير، ثم الباقات، ثم خطوتا الدفع */
+.sub-hero { background: radial-gradient(640px 260px at 85% -10%, rgb(180 200 61 / 20%), transparent 70%), linear-gradient(160deg, #073c3c, #0a2c27); color: #e8f1ef; --mark-tile: #b4c83d; --mark-letter: #073c3c; }
+.sub-hero-in { width: min(1040px, 100%); margin: 0 auto; padding: 18px 20px 34px; }
+.sub-top { display: flex; align-items: center; gap: 12px; }
+.sub-top .mark { width: 42px; height: 42px; }
+.sub-who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.sub-who b { font-family: var(--font-brand); font-weight: 700; font-size: 1.2rem; color: #fff; word-spacing: .15em; }
+.sub-who span { color: #a9c3bc; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-state { margin-top: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 640px; }
+.sub-state h1 { margin: 0; color: #fff; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.5rem, 3.4vw, 2.2rem); line-height: 1.25; }
+.sub-state p { margin: 0; color: #bcd2cc; line-height: 1.7; }
+.sub-state .pill { background: rgb(255 255 255 / 10%); color: #dfe9a6; border: 1px solid rgb(255 255 255 / 14%); }
+.sub-meter { width: min(360px, 100%); height: 8px; border-radius: 99px; background: rgb(255 255 255 / 12%); overflow: hidden; margin-top: 4px; }
+.sub-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b4c83d, #d5e37a); }
+.sub-wrap { width: min(1040px, 100%); margin: 0 auto; padding: 0 16px 48px; display: flex; flex-direction: column; gap: 26px; }
+.sub-wrap > :first-child { margin-top: -18px; }
+.sub-alert { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1); }
+.sub-alert > svg { flex: none; width: 22px; height: 22px; }
+.sub-alert > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sub-alert span { color: var(--muted); font-size: .9rem; }
+.sub-alert.ok { border-color: #c9d86b; background: #f5f9e6; } .sub-alert.ok > svg { color: #5d6e14; }
+.sub-alert.bad { border-color: #eec5bf; background: #fcf0ee; } .sub-alert.bad > svg { color: #a8352a; }
+.sub-sec { display: flex; flex-direction: column; gap: 14px; }
+.sub-wrap > .sub-sec:first-child { margin-top: 0; padding-top: 22px; }
+.sub-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sub-sec-head h2 { margin: 0; font-size: 1.25rem; color: var(--heading); }
+.sub-period button small { font-size: .72rem; color: var(--gold-ink); font-weight: 700; margin-inline-start: 4px; }
+.sub-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.sub-plans.one { grid-template-columns: minmax(0, 560px); }
+.sp-card { position: relative; display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px 22px 20px; box-shadow: var(--shadow-1); }
+.sp-card.full { border: 1.5px solid #b9c955; background: linear-gradient(180deg, #f8fbec 0%, var(--surface) 55%); box-shadow: 0 14px 34px rgb(102 121 26 / 14%); }
+.sp-tag { position: absolute; inset-block-start: -12px; inset-inline-start: 20px; font-size: .74rem; font-weight: 700; color: #fff; background: var(--olive-grad); padding: 4px 12px; border-radius: 999px; }
+.sp-card h3 { margin: 0; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
+.sp-price { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; min-height: 48px; }
+.sp-price b { font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; color: var(--heading); line-height: 1.1; direction: ltr; }
+.sp-card.full .sp-price b { color: #4f5e10; }
+.sp-price span { color: var(--muted); font-weight: 600; }
+.sp-price.skeleton { width: 60%; border-radius: 10px; background: var(--surface-3); }
+.sp-note { margin: 0 0 10px; color: var(--muted); font-size: .88rem; min-height: 1.4em; }
+.sp-card ul { list-style: none; margin: 0 0 16px; padding: 14px 0 0; border-top: 1px dashed var(--line); display: grid; gap: 9px; flex: 1; align-content: start; }
+.sp-card li { display: flex; gap: 9px; align-items: center; font-size: .94rem; color: var(--ink-2); }
+.sp-card li svg { width: 12px; height: 12px; flex: none; box-sizing: content-box; padding: 3px; border-radius: 50%; color: #fff; background: var(--muted); }
+.sp-card.full li svg { background: var(--olive-grad); }
+.sp-card li.all { font-weight: 700; color: var(--heading); }
+.sp-details { margin: -6px 0 14px; color: var(--muted); font-size: .86rem; white-space: pre-line; }
+.sp-cta { width: 100%; }
+.sp-current { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: var(--r-md); background: #eef4d8; color: #4f5e10; font-weight: 700; }
+.sp-current.muted-cur { background: var(--surface-3); color: var(--muted); }
+.sub-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.sub-step { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 20px; box-shadow: var(--shadow-1); display: flex; flex-direction: column; gap: 12px; }
+.step-h { display: flex; gap: 12px; align-items: flex-start; }
+.step-h h3 { margin: 0; font-size: 1.08rem; color: var(--heading); }
+.step-h p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.step-n { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--olive-grad); font-family: var(--font-display); }
+.sp-amt { color: #4f5e10; white-space: nowrap; }
+.sub-how { width: 100%; } .sub-how button { flex: 1; }
+.sub-wa { justify-content: center; }
+.sub-drop { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1.5px dashed var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); cursor: pointer; color: var(--muted); font-size: .9rem; }
+.sub-drop b { display: block; color: var(--heading); font-size: .95rem; }
+.sub-drop > svg { width: 26px; height: 26px; flex: none; color: var(--gold-ink); }
+.sub-drop:hover { border-color: #b9c955; background: #f8fbec; }
+.sub-drop.has { border-style: solid; border-color: #c9d86b; background: #f5f9e6; color: #4f5e10; }
+.sub-drop img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
+.sub-assure { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--muted); font-size: .88rem; }
+.sub-assure li { display: flex; align-items: center; gap: 6px; } .sub-assure svg { color: var(--gold-ink); width: 15px; height: 15px; }
+@media (max-width: 760px) {
+  .sub-plans, .sub-steps { grid-template-columns: minmax(0, 1fr); }
+  .sub-plans .sp-card.full { order: -1; }
+  .sub-hero-in { padding: 14px 16px 30px; }
+  .sub-top .btn { padding-inline: 10px; font-size: .85rem; }
+  .sub-state { margin-top: 18px; }
+  .sp-price b { font-size: 2rem; }
+}
 .sub-method { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
 .sub-number { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: .03em; text-align: end; }
 /* شريط الاشتراك فوق الصفحة: الصفحة تأخذ الباقي (شاشة البيع بلا تمرير) */
@@ -6613,7 +6680,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     return { ...DEFAULT_CONFIG, ...(c ?? {}), _id: undefined };
   }
 
-  const publicRequest = (r) => ({ id: r._id, method: r.method, reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
+  const publicRequest = (r) => ({ id: r._id, method: r.method, period: r.period ?? null, reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
     status: r.status, createdAt: r.createdAt, decidedAt: r.decidedAt ?? null, decisionNote: r.decisionNote ?? null, months: r.months ?? null, days: r.days ?? null, free: !!r.free, manual: !!r.manual });
 
   // ---------------------------------------------------------------- جهة العميل
@@ -6634,6 +6701,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     if (!/^[0-9+\- ]{7,20}$/.test(phone)) throw bad('INVALID_PHONE');
     const reference = str(body.reference, { field: 'reference', max: 60, optional: true });
     const note = str(body.note, { field: 'note', max: 300, optional: true });
+    const period = body.period === 'year' ? 'year' : 'month'; // الباقة التي اختارها العميل (المزوّد يقرر المدة عند الموافقة)
     let image = null;
     let mediaType = null;
     if (body.image) {
@@ -6644,7 +6712,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     if (method === 'transfer' && !reference && !image) throw bad('REQUIRED', 'reference');
     const doc = {
       accountId: acc._id, tenantId: acc.tenantId, email: acc.email, ownerName: acc.name, shopName: shop?.name ?? null,
-      method, phone: phone.replace(/[\s-]/g, ''), reference, note, image, mediaType, status: 'pending', createdAt: now(),
+      method, period, phone: phone.replace(/[\s-]/g, ''), reference, note, image, mediaType, status: 'pending', createdAt: now(),
     };
     // طلب معلّق واحد لكل حساب: الإرسال من جديد يحدّثه بدل تكرار الطلبات عند المزوّد
     const prev = await REQ().findOne({ accountId: acc._id, status: 'pending' });
@@ -12884,7 +12952,7 @@ function requestCard(r) {
   return `<div class="card pad stack" style="gap:8px">
     <div class="row wrap"><b style="font-size:1.05rem">${esc(r.shopName ?? '')}</b><span class="muted small">${esc(r.ownerName ?? '')} · <span dir="ltr">${esc(r.email ?? '')}</span></span>
       <span class="spacer"></span><span class="muted small">${dateTime(r.createdAt, TZ)}</span></div>
-    <div class="row wrap small" style="gap:14px"><span class="pill ${r.method === 'cash' ? 'warn' : 'olive'}">${METHOD[r.method] ?? r.method}</span>
+    <div class="row wrap small" style="gap:14px"><span class="pill ${r.method === 'cash' ? 'warn' : 'olive'}">${METHOD[r.method] ?? r.method}</span>${r.period ? `<span class="pill">${r.period === 'year' ? 'سنوي' : 'شهري'}</span>` : ''}
       ${r.phone ? `<a href="https://wa.me/${esc(r.phone.replace(/^0/, '964'))}" target="_blank" rel="noopener" dir="ltr">${esc(r.phone)}</a>` : ''}
       ${r.reference ? `<span>رقم الحوالة: <b dir="ltr">${esc(r.reference)}</b></span>` : ''}
       ${r.hasImage ? `<button class="btn sm" data-action="pf-req-image" data-id="${r.id}">${icon('camera', 'sm')} صورة الوصل</button>` : ''}</div>
@@ -13098,9 +13166,9 @@ const modals = {
   },
   'pf-approve'(s) {
     const r = (P().requests ?? []).find((x) => x.id === s.modal.id);
-    return modalFrame({ title: `تفعيل ${r?.shopName ?? ''}`, sub: `${METHOD[r?.method] ?? ''}${r?.reference ? ` · ${esc(r.reference)}` : ''}`, body: `<form class="stack" data-form="pf-approve-submit">
+    return modalFrame({ title: `تفعيل ${r?.shopName ?? ''}`, sub: `${METHOD[r?.method] ?? ''}${r?.period ? ` · ${r.period === 'year' ? 'سنوي' : 'شهري'}` : ''}${r?.reference ? ` · ${esc(r.reference)}` : ''}`, body: `<form class="stack" data-form="pf-approve-submit">
       <p class="small" style="margin:0">يبدأ من نهاية الاشتراك الحالي إن لم ينتهِ، وإلا من اليوم.</p>
-      ${durationFields(1)}
+      ${durationFields(r?.period === 'year' ? 12 : 1)}
       <label class="check"><input type="checkbox" name="free" id="pf-free"> مجاني (تجريبي) بلا دفع</label>
       ${field('ملاحظة (اختياري)', '<input name="note" id="pf-note" maxlength="200" placeholder="مثلاً: وصل سليم">')}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${icon('check', 'sm')} موافقة وتفعيل</button></form>` });
@@ -13435,7 +13503,7 @@ const { hidden, hideBtn } = __m_public_js_plan_js;
 
 
 
-const S = () => state.sub ?? (state.sub = { info: null, method: 'transfer', image: null });
+const S = () => state.sub ?? (state.sub = { info: null, method: 'transfer', image: null, period: 'month' });
 const day = (d) => (d ? localDate(d, 180) : '');
 const STATUS = {
   pending: ['بانتظار الموافقة', 'warn', 'حسابك جاهز، وينفتح البرنامج كامل بعد ما نستلم الاشتراك ونوافق عليه.'],
@@ -13464,6 +13532,8 @@ function subscriptionBanner(s) {
   return '';
 }
 
+const num = (n) => Number(n).toLocaleString('en-US');
+
 function subscriptionView(s) {
   const sub = S();
   const info = sub.info;
@@ -13475,47 +13545,79 @@ function subscriptionView(s) {
   const canClose = st.status !== 'pending';
   if (!info && !sub.loading) { sub.loading = true; queueMicrotask(() => loadSubscription().finally(() => { sub.loading = false; })); }
   const methods = cfg?.methods ?? [];
+  const plans = cfg?.plans;
+  const year = sub.period === 'year';
+  const save = plans && plans.month * 12 > plans.year ? plans.month * 12 - plans.year : 0;
+  const isFull = st.status === 'active' || (st.status === 'trial' && !st.auto);
+  const showPay = !(st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq);
+
+  // العنوان الرئيسي حسب الحالة
+  const headline = st.status === 'basic' ? 'أنت على النسخة المجانية'
+    : st.auto ? `تجربتك الكاملة: باقي ${st.daysLeft ?? 0} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}`
+    : st.status === 'active' ? (st.unlimited ? 'اشتراكك مفعّل' : `مشترك حتى ${day(st.until)}`)
+    : st.status === 'trial' ? `تجربة مجانية حتى ${day(st.until)}`
+    : st.status === 'expired' ? `انتهى الاشتراك في ${day(st.until)}` : 'حسابك بانتظار الاشتراك';
+  const sublines = [st.auto ? `أول ${TRIAL_DAYS} يوم بكل الميزات. بعدها يبقى البيع مجانياً، والميزات المتقدمة تنقفل حتى تشترك، بلا حذف لأي بيانات.` : hint,
+    st.status === 'active' && st.daysLeft && !st.unlimited ? `باقي ${st.daysLeft} يوم` : ''].filter(Boolean);
+  const progress = st.auto && st.daysLeft !== null ? Math.max(4, Math.min(100, Math.round((st.daysLeft / TRIAL_DAYS) * 100))) : null;
+
+  const priceBlock = plans ? `<div class="sp-price"><b>${num(year ? plans.year : plans.month)}</b><span>د.ع / ${year ? 'سنة' : 'شهر'}</span></div>
+      <p class="sp-note">${year ? `يعني ${num(Math.round(plans.year / 12))} د.ع بالشهر${save ? ` · توفّر ${num(save)} د.ع` : ''}` : save ? `أو ${num(plans.year)} د.ع سنوياً وتوفّر ${num(save)}` : '&nbsp;'}</p>`
+    : cfg?.price ? `<div class="sp-price"><b style="font-size:1.6rem">${esc(cfg.price)}</b></div>` : '<div class="sp-price skeleton"></div>';
+  const fullCta = isFull ? `<span class="sp-current">${icon('check', 'sm')} باقتك الحالية</span>`
+    : `<button class="btn primary lg sp-cta" data-action="sub-go">${pendingReq ? 'متابعة طلبك' : 'اشترك بالباقة الكاملة'}</button>`;
+
   return `<div class="sub-page">
-    <header class="sub-head">${mark()}<div style="flex:1"><h1>اشتراك مور كاش</h1><p style="margin:0">${esc(s.shop?.name ?? '')}</p></div>
-      ${canClose ? `<button class="btn" data-action="sub-close">${icon('back', 'sm')} رجوع للبرنامج</button>` : `<button class="btn ghost on-dark" data-action="leave-ask">تسجيل خروج هذا الجهاز</button>`}</header>
-    <div class="sub-body">
-      <section class="card pad stack">
-        <div class="row wrap"><h2 style="margin-inline-end:auto">حالة الحساب</h2><span class="pill ${cls}">${label}</span></div>
-        ${st.until && st.status !== 'pending' ? `<p style="margin:0">${st.status === 'expired' ? 'انتهى في' : 'فعّال حتى'} <b>${day(st.until)}</b>${st.daysLeft ? ` · باقي ${st.daysLeft} يوم` : ''}</p>` : ''}
-        ${st.auto ? `<p class="muted" style="margin:0">أول ${TRIAL_DAYS} يوم بكل الميزات مجاناً. بعدها يبقى البيع مجانياً، وتنقفل الميزات المتقدمة حتى تشترك (بلا حذف لأي بيانات).</p>` : ''}
-        ${hint ? `<p class="muted" style="margin:0">${hint}</p>` : ''}
-        ${pendingReq ? `<div class="alert-low" style="background:#eef6e0;border-color:#c9d86b;color:#3f4d0f">${icon('check')}<div><b>وصل طلبك (${pendingReq.method === 'cash' ? 'دفع نقدي' : 'تحويل'})</b><div class="small">أُرسل ${dateTime(pendingReq.createdAt, 180)}. ننتظر تأكيد الدفع، وبعدها ينفتح البرنامج تلقائياً.</div></div></div>
-          <button class="btn" data-action="sub-refresh">${icon('check', 'sm')} تحديث الحالة</button>` : ''}
-        ${lastRejected && !pendingReq ? `<div class="alert-low">${icon('alert')}<div><b>لم يُقبل الطلب السابق</b><div class="small">${esc(lastRejected.decisionNote ?? '')}</div></div></div>` : ''}
-      </section>
-      ${info?.freeTier ? `<section class="card pad stack">
-        <h2>المجاني والاشتراك</h2>
-        <div class="plan-compare"><div><h3>مجاني دائماً</h3><ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')} ${x}</li>`).join('')}</ul></div>
-          <div class="full"><h3>الاشتراك الكامل</h3><ul><li>${icon('check', 'sm')} كل ما في المجاني</li>${Object.values(PAID).map((x) => `<li>${icon('check', 'sm')} ${x}</li>`).join('')}</ul></div></div>
-      </section>` : ''}
-      <section class="card pad stack">
-        <h2>تفاصيل الاشتراك</h2>
-        ${cfg?.plans ? `<div><p class="sub-price" style="margin:0">${cfg.plans.month.toLocaleString('en-US')} د.ع <span style="font-size:.55em">شهرياً</span></p>
-          <p class="muted" style="margin:4px 0 0">أو ${cfg.plans.year.toLocaleString('en-US')} د.ع سنوياً${cfg.plans.month * 12 > cfg.plans.year ? ` · توفّر ${(cfg.plans.month * 12 - cfg.plans.year).toLocaleString('en-US')} د.ع` : ''}</p></div>`
-          : cfg?.price ? `<p class="sub-price">${esc(cfg.price)}</p>` : ''}
-        ${cfg?.details ? `<p style="white-space:pre-line;margin:0">${esc(cfg.details)}</p>` : '<p class="muted">جارٍ التحميل…</p>'}
-        ${methods.length ? `<h3 style="margin-top:6px">طرق الدفع</h3>${methods.map((m, i) => `<div class="sub-method"><div style="flex:1;min-width:0"><b>${esc(m.label)}</b>${m.holder ? `<div class="muted small">باسم ${esc(m.holder)}</div>` : ''}
-          <div class="sub-number" dir="ltr">${esc(m.value)}</div></div><button class="btn sm" data-action="sub-copy" data-i="${i}">نسخ</button></div>`).join('')}` : ''}
-        ${cfg?.whatsapp ? `<a class="btn" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener">تواصل عبر واتساب</a>` : ''}
-      </section>
-      ${st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq ? '' : `<section class="card pad stack">
-        <h2>${st.status === 'pending' || st.status === 'basic' || st.auto ? 'طلب الاشتراك' : 'طلب تجديد'}</h2>
-        <div class="seg"><button type="button" class="${sub.method === 'transfer' ? 'on' : ''}" data-action="sub-method" data-k="transfer">دفعت بالتحويل</button>
-          <button type="button" class="${sub.method === 'cash' ? 'on' : ''}" data-action="sub-method" data-k="cash">أدفع نقداً</button></div>
-        <form class="stack" data-form="sub-submit" id="sub-form">
-          ${field('رقم هاتفك للتواصل', '<input name="phone" id="sub-phone" required inputmode="tel" dir="ltr" maxlength="20" placeholder="07xxxxxxxxx">')}
-          ${sub.method === 'transfer' ? `${field('رقم الحوالة أو العملية', '<input name="reference" id="sub-ref" maxlength="60" dir="ltr">', 'أو أرفق صورة الوصل')}
-            <div class="row wrap"><label class="btn"><input type="file" accept="image/*" hidden data-change="sub-image" id="sub-image">${icon('camera', 'sm')} ${sub.image ? 'تغيير صورة الوصل' : 'صورة الوصل'}</label>
-              ${sub.image ? `<img src="${sub.image.src}" alt="الوصل" style="height:64px;border-radius:8px">` : ''}</div>`
-            : '<p class="muted small" style="margin:0">نتواصل معك على رقمك لاستلام المبلغ، وبعدها نفعّل الحساب.</p>'}
-          ${field('ملاحظة (اختياري)', '<input name="note" id="sub-note" maxlength="300">')}
-          <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${pendingReq ? 'تحديث الطلب' : 'إرسال الطلب'}</button></form>
-      </section>`}
+    <header class="sub-hero"><div class="sub-hero-in">
+      <div class="sub-top">${mark()}<div class="sub-who"><b>اشتراك مور كاش</b><span>${esc(s.shop?.name ?? '')}</span></div>
+        ${canClose ? `<button class="btn on-dark" data-action="sub-close">${icon('back', 'sm')} رجوع للبرنامج</button>` : `<button class="btn ghost on-dark" data-action="leave-ask">تسجيل خروج هذا الجهاز</button>`}</div>
+      <div class="sub-state"><span class="pill ${cls}">${label}</span><h1>${headline}</h1>
+        ${sublines.map((x) => `<p>${x}</p>`).join('')}
+        ${progress !== null ? `<div class="sub-meter" role="meter" aria-valuemin="0" aria-valuemax="${TRIAL_DAYS}" aria-valuenow="${st.daysLeft}" aria-label="أيام التجربة الباقية"><i style="width:${progress}%"></i></div>` : ''}</div>
+    </div></header>
+    <div class="sub-wrap">
+      ${pendingReq ? `<div class="sub-alert ok">${icon('check')}<div><b>وصل طلبك (${pendingReq.method === 'cash' ? 'دفع نقدي' : 'تحويل'}${pendingReq.period ? ` · ${pendingReq.period === 'year' ? 'سنوي' : 'شهري'}` : ''})</b>
+        <span>أُرسل ${dateTime(pendingReq.createdAt, 180)}. نتأكد من الدفع ونفعّل حسابك، وتقدر تعدّل الطلب من الأسفل.</span></div>
+        <button class="btn sm" data-action="sub-refresh">تحديث الحالة</button></div>` : ''}
+      ${lastRejected && !pendingReq ? `<div class="sub-alert bad">${icon('alert')}<div><b>لم يُقبل الطلب السابق</b><span>${esc(lastRejected.decisionNote ?? '')}</span></div></div>` : ''}
+
+      <section class="sub-sec"><div class="sub-sec-head"><h2>الباقات</h2>
+        ${plans ? `<div class="seg sub-period" role="group" aria-label="مدة الاشتراك"><button type="button" class="${year ? '' : 'on'}" data-action="sub-period" data-k="month">شهري</button>
+          <button type="button" class="${year ? 'on' : ''}" data-action="sub-period" data-k="year">سنوي${save ? ` <small>وفّر ${num(save)}</small>` : ''}</button></div>` : ''}</div>
+        <div class="sub-plans${info?.freeTier ? '' : ' one'}">
+          ${info?.freeTier ? `<article class="sp-card"><h3>المجانية</h3><div class="sp-price"><b>0</b><span>د.ع · دائماً</span></div><p class="sp-note">للبيع اليومي بلا اشتراك</p>
+            <ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')}${x}</li>`).join('')}</ul>
+            ${st.status === 'basic' ? `<span class="sp-current muted-cur">${icon('check', 'sm')} باقتك الحالية</span>` : ''}</article>` : ''}
+          <article class="sp-card full"><span class="sp-tag">الأنسب لمقهاك</span><h3>الكاملة</h3>${priceBlock}
+            <ul>${info?.freeTier ? `<li class="all">${icon('check', 'sm')}كل ما في المجانية، وفوقها:</li>` : ''}${Object.values(PAID).map((x) => `<li>${icon('check', 'sm')}${x}</li>`).join('')}</ul>
+            ${cfg?.details && !(plans && year) ? `<p class="sp-details">${esc(cfg.details)}</p>` : ''}
+            ${fullCta}</article>
+        </div></section>
+
+      ${showPay ? `<section class="sub-sec" id="sub-pay"><div class="sub-sec-head"><h2>${st.status === 'active' ? 'التجديد' : 'خطوتان وتشتغل'}</h2></div>
+        <div class="sub-steps">
+          <div class="sub-step"><div class="step-h"><span class="step-n">1</span><div><h3>ادفع ${plans ? `<span class="sp-amt">${num(year ? plans.year : plans.month)} د.ع</span>` : ''}</h3><p>حوّل على أحد الأرقام، أو اختر الدفع نقداً ونتواصل معك.</p></div></div>
+            ${methods.length ? methods.map((m, i) => `<div class="sub-method"><div style="flex:1;min-width:0"><b>${esc(m.label)}</b>${m.holder ? `<div class="muted small">باسم ${esc(m.holder)}</div>` : ''}
+              <div class="sub-number" dir="ltr">${esc(m.value)}</div></div><button class="btn sm" data-action="sub-copy" data-i="${i}">نسخ</button></div>`).join('') : `<p class="muted small" style="margin:0">${info ? 'راسلنا واتساب ونرسل لك طريقة الدفع.' : 'جارٍ التحميل…'}</p>`}
+            ${cfg?.whatsapp ? `<a class="btn sub-wa" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener">${icon('chat', 'sm')} عندك سؤال؟ راسلنا واتساب</a>` : ''}</div>
+          <div class="sub-step"><div class="step-h"><span class="step-n">2</span><div><h3>أرسل الطلب</h3><p>نتأكد من الدفع ونفعّل كل الميزات على حسابك.</p></div></div>
+            <div class="seg sub-how"><button type="button" class="${sub.method === 'transfer' ? 'on' : ''}" data-action="sub-method" data-k="transfer">دفعت بالتحويل</button>
+              <button type="button" class="${sub.method === 'cash' ? 'on' : ''}" data-action="sub-method" data-k="cash">أدفع نقداً</button></div>
+            <form class="stack" data-form="sub-submit" id="sub-form">
+              ${field('رقم هاتفك للتواصل', `<input name="phone" id="sub-phone" required inputmode="tel" dir="ltr" maxlength="20" placeholder="07xxxxxxxxx" value="${esc(pendingReq?.phone ?? '')}">`)}
+              ${sub.method === 'transfer' ? `${field('رقم الحوالة أو العملية', '<input name="reference" id="sub-ref" maxlength="60" dir="ltr">', 'أو أرفق صورة الوصل بدلاً منه')}
+                <label class="sub-drop${sub.image ? ' has' : ''}"><input type="file" accept="image/*" hidden data-change="sub-image" id="sub-image">
+                  ${sub.image ? `<img src="${sub.image.src}" alt="صورة الوصل"><span>${icon('check', 'sm')} أُرفقت صورة الوصل · <u>تغيير</u></span>` : `${icon('camera')}<span><b>صورة الوصل</b> صوّر الوصل أو اختره من الصور</span>`}</label>`
+                : '<p class="muted small" style="margin:0">نتصل بك على رقمك لاستلام المبلغ، وبعدها نفعّل الحساب.</p>'}
+              ${field('ملاحظة (اختياري)', '<input name="note" id="sub-note" maxlength="300">')}
+              <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${pendingReq ? 'تحديث الطلب' : `إرسال طلب الاشتراك ${plans ? (year ? 'السنوي' : 'الشهري') : ''}`}</button></form></div>
+        </div></section>` : ''}
+
+      <ul class="sub-assure">
+        <li>${icon('check', 'sm')} بياناتك محفوظة دائماً، حتى لو ما اشتركت</li>
+        <li>${icon('check', 'sm')} البيع والإيصالات مجانية بلا حد زمني</li>
+        <li>${icon('check', 'sm')} الاشتراك يفتح كل شيء فوراً بعد التفعيل</li>
+      </ul>
     </div></div>`;
 }
 
@@ -13550,6 +13652,8 @@ on({
     render();
   }),
   'sub-method': (el) => { S().method = el.dataset.k; render(); },
+  'sub-period': (el) => { S().period = el.dataset.k === 'year' ? 'year' : 'month'; render(); },
+  'sub-go': () => document.getElementById('sub-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   'sub-copy': async (el) => {
     const m = S().info?.config?.methods?.[Number(el.dataset.i)];
     if (!m) return;
@@ -13562,7 +13666,7 @@ on({
   },
   'sub-submit': (_el, _e, d) => busy(async () => {
     const sub = S();
-    const body = { method: sub.method, phone: d.phone, note: d.note || null };
+    const body = { method: sub.method, period: sub.period, phone: d.phone, note: d.note || null };
     if (sub.method === 'transfer') {
       if (!d.reference && !sub.image) throw new Error('اكتب رقم الحوالة أو أرفق صورة الوصل');
       Object.assign(body, { reference: d.reference || null, ...(sub.image ? { image: sub.image.data, mediaType: sub.image.mediaType } : {}) });

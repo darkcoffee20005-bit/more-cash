@@ -8,7 +8,7 @@ import { busy, fail, field, on, render, state, toast } from '../ui.js';
 import { FREE_LIST, PAID, TRIAL_DAYS } from '../../../shared/plans.js';
 import { hidden, hideBtn } from '../plan.js';
 
-const S = () => state.sub ?? (state.sub = { info: null, method: 'transfer', image: null });
+const S = () => state.sub ?? (state.sub = { info: null, method: 'transfer', image: null, period: 'month' });
 const day = (d) => (d ? localDate(d, 180) : '');
 const STATUS = {
   pending: ['بانتظار الموافقة', 'warn', 'حسابك جاهز، وينفتح البرنامج كامل بعد ما نستلم الاشتراك ونوافق عليه.'],
@@ -37,6 +37,8 @@ export function subscriptionBanner(s) {
   return '';
 }
 
+const num = (n) => Number(n).toLocaleString('en-US');
+
 export function subscriptionView(s) {
   const sub = S();
   const info = sub.info;
@@ -48,47 +50,79 @@ export function subscriptionView(s) {
   const canClose = st.status !== 'pending';
   if (!info && !sub.loading) { sub.loading = true; queueMicrotask(() => loadSubscription().finally(() => { sub.loading = false; })); }
   const methods = cfg?.methods ?? [];
+  const plans = cfg?.plans;
+  const year = sub.period === 'year';
+  const save = plans && plans.month * 12 > plans.year ? plans.month * 12 - plans.year : 0;
+  const isFull = st.status === 'active' || (st.status === 'trial' && !st.auto);
+  const showPay = !(st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq);
+
+  // العنوان الرئيسي حسب الحالة
+  const headline = st.status === 'basic' ? 'أنت على النسخة المجانية'
+    : st.auto ? `تجربتك الكاملة: باقي ${st.daysLeft ?? 0} ${st.daysLeft === 1 ? 'يوم' : 'أيام'}`
+    : st.status === 'active' ? (st.unlimited ? 'اشتراكك مفعّل' : `مشترك حتى ${day(st.until)}`)
+    : st.status === 'trial' ? `تجربة مجانية حتى ${day(st.until)}`
+    : st.status === 'expired' ? `انتهى الاشتراك في ${day(st.until)}` : 'حسابك بانتظار الاشتراك';
+  const sublines = [st.auto ? `أول ${TRIAL_DAYS} يوم بكل الميزات. بعدها يبقى البيع مجانياً، والميزات المتقدمة تنقفل حتى تشترك، بلا حذف لأي بيانات.` : hint,
+    st.status === 'active' && st.daysLeft && !st.unlimited ? `باقي ${st.daysLeft} يوم` : ''].filter(Boolean);
+  const progress = st.auto && st.daysLeft !== null ? Math.max(4, Math.min(100, Math.round((st.daysLeft / TRIAL_DAYS) * 100))) : null;
+
+  const priceBlock = plans ? `<div class="sp-price"><b>${num(year ? plans.year : plans.month)}</b><span>د.ع / ${year ? 'سنة' : 'شهر'}</span></div>
+      <p class="sp-note">${year ? `يعني ${num(Math.round(plans.year / 12))} د.ع بالشهر${save ? ` · توفّر ${num(save)} د.ع` : ''}` : save ? `أو ${num(plans.year)} د.ع سنوياً وتوفّر ${num(save)}` : '&nbsp;'}</p>`
+    : cfg?.price ? `<div class="sp-price"><b style="font-size:1.6rem">${esc(cfg.price)}</b></div>` : '<div class="sp-price skeleton"></div>';
+  const fullCta = isFull ? `<span class="sp-current">${icon('check', 'sm')} باقتك الحالية</span>`
+    : `<button class="btn primary lg sp-cta" data-action="sub-go">${pendingReq ? 'متابعة طلبك' : 'اشترك بالباقة الكاملة'}</button>`;
+
   return `<div class="sub-page">
-    <header class="sub-head">${mark()}<div style="flex:1"><h1>اشتراك مور كاش</h1><p style="margin:0">${esc(s.shop?.name ?? '')}</p></div>
-      ${canClose ? `<button class="btn" data-action="sub-close">${icon('back', 'sm')} رجوع للبرنامج</button>` : `<button class="btn ghost on-dark" data-action="leave-ask">تسجيل خروج هذا الجهاز</button>`}</header>
-    <div class="sub-body">
-      <section class="card pad stack">
-        <div class="row wrap"><h2 style="margin-inline-end:auto">حالة الحساب</h2><span class="pill ${cls}">${label}</span></div>
-        ${st.until && st.status !== 'pending' ? `<p style="margin:0">${st.status === 'expired' ? 'انتهى في' : 'فعّال حتى'} <b>${day(st.until)}</b>${st.daysLeft ? ` · باقي ${st.daysLeft} يوم` : ''}</p>` : ''}
-        ${st.auto ? `<p class="muted" style="margin:0">أول ${TRIAL_DAYS} يوم بكل الميزات مجاناً. بعدها يبقى البيع مجانياً، وتنقفل الميزات المتقدمة حتى تشترك (بلا حذف لأي بيانات).</p>` : ''}
-        ${hint ? `<p class="muted" style="margin:0">${hint}</p>` : ''}
-        ${pendingReq ? `<div class="alert-low" style="background:#eef6e0;border-color:#c9d86b;color:#3f4d0f">${icon('check')}<div><b>وصل طلبك (${pendingReq.method === 'cash' ? 'دفع نقدي' : 'تحويل'})</b><div class="small">أُرسل ${dateTime(pendingReq.createdAt, 180)}. ننتظر تأكيد الدفع، وبعدها ينفتح البرنامج تلقائياً.</div></div></div>
-          <button class="btn" data-action="sub-refresh">${icon('check', 'sm')} تحديث الحالة</button>` : ''}
-        ${lastRejected && !pendingReq ? `<div class="alert-low">${icon('alert')}<div><b>لم يُقبل الطلب السابق</b><div class="small">${esc(lastRejected.decisionNote ?? '')}</div></div></div>` : ''}
-      </section>
-      ${info?.freeTier ? `<section class="card pad stack">
-        <h2>المجاني والاشتراك</h2>
-        <div class="plan-compare"><div><h3>مجاني دائماً</h3><ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')} ${x}</li>`).join('')}</ul></div>
-          <div class="full"><h3>الاشتراك الكامل</h3><ul><li>${icon('check', 'sm')} كل ما في المجاني</li>${Object.values(PAID).map((x) => `<li>${icon('check', 'sm')} ${x}</li>`).join('')}</ul></div></div>
-      </section>` : ''}
-      <section class="card pad stack">
-        <h2>تفاصيل الاشتراك</h2>
-        ${cfg?.plans ? `<div><p class="sub-price" style="margin:0">${cfg.plans.month.toLocaleString('en-US')} د.ع <span style="font-size:.55em">شهرياً</span></p>
-          <p class="muted" style="margin:4px 0 0">أو ${cfg.plans.year.toLocaleString('en-US')} د.ع سنوياً${cfg.plans.month * 12 > cfg.plans.year ? ` · توفّر ${(cfg.plans.month * 12 - cfg.plans.year).toLocaleString('en-US')} د.ع` : ''}</p></div>`
-          : cfg?.price ? `<p class="sub-price">${esc(cfg.price)}</p>` : ''}
-        ${cfg?.details ? `<p style="white-space:pre-line;margin:0">${esc(cfg.details)}</p>` : '<p class="muted">جارٍ التحميل…</p>'}
-        ${methods.length ? `<h3 style="margin-top:6px">طرق الدفع</h3>${methods.map((m, i) => `<div class="sub-method"><div style="flex:1;min-width:0"><b>${esc(m.label)}</b>${m.holder ? `<div class="muted small">باسم ${esc(m.holder)}</div>` : ''}
-          <div class="sub-number" dir="ltr">${esc(m.value)}</div></div><button class="btn sm" data-action="sub-copy" data-i="${i}">نسخ</button></div>`).join('')}` : ''}
-        ${cfg?.whatsapp ? `<a class="btn" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener">تواصل عبر واتساب</a>` : ''}
-      </section>
-      ${st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq ? '' : `<section class="card pad stack">
-        <h2>${st.status === 'pending' || st.status === 'basic' || st.auto ? 'طلب الاشتراك' : 'طلب تجديد'}</h2>
-        <div class="seg"><button type="button" class="${sub.method === 'transfer' ? 'on' : ''}" data-action="sub-method" data-k="transfer">دفعت بالتحويل</button>
-          <button type="button" class="${sub.method === 'cash' ? 'on' : ''}" data-action="sub-method" data-k="cash">أدفع نقداً</button></div>
-        <form class="stack" data-form="sub-submit" id="sub-form">
-          ${field('رقم هاتفك للتواصل', '<input name="phone" id="sub-phone" required inputmode="tel" dir="ltr" maxlength="20" placeholder="07xxxxxxxxx">')}
-          ${sub.method === 'transfer' ? `${field('رقم الحوالة أو العملية', '<input name="reference" id="sub-ref" maxlength="60" dir="ltr">', 'أو أرفق صورة الوصل')}
-            <div class="row wrap"><label class="btn"><input type="file" accept="image/*" hidden data-change="sub-image" id="sub-image">${icon('camera', 'sm')} ${sub.image ? 'تغيير صورة الوصل' : 'صورة الوصل'}</label>
-              ${sub.image ? `<img src="${sub.image.src}" alt="الوصل" style="height:64px;border-radius:8px">` : ''}</div>`
-            : '<p class="muted small" style="margin:0">نتواصل معك على رقمك لاستلام المبلغ، وبعدها نفعّل الحساب.</p>'}
-          ${field('ملاحظة (اختياري)', '<input name="note" id="sub-note" maxlength="300">')}
-          <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${pendingReq ? 'تحديث الطلب' : 'إرسال الطلب'}</button></form>
-      </section>`}
+    <header class="sub-hero"><div class="sub-hero-in">
+      <div class="sub-top">${mark()}<div class="sub-who"><b>اشتراك مور كاش</b><span>${esc(s.shop?.name ?? '')}</span></div>
+        ${canClose ? `<button class="btn on-dark" data-action="sub-close">${icon('back', 'sm')} رجوع للبرنامج</button>` : `<button class="btn ghost on-dark" data-action="leave-ask">تسجيل خروج هذا الجهاز</button>`}</div>
+      <div class="sub-state"><span class="pill ${cls}">${label}</span><h1>${headline}</h1>
+        ${sublines.map((x) => `<p>${x}</p>`).join('')}
+        ${progress !== null ? `<div class="sub-meter" role="meter" aria-valuemin="0" aria-valuemax="${TRIAL_DAYS}" aria-valuenow="${st.daysLeft}" aria-label="أيام التجربة الباقية"><i style="width:${progress}%"></i></div>` : ''}</div>
+    </div></header>
+    <div class="sub-wrap">
+      ${pendingReq ? `<div class="sub-alert ok">${icon('check')}<div><b>وصل طلبك (${pendingReq.method === 'cash' ? 'دفع نقدي' : 'تحويل'}${pendingReq.period ? ` · ${pendingReq.period === 'year' ? 'سنوي' : 'شهري'}` : ''})</b>
+        <span>أُرسل ${dateTime(pendingReq.createdAt, 180)}. نتأكد من الدفع ونفعّل حسابك، وتقدر تعدّل الطلب من الأسفل.</span></div>
+        <button class="btn sm" data-action="sub-refresh">تحديث الحالة</button></div>` : ''}
+      ${lastRejected && !pendingReq ? `<div class="sub-alert bad">${icon('alert')}<div><b>لم يُقبل الطلب السابق</b><span>${esc(lastRejected.decisionNote ?? '')}</span></div></div>` : ''}
+
+      <section class="sub-sec"><div class="sub-sec-head"><h2>الباقات</h2>
+        ${plans ? `<div class="seg sub-period" role="group" aria-label="مدة الاشتراك"><button type="button" class="${year ? '' : 'on'}" data-action="sub-period" data-k="month">شهري</button>
+          <button type="button" class="${year ? 'on' : ''}" data-action="sub-period" data-k="year">سنوي${save ? ` <small>وفّر ${num(save)}</small>` : ''}</button></div>` : ''}</div>
+        <div class="sub-plans${info?.freeTier ? '' : ' one'}">
+          ${info?.freeTier ? `<article class="sp-card"><h3>المجانية</h3><div class="sp-price"><b>0</b><span>د.ع · دائماً</span></div><p class="sp-note">للبيع اليومي بلا اشتراك</p>
+            <ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')}${x}</li>`).join('')}</ul>
+            ${st.status === 'basic' ? `<span class="sp-current muted-cur">${icon('check', 'sm')} باقتك الحالية</span>` : ''}</article>` : ''}
+          <article class="sp-card full"><span class="sp-tag">الأنسب لمقهاك</span><h3>الكاملة</h3>${priceBlock}
+            <ul>${info?.freeTier ? `<li class="all">${icon('check', 'sm')}كل ما في المجانية، وفوقها:</li>` : ''}${Object.values(PAID).map((x) => `<li>${icon('check', 'sm')}${x}</li>`).join('')}</ul>
+            ${cfg?.details && !(plans && year) ? `<p class="sp-details">${esc(cfg.details)}</p>` : ''}
+            ${fullCta}</article>
+        </div></section>
+
+      ${showPay ? `<section class="sub-sec" id="sub-pay"><div class="sub-sec-head"><h2>${st.status === 'active' ? 'التجديد' : 'خطوتان وتشتغل'}</h2></div>
+        <div class="sub-steps">
+          <div class="sub-step"><div class="step-h"><span class="step-n">1</span><div><h3>ادفع ${plans ? `<span class="sp-amt">${num(year ? plans.year : plans.month)} د.ع</span>` : ''}</h3><p>حوّل على أحد الأرقام، أو اختر الدفع نقداً ونتواصل معك.</p></div></div>
+            ${methods.length ? methods.map((m, i) => `<div class="sub-method"><div style="flex:1;min-width:0"><b>${esc(m.label)}</b>${m.holder ? `<div class="muted small">باسم ${esc(m.holder)}</div>` : ''}
+              <div class="sub-number" dir="ltr">${esc(m.value)}</div></div><button class="btn sm" data-action="sub-copy" data-i="${i}">نسخ</button></div>`).join('') : `<p class="muted small" style="margin:0">${info ? 'راسلنا واتساب ونرسل لك طريقة الدفع.' : 'جارٍ التحميل…'}</p>`}
+            ${cfg?.whatsapp ? `<a class="btn sub-wa" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener">${icon('chat', 'sm')} عندك سؤال؟ راسلنا واتساب</a>` : ''}</div>
+          <div class="sub-step"><div class="step-h"><span class="step-n">2</span><div><h3>أرسل الطلب</h3><p>نتأكد من الدفع ونفعّل كل الميزات على حسابك.</p></div></div>
+            <div class="seg sub-how"><button type="button" class="${sub.method === 'transfer' ? 'on' : ''}" data-action="sub-method" data-k="transfer">دفعت بالتحويل</button>
+              <button type="button" class="${sub.method === 'cash' ? 'on' : ''}" data-action="sub-method" data-k="cash">أدفع نقداً</button></div>
+            <form class="stack" data-form="sub-submit" id="sub-form">
+              ${field('رقم هاتفك للتواصل', `<input name="phone" id="sub-phone" required inputmode="tel" dir="ltr" maxlength="20" placeholder="07xxxxxxxxx" value="${esc(pendingReq?.phone ?? '')}">`)}
+              ${sub.method === 'transfer' ? `${field('رقم الحوالة أو العملية', '<input name="reference" id="sub-ref" maxlength="60" dir="ltr">', 'أو أرفق صورة الوصل بدلاً منه')}
+                <label class="sub-drop${sub.image ? ' has' : ''}"><input type="file" accept="image/*" hidden data-change="sub-image" id="sub-image">
+                  ${sub.image ? `<img src="${sub.image.src}" alt="صورة الوصل"><span>${icon('check', 'sm')} أُرفقت صورة الوصل · <u>تغيير</u></span>` : `${icon('camera')}<span><b>صورة الوصل</b> صوّر الوصل أو اختره من الصور</span>`}</label>`
+                : '<p class="muted small" style="margin:0">نتصل بك على رقمك لاستلام المبلغ، وبعدها نفعّل الحساب.</p>'}
+              ${field('ملاحظة (اختياري)', '<input name="note" id="sub-note" maxlength="300">')}
+              <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${pendingReq ? 'تحديث الطلب' : `إرسال طلب الاشتراك ${plans ? (year ? 'السنوي' : 'الشهري') : ''}`}</button></form></div>
+        </div></section>` : ''}
+
+      <ul class="sub-assure">
+        <li>${icon('check', 'sm')} بياناتك محفوظة دائماً، حتى لو ما اشتركت</li>
+        <li>${icon('check', 'sm')} البيع والإيصالات مجانية بلا حد زمني</li>
+        <li>${icon('check', 'sm')} الاشتراك يفتح كل شيء فوراً بعد التفعيل</li>
+      </ul>
     </div></div>`;
 }
 
@@ -123,6 +157,8 @@ on({
     render();
   }),
   'sub-method': (el) => { S().method = el.dataset.k; render(); },
+  'sub-period': (el) => { S().period = el.dataset.k === 'year' ? 'year' : 'month'; render(); },
+  'sub-go': () => document.getElementById('sub-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   'sub-copy': async (el) => {
     const m = S().info?.config?.methods?.[Number(el.dataset.i)];
     if (!m) return;
@@ -135,7 +171,7 @@ on({
   },
   'sub-submit': (_el, _e, d) => busy(async () => {
     const sub = S();
-    const body = { method: sub.method, phone: d.phone, note: d.note || null };
+    const body = { method: sub.method, period: sub.period, phone: d.phone, note: d.note || null };
     if (sub.method === 'transfer') {
       if (!d.reference && !sub.image) throw new Error('اكتب رقم الحوالة أو أرفق صورة الوصل');
       Object.assign(body, { reference: d.reference || null, ...(sub.image ? { image: sub.image.data, mediaType: sub.image.mediaType } : {}) });
