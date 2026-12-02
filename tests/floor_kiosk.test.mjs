@@ -65,6 +65,30 @@ test('خريطة الطاولات: يرسمها المدير، والتذكرة 
   await ok('sara', 'POST', '/api/tickets', { name: 'x', tableId: 't2', lines });
 });
 
+test('نقل طاولة: التذكرة بأسطرها تنتقل لطاولة فارغة، والمشغولة ترفض، والقديمة تتحرر، ويُسجَّل', async () => {
+  const { ok, call, db } = await boot();
+  await ok('owner', 'PUT', '/api/admin/floor', { tables: [T('t4', 'طاولة 4', 40, 40), T('t6', 'طاولة 6', 200, 40), T('t7', 'طاولة 7', 360, 40)] });
+  const { catalog } = await ok('owner', 'GET', '/api/pos/bootstrap');
+  const water = catalog.items.find((i) => i.name === 'ماء').variants[0];
+  const lines = [{ variantId: water.id, qty: 3, modifierOptionIds: [] }];
+  const t4 = await ok('owner', 'POST', '/api/tickets', { name: 'x', tableId: 't4', lines, displayTotal: 1500, note: 'بلا ثلج' });
+  await ok('owner', 'POST', '/api/tickets', { name: 'x', tableId: 't7', lines, displayTotal: 1500 });
+
+  assert.equal(await errOf(call('owner', 'POST', `/api/tickets/${t4.id}/move`, { tableId: 't7' })), 'TABLE_TAKEN', 'الطاولة المشغولة ترفض');
+  assert.equal(await errOf(call('owner', 'POST', `/api/tickets/${t4.id}/move`, { tableId: 'nope' })), 'UNKNOWN_TABLE');
+  const moved = await ok('owner', 'POST', `/api/tickets/${t4.id}/move`, { tableId: 't6' });
+  assert.equal(moved.id, t4.id, 'نفس التذكرة');
+  assert.equal(moved.name, 'طاولة 6');
+  assert.equal(moved.tableId, 't6');
+  assert.equal(moved.lines[0].qty, 3, 'الأسطر كما هي');
+  assert.equal(moved.note, 'بلا ثلج');
+  assert.equal(moved.version, t4.version + 1, 'نسخة جديدة: جهاز آخر فاتح التذكرة القديمة يُنبَّه');
+  assert.equal(await errOf(call('owner', 'POST', '/api/tickets', { id: t4.id, version: t4.version, name: 'x', tableId: 't6', lines })), 'TICKET_CHANGED');
+  // طاولة 4 تحررت
+  await ok('owner', 'POST', '/api/tickets', { name: 'x', tableId: 't4', lines, displayTotal: 1500 });
+  assert.ok(await db.collection('audit').findOne({ action: 'ticket.move' }), 'في سجل العمليات');
+});
+
 test('شاشة الحضور المشتركة: بلا جلسة، اسم + رمز، تبديل حضور/انصراف، لا تكرار، قفل المحاولات، والحضور المنسي يُغلق للمراجعة', async () => {
   const { ok, call, tick, db } = await boot();
   const sara = await ok('owner', 'POST', '/api/admin/employees', { name: 'سارة', role: 'cashier', pin: '2468', salary: 600000 });

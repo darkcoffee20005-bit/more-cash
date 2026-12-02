@@ -648,6 +648,29 @@ export function createSales(ctx) {
     return out(created);
   }
 
+  /**
+   * نقل تذكرة طاولة إلى طاولة فارغة (الزبائن انتقلوا من طاولة 4 إلى 6): الأسطر كما هي، يتغير الطاولة والاسم فقط.
+   * الطاولة المشغولة تُرفض TABLE_TAKEN (والفهرس الفريد يحمي من جهازين في نفس اللحظة).
+   */
+  async function moveTicket(actor, ticketId, input = {}) {
+    requirePerm(actor, 'pos.tickets');
+    const t = await C('tickets').findOne({ _id: checkId(ticketId) });
+    if (!t) throw notFound();
+    const table = ((await getSettings(db)).floor?.tables ?? []).find((x) => x.id === input.tableId && x.kind === 'table');
+    if (!table) throw bad('UNKNOWN_TABLE');
+    if (t.tableId === table.id) return out(t);
+    const taken = await C('tickets').findOne({ tableId: table.id });
+    if (taken) throw conflict('TABLE_TAKEN', table.name);
+    try {
+      await C('tickets').updateOne({ _id: t._id }, { $set: { tableId: table.id, name: table.name, updatedAt: now(), updatedBy: actor.name }, $inc: { version: 1 } });
+    } catch (e) {
+      if (isDup(e)) throw conflict('TABLE_TAKEN', table.name);
+      throw e;
+    }
+    await audit({ ...ctx, actor }, 'ticket.move', { from: t.name, to: table.name });
+    return out(await C('tickets').findOne({ _id: t._id }));
+  }
+
   async function listTickets(actor) {
     requirePerm(actor, 'pos.tickets');
     return (await C('tickets').find({}).sort({ updatedAt: -1 }).toArray()).map((t) => out(t));
@@ -751,6 +774,6 @@ export function createSales(ctx) {
 
   return {
     createSale, refund, recoverPending, getReceipt, listReceipts, kdsList, kdsAdvance, kdsUrgent,
-    saveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, getCustomer, AppError,
+    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, getCustomer, AppError,
   };
 }

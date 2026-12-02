@@ -653,6 +653,7 @@ button.ft { cursor: pointer; font: inherit; }
 button.ft:not(:disabled):hover { border-color: var(--olive-b, #687b1b); box-shadow: 0 4px 12px rgb(104 123 27 / 25%); }
 button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .floor.pick button.ft:not(.busy):not(:disabled) { background: #eef6e0; border-color: #9fb034; }
+.floor.move-to button.ft:not(.busy):not(:disabled) { background: #eef6e0; border-color: #9fb034; }
 .floor.edit .ft { cursor: grab; user-select: none; touch-action: none; }
 .floor.edit .ft.sel { border-color: var(--olive-b, #687b1b); box-shadow: 0 0 0 3px rgb(159 176 52 / 35%); z-index: 2; }
 .ft-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 4px; background: var(--olive-b, #687b1b); cursor: nwse-resize; touch-action: none; }
@@ -1395,6 +1396,10 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .pf-ready > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pf-ready small { color: var(--muted); }
 .st-hero-note { margin: 14px 0 0 !important; color: var(--st-soft); font-size: .9rem; }
+/* نقل طاولة: خطوة واضحة فوق الخريطة، والطاولة المنقولة معلّمة */
+.move-step { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); background: #f5f9e6; border: 1px solid #c9d86b; color: var(--heading); }
+.move-step .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--olive-grad); }
+.floor.move-to .ft.cur { outline: 3px dashed #8a9a2c; outline-offset: 2px; }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -5726,6 +5731,29 @@ function createSales(ctx) {
     return out(created);
   }
 
+  /**
+   * نقل تذكرة طاولة إلى طاولة فارغة (الزبائن انتقلوا من طاولة 4 إلى 6): الأسطر كما هي، يتغير الطاولة والاسم فقط.
+   * الطاولة المشغولة تُرفض TABLE_TAKEN (والفهرس الفريد يحمي من جهازين في نفس اللحظة).
+   */
+  async function moveTicket(actor, ticketId, input = {}) {
+    requirePerm(actor, 'pos.tickets');
+    const t = await C('tickets').findOne({ _id: checkId(ticketId) });
+    if (!t) throw notFound();
+    const table = ((await getSettings(db)).floor?.tables ?? []).find((x) => x.id === input.tableId && x.kind === 'table');
+    if (!table) throw bad('UNKNOWN_TABLE');
+    if (t.tableId === table.id) return out(t);
+    const taken = await C('tickets').findOne({ tableId: table.id });
+    if (taken) throw conflict('TABLE_TAKEN', table.name);
+    try {
+      await C('tickets').updateOne({ _id: t._id }, { $set: { tableId: table.id, name: table.name, updatedAt: now(), updatedBy: actor.name }, $inc: { version: 1 } });
+    } catch (e) {
+      if (isDup(e)) throw conflict('TABLE_TAKEN', table.name);
+      throw e;
+    }
+    await audit({ ...ctx, actor }, 'ticket.move', { from: t.name, to: table.name });
+    return out(await C('tickets').findOne({ _id: t._id }));
+  }
+
   async function listTickets(actor) {
     requirePerm(actor, 'pos.tickets');
     return (await C('tickets').find({}).sort({ updatedAt: -1 }).toArray()).map((t) => out(t));
@@ -5829,7 +5857,7 @@ function createSales(ctx) {
 
   return {
     createSale, refund, recoverPending, getReceipt, listReceipts, kdsList, kdsAdvance, kdsUrgent,
-    saveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, getCustomer, AppError,
+    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, getCustomer, AppError,
   };
 }
 
@@ -6300,6 +6328,7 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
     ['GET', '/api/tickets', (actor) => sales.listTickets(actor)],
     ['POST', '/api/tickets', (actor, req) => sales.saveTicket(actor, req.body)],
     ['DELETE', '/api/tickets/:id', (actor, req, p) => sales.deleteTicket(actor, p.id)],
+    ['POST', '/api/tickets/:id/move', (actor, req, p) => sales.moveTicket(actor, p.id, req.body)],
 
     ['GET', '/api/customers', (actor, req) => sales.listCustomers(actor, { search: req.query.search ?? '', away: req.query.away, birthdays: req.query.birthdays, phone: req.query.phone })],
     ['GET', '/api/customers/:id', (actor, req, p) => sales.getCustomer(actor, p.id)],
@@ -9026,6 +9055,7 @@ const hasFloor = (s = state) => floorTables(s).some((t) => t.kind === 'table');
 
 /**
  * mode: 'pick' (اختيار طاولة فارغة) | 'open' (فتح تذكرة طاولة مشغولة) | 'edit' (المحرر)
+ *       | 'move-from' (نقل: اختيار الطاولة المشغولة) | 'move-to' (نقل: اختيار الطاولة الفارغة الجديدة؛ current = الطاولة المنقولة)
  * occupied: Map tableId → التذكرة المفتوحة عليها
  */
 function floorMap(tables, { mode, occupied = new Map(), selected = null, current = null } = {}) {
@@ -9040,10 +9070,10 @@ function floorMap(tables, { mode, occupied = new Map(), selected = null, current
         ${selected === t.id ? '<span class="ft-resize" data-floor-resize aria-hidden="true"></span>' : ''}</div>`;
     }
     if (t.kind !== 'table') return `<div class="${cls}" style="${style}" aria-hidden="true">${label}</div>`;
-    // الاختيار: الطاولة الفارغة (أو طاولة التذكرة الحالية) تُختار؛ الفتح: المشغولة تُفتح
-    const enabled = mode === 'pick' ? !tk || isCurrent : !!tk;
-    const action = mode === 'pick' ? 'floor-pick' : 'ticket-open';
-    const dataId = mode === 'pick' ? t.id : tk?.id ?? '';
+    // الاختيار: الطاولة الفارغة (أو طاولة التذكرة الحالية) تُختار؛ الفتح: المشغولة تُفتح؛ النقل: المشغولة ثم الفارغة
+    const enabled = mode === 'pick' ? !tk || isCurrent : mode === 'move-to' ? !tk : !!tk;
+    const action = { pick: 'floor-pick', open: 'ticket-open', 'move-from': 'move-from', 'move-to': 'move-to' }[mode];
+    const dataId = mode === 'pick' || mode === 'move-to' ? t.id : tk?.id ?? '';
     return `<button type="button" class="${cls}" style="${style}" ${enabled ? `data-action="${action}" data-id="${esc(dataId)}"` : 'disabled'}
       aria-label="${esc(t.name)}${tk ? ` — مشغولة ${money(tk.displayTotal)}` : ' — فارغة'}">${label}</button>`;
   }).join('');
@@ -9585,8 +9615,19 @@ const modals = {
         <td class="num">${t.lines.reduce((a, l) => a + l.qty, 0)}</td><td class="muted small">${esc(t.updatedBy ?? '')}</td><td class="num">${money(t.displayTotal)}</td>
         <td>${can('pos.void_saved') ? `<button class="icon-btn" data-action="ticket-delete" data-id="${t.id}" aria-label="حذف التذكرة">${icon('trash', 'sm')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty">${icon('ticket')}<p>لا توجد تذاكر محفوظة</p></div>`;
-    // الخريطة: الطاولة المشغولة تُفتح تذكرتها بلمسة
-    const map = hasFloor(s) && list?.length ? `${floorMap(floorTables(s), { mode: 'open', occupied: new Map(list.filter((t) => t.tableId).map((t) => [t.tableId, t])) })}${floorLegend()}` : '';
+    // الخريطة: الطاولة المشغولة تُفتح تذكرتها بلمسة، أو «نقل طاولة»: المشغولة ثم الفارغة الجديدة
+    const occupied = new Map((list ?? []).filter((t) => t.tableId).map((t) => [t.tableId, t]));
+    const mv = s.modal.move;
+    const moving = mv?.fromId ? list?.find((t) => t.id === mv.fromId) : null;
+    if (mv && hasFloor(s) && list) {
+      const step = moving ? `اختر الطاولة الفارغة اللي انتقلوا لها من <b>${esc(moving.name)}</b>` : 'اختر الطاولة اللي تريد تنقل تذكرتها';
+      return modalFrame({ title: 'نقل طاولة', cls: 'wide', body: `<div class="stack">
+        <div class="move-step"><span class="n">${moving ? 2 : 1}</span><span>${step}</span><span class="spacer"></span>
+          ${moving ? '<button class="btn sm" data-action="move-back">رجوع</button>' : ''}<button class="btn sm" data-action="move-cancel">إلغاء</button></div>
+        ${floorMap(floorTables(s), { mode: moving ? 'move-to' : 'move-from', occupied, current: moving?.tableId ?? null })}${floorLegend()}</div>` });
+    }
+    const canMove = hasFloor(s) && occupied.size > 0 && occupied.size < floorTables(s).filter((t) => t.kind === 'table').length;
+    const map = hasFloor(s) && list?.length ? `${canMove ? `<div class="row"><span class="spacer"></span><button class="btn sm" data-action="move-start">${icon('arrow', 'sm')} نقل طاولة</button></div>` : ''}${floorMap(floorTables(s), { mode: 'open', occupied })}${floorLegend()}` : '';
     return modalFrame({ title: 'التذاكر المفتوحة', body: `<div class="stack">${map}${rows}</div>`, cls: 'wide' });
   },
 
@@ -9910,6 +9951,23 @@ on({
     const t = floorTables().find((x) => x.id === el.dataset.id);
     if (t) saveTicket({ name: t.name, tableId: t.id, note: document.getElementById('ticket-note')?.value || null });
   },
+  // ---- نقل طاولة (الزبائن انتقلوا من طاولة لأخرى): التذكرة بأسطرها تنتقل للطاولة الفارغة
+  'move-start': () => { state.modal.move = { fromId: null }; render(); },
+  'move-cancel': () => { state.modal.move = null; render(); },
+  'move-back': () => { state.modal.move = { fromId: null }; render(); },
+  'move-from': (el) => { state.modal.move = { fromId: el.dataset.id }; render(); },
+  'move-to': (el) => busy(async () => {
+    const m = state.modal;
+    const from = m.list.find((t) => t.id === m.move?.fromId);
+    if (!from) return;
+    const moved = await post(`/api/tickets/${from.id}/move`, { tableId: el.dataset.id });
+    m.list = m.list.map((t) => (t.id === moved.id ? moved : t));
+    m.move = null;
+    // التذكرة مفتوحة على شاشة البيع: تأخذ الاسم والطاولة والنسخة الجديدة
+    const ct = state.pos.cart.ticket;
+    if (ct?.id === moved.id) Object.assign(ct, { name: moved.name, tableId: moved.tableId, version: moved.version });
+    toast(`انتقلت ${from.name} إلى ${moved.name}`, 'ok');
+  }),
   'ticket-name': (el) => { document.getElementById('ticket-name').value = el.dataset.name; },
   'ticket-save': (_el, _e, data) => {
     if (!String(data.name ?? '').trim()) { toast('اكتب اسماً للتذكرة أو اختر طاولة', 'bad'); return; }
@@ -12631,7 +12689,7 @@ const AUDIT_LABELS = {
   'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون',
   'item.create': 'صنف جديد', 'item.update': 'تعديل صنف/سعر', 'items.archive': 'أرشفة صنف', 'categories.archive': 'أرشفة تصنيف', 'modifiers.archive': 'أرشفة إضافة',
   'shift.open': 'فتح وردية', 'shift.close': 'إغلاق وردية', 'shift.pay_in': 'إدخال نقد للدرج', 'shift.pay_out': 'سحب نقد من الدرج',
-  'ticket.delete': 'حذف تذكرة محفوظة', 'employee.create': 'موظف جديد', 'employee.update': 'تعديل موظف', 'settings.update': 'تعديل الإعدادات',
+  'ticket.delete': 'حذف تذكرة محفوظة', 'ticket.move': 'نقل طاولة', 'employee.create': 'موظف جديد', 'employee.update': 'تعديل موظف', 'settings.update': 'تعديل الإعدادات',
   'expense.create': 'مصروف', 'expense.delete': 'حذف مصروف',
 };
 const AUDIT_WARN = new Set(['receipt.refund', 'receipt.cancel', 'inventory.receive_fix', 'hr.adjustment_delete', 'hr.attendance_fix', 'discount.restricted', 'inventory.loss', 'inventory.adjust', 'shift.pay_out', 'ticket.delete', 'item.update', 'expense.delete']);

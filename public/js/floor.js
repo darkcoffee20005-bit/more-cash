@@ -12,6 +12,7 @@ export const hasFloor = (s = state) => floorTables(s).some((t) => t.kind === 'ta
 
 /**
  * mode: 'pick' (اختيار طاولة فارغة) | 'open' (فتح تذكرة طاولة مشغولة) | 'edit' (المحرر)
+ *       | 'move-from' (نقل: اختيار الطاولة المشغولة) | 'move-to' (نقل: اختيار الطاولة الفارغة الجديدة؛ current = الطاولة المنقولة)
  * occupied: Map tableId → التذكرة المفتوحة عليها
  */
 export function floorMap(tables, { mode, occupied = new Map(), selected = null, current = null } = {}) {
@@ -26,10 +27,10 @@ export function floorMap(tables, { mode, occupied = new Map(), selected = null, 
         ${selected === t.id ? '<span class="ft-resize" data-floor-resize aria-hidden="true"></span>' : ''}</div>`;
     }
     if (t.kind !== 'table') return `<div class="${cls}" style="${style}" aria-hidden="true">${label}</div>`;
-    // الاختيار: الطاولة الفارغة (أو طاولة التذكرة الحالية) تُختار؛ الفتح: المشغولة تُفتح
-    const enabled = mode === 'pick' ? !tk || isCurrent : !!tk;
-    const action = mode === 'pick' ? 'floor-pick' : 'ticket-open';
-    const dataId = mode === 'pick' ? t.id : tk?.id ?? '';
+    // الاختيار: الطاولة الفارغة (أو طاولة التذكرة الحالية) تُختار؛ الفتح: المشغولة تُفتح؛ النقل: المشغولة ثم الفارغة
+    const enabled = mode === 'pick' ? !tk || isCurrent : mode === 'move-to' ? !tk : !!tk;
+    const action = { pick: 'floor-pick', open: 'ticket-open', 'move-from': 'move-from', 'move-to': 'move-to' }[mode];
+    const dataId = mode === 'pick' || mode === 'move-to' ? t.id : tk?.id ?? '';
     return `<button type="button" class="${cls}" style="${style}" ${enabled ? `data-action="${action}" data-id="${esc(dataId)}"` : 'disabled'}
       aria-label="${esc(t.name)}${tk ? ` — مشغولة ${money(tk.displayTotal)}` : ' — فارغة'}">${label}</button>`;
   }).join('');

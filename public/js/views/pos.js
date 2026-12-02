@@ -444,8 +444,19 @@ export const modals = {
         <td class="num">${t.lines.reduce((a, l) => a + l.qty, 0)}</td><td class="muted small">${esc(t.updatedBy ?? '')}</td><td class="num">${money(t.displayTotal)}</td>
         <td>${can('pos.void_saved') ? `<button class="icon-btn" data-action="ticket-delete" data-id="${t.id}" aria-label="حذف التذكرة">${icon('trash', 'sm')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty">${icon('ticket')}<p>لا توجد تذاكر محفوظة</p></div>`;
-    // الخريطة: الطاولة المشغولة تُفتح تذكرتها بلمسة
-    const map = hasFloor(s) && list?.length ? `${floorMap(floorTables(s), { mode: 'open', occupied: new Map(list.filter((t) => t.tableId).map((t) => [t.tableId, t])) })}${floorLegend()}` : '';
+    // الخريطة: الطاولة المشغولة تُفتح تذكرتها بلمسة، أو «نقل طاولة»: المشغولة ثم الفارغة الجديدة
+    const occupied = new Map((list ?? []).filter((t) => t.tableId).map((t) => [t.tableId, t]));
+    const mv = s.modal.move;
+    const moving = mv?.fromId ? list?.find((t) => t.id === mv.fromId) : null;
+    if (mv && hasFloor(s) && list) {
+      const step = moving ? `اختر الطاولة الفارغة اللي انتقلوا لها من <b>${esc(moving.name)}</b>` : 'اختر الطاولة اللي تريد تنقل تذكرتها';
+      return modalFrame({ title: 'نقل طاولة', cls: 'wide', body: `<div class="stack">
+        <div class="move-step"><span class="n">${moving ? 2 : 1}</span><span>${step}</span><span class="spacer"></span>
+          ${moving ? '<button class="btn sm" data-action="move-back">رجوع</button>' : ''}<button class="btn sm" data-action="move-cancel">إلغاء</button></div>
+        ${floorMap(floorTables(s), { mode: moving ? 'move-to' : 'move-from', occupied, current: moving?.tableId ?? null })}${floorLegend()}</div>` });
+    }
+    const canMove = hasFloor(s) && occupied.size > 0 && occupied.size < floorTables(s).filter((t) => t.kind === 'table').length;
+    const map = hasFloor(s) && list?.length ? `${canMove ? `<div class="row"><span class="spacer"></span><button class="btn sm" data-action="move-start">${icon('arrow', 'sm')} نقل طاولة</button></div>` : ''}${floorMap(floorTables(s), { mode: 'open', occupied })}${floorLegend()}` : '';
     return modalFrame({ title: 'التذاكر المفتوحة', body: `<div class="stack">${map}${rows}</div>`, cls: 'wide' });
   },
 
@@ -769,6 +780,23 @@ on({
     const t = floorTables().find((x) => x.id === el.dataset.id);
     if (t) saveTicket({ name: t.name, tableId: t.id, note: document.getElementById('ticket-note')?.value || null });
   },
+  // ---- نقل طاولة (الزبائن انتقلوا من طاولة لأخرى): التذكرة بأسطرها تنتقل للطاولة الفارغة
+  'move-start': () => { state.modal.move = { fromId: null }; render(); },
+  'move-cancel': () => { state.modal.move = null; render(); },
+  'move-back': () => { state.modal.move = { fromId: null }; render(); },
+  'move-from': (el) => { state.modal.move = { fromId: el.dataset.id }; render(); },
+  'move-to': (el) => busy(async () => {
+    const m = state.modal;
+    const from = m.list.find((t) => t.id === m.move?.fromId);
+    if (!from) return;
+    const moved = await post(`/api/tickets/${from.id}/move`, { tableId: el.dataset.id });
+    m.list = m.list.map((t) => (t.id === moved.id ? moved : t));
+    m.move = null;
+    // التذكرة مفتوحة على شاشة البيع: تأخذ الاسم والطاولة والنسخة الجديدة
+    const ct = state.pos.cart.ticket;
+    if (ct?.id === moved.id) Object.assign(ct, { name: moved.name, tableId: moved.tableId, version: moved.version });
+    toast(`انتقلت ${from.name} إلى ${moved.name}`, 'ok');
+  }),
   'ticket-name': (el) => { document.getElementById('ticket-name').value = el.dataset.name; },
   'ticket-save': (_el, _e, data) => {
     if (!String(data.name ?? '').trim()) { toast('اكتب اسماً للتذكرة أو اختر طاولة', 'bad'); return; }

@@ -650,6 +650,7 @@ button.ft { cursor: pointer; font: inherit; }
 button.ft:not(:disabled):hover { border-color: var(--olive-b, #687b1b); box-shadow: 0 4px 12px rgb(104 123 27 / 25%); }
 button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .floor.pick button.ft:not(.busy):not(:disabled) { background: #eef6e0; border-color: #9fb034; }
+.floor.move-to button.ft:not(.busy):not(:disabled) { background: #eef6e0; border-color: #9fb034; }
 .floor.edit .ft { cursor: grab; user-select: none; touch-action: none; }
 .floor.edit .ft.sel { border-color: var(--olive-b, #687b1b); box-shadow: 0 0 0 3px rgb(159 176 52 / 35%); z-index: 2; }
 .ft-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 4px; background: var(--olive-b, #687b1b); cursor: nwse-resize; touch-action: none; }
@@ -1392,3 +1393,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .pf-ready > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pf-ready small { color: var(--muted); }
 .st-hero-note { margin: 14px 0 0 !important; color: var(--st-soft); font-size: .9rem; }
+/* نقل طاولة: خطوة واضحة فوق الخريطة، والطاولة المنقولة معلّمة */
+.move-step { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); background: #f5f9e6; border: 1px solid #c9d86b; color: var(--heading); }
+.move-step .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--olive-grad); }
+.floor.move-to .ft.cur { outline: 3px dashed #8a9a2c; outline-offset: 2px; }

@@ -83,6 +83,7 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['GET', '/api/tickets', (actor) => sales.listTickets(actor)],
     ['POST', '/api/tickets', (actor, req) => sales.saveTicket(actor, req.body)],
     ['DELETE', '/api/tickets/:id', (actor, req, p) => sales.deleteTicket(actor, p.id)],
+    ['POST', '/api/tickets/:id/move', (actor, req, p) => sales.moveTicket(actor, p.id, req.body)],
 
     ['GET', '/api/customers', (actor, req) => sales.listCustomers(actor, { search: req.query.search ?? '', away: req.query.away, birthdays: req.query.birthdays, phone: req.query.phone })],
     ['GET', '/api/customers/:id', (actor, req, p) => sales.getCustomer(actor, p.id)],
