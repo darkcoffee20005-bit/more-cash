@@ -80,6 +80,12 @@ function demoSignupNotice() {
     <a class="btn ghost block" href="#/">العودة للتجربة</a></div></div>`;
 }
 
+/** رمز الدعوة من الرابط (#/signup?ref=ABC123) إن وُجد */
+function refFromHash() {
+  const m = /[?&]ref=([A-Za-z0-9]{6})/.exec(typeof location !== 'undefined' ? location.hash : '');
+  return m ? m[1].toUpperCase() : '';
+}
+
 function signup(s) {
   return `<div class="acc">${side('افتح حساب مقهاك', 'دقيقتان، وبعدها تبيع أول كوب.', [
     'قائمة كوفي جاهزة بالأسعار والإضافات والوصفات، تعدّلها كما تريد.',
@@ -104,6 +110,7 @@ function signup(s) {
           ${field('تأكيد الرمز', '<input name="pin2" id="su-pin2" required inputmode="numeric" pattern="[0-9٠-٩۰-۹]{4,6}" maxlength="6" type="password" autocomplete="off">')}
         </div>
       </fieldset>
+      ${field('رمز دعوة (اختياري)', `<input name="ref" id="su-ref" maxlength="6" dir="ltr" autocomplete="off" autocapitalize="characters" value="${esc(refFromHash())}" placeholder="من مقهى دعاك">`)}
       <label class="check"><input type="checkbox" name="seed" checked> ابدأ بقائمة كوفي جاهزة</label>
       <button class="btn primary lg block" type="submit" ${s.busy ? 'disabled' : ''}>إنشاء الحساب وفتح المقهى</button>
     </form></main></div>`;
@@ -204,7 +211,7 @@ export function initAccount({ loadSession }) {
       if (missing) { toast('أكمل كل الحقول', 'bad'); document.querySelector(`[name="${missing}"]`)?.focus(); return; }
       if (d.password !== d.password2) { toast('كلمتا المرور غير متطابقتين', 'bad'); document.getElementById('su-pass2')?.focus(); return; }
       if (latinDigits(d.pin) !== latinDigits(d.pin2)) { toast('الرمزان غير متطابقين', 'bad'); return; }
-      const r = await post('/api/account/signup', { shopName: d.shopName, ownerName: d.ownerName, email: d.email, password: d.password, pin: d.pin, seed: d.seed });
+      const r = await post('/api/account/signup', { shopName: d.shopName, ownerName: d.ownerName, email: d.email, password: d.password, pin: d.pin, seed: d.seed, ...(d.ref ? { ref: d.ref } : {}) });
       state.shop = r.shop;
       toast(`أهلاً بك في ${r.shop.name}`, 'ok');
       await afterShopReady(() => loadSession(r.employee));

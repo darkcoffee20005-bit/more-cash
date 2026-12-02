@@ -5,6 +5,7 @@ import { AppError, bad, id as checkId, str } from './core.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from './security.js';
 
 const SESSION_HOURS = 4;
+const FEATURE_NAMES = { inventory: 'المخزون', expenses: 'المصروفات', hr: 'الموظفين', qr: 'طلب الطاولة', branches: 'الفروع', scan: 'قراءة الصور', loyalty: 'الولاء والكوبونات', items: 'أكثر من 30 صنف', other: 'ميزات أخرى' };
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
 export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null, shopApp = null }) {
@@ -35,7 +36,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
 
   async function shops({ search = '' } = {}) {
     const tenants = await db.collection('tenants').find({}).sort({ createdAt: -1 }).limit(2000).toArray();
-    const accounts = await db.collection('accounts').find({}).project({ email: 1, name: 1, tenantId: 1, branches: 1, lastLoginAt: 1, sub: 1, createdAt: 1 }).limit(5000).toArray();
+    const accounts = await db.collection('accounts').find({}).project({ email: 1, name: 1, tenantId: 1, branches: 1, lastLoginAt: 1, sub: 1, createdAt: 1, signals: 1, referredBy: 1, ref: 1 }).limit(5000).toArray();
     const pendingReq = new Set((await db.collection('sub_requests').find({ status: 'pending' }).project({ tenantId: 1 }).toArray()).map((r) => r.tenantId));
     // الفروع: كل فرع مقهى مستقل يعود لنفس حساب المالك
     const byTenant = new Map();
@@ -46,16 +47,22 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
     for (const t of tenants) {
       const acc = byTenant.get(t._id);
       if (q && !`${t.name} ${acc?.email ?? ''} ${acc?.name ?? ''}`.toLowerCase().includes(q)) continue;
-      const [last, sales30, devices] = await Promise.all([
+      const [last, sales30, devices, sales7, items] = await Promise.all([
         db.collection('receipts').find({ tenantId: t._id, type: 'sale' }).sort({ createdAt: -1 }).limit(1).project({ createdAt: 1 }).toArray(),
         db.collection('receipts').countDocuments({ tenantId: t._id, type: 'sale', createdAt: { $gte: since } }),
         db.collection('devices').countDocuments({ tenantId: t._id }),
+        db.collection('receipts').countDocuments({ tenantId: t._id, type: 'sale', createdAt: { $gte: new Date(now().getTime() - 7 * 86400_000) } }),
+        db.collection('items').countDocuments({ tenantId: t._id, forSale: { $ne: false }, active: { $ne: false } }),
       ]);
+      const subState = subs ? subs.stateOf(acc) : null;
+      const referrer = acc?.referredBy ? accounts.find((a) => a._id === acc.referredBy) : null;
       rows.push({
         id: t._id, name: t.name, ownerName: acc?.name ?? null, email: acc?.email ?? null, createdAt: t.createdAt,
         lastLoginAt: acc?.lastLoginAt ?? null, lastSaleAt: last[0]?.createdAt ?? null, sales30, devices,
         disabled: !!t.disabled, disabledReason: t.disabledReason ?? null, branchOf: t.branchOf ?? null,
-        subscription: subs ? subs.stateOf(acc) : null, pendingRequest: pendingReq.has(t._id),
+        subscription: subState, pendingRequest: pendingReq.has(t._id), sales7, items,
+        signals: acc?.signals ? { ...acc.signals } : null, referredBy: referrer ? (tenants.find((x) => x._id === referrer.tenantId)?.name ?? referrer.email) : null,
+        lead: !t.branchOf ? leadScore({ sub: subState, sales7, items, signals: acc?.signals, pending: pendingReq.has(t._id) }) : null,
       });
     }
     const weekAgo = now().getTime() - 7 * 86400_000;
@@ -64,8 +71,25 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
       totals: { shops: rows.length, active7: rows.filter((r) => r.lastSaleAt && new Date(r.lastSaleAt).getTime() >= weekAgo).length, disabled: rows.filter((r) => r.disabled).length,
         pending: rows.filter((r) => r.subscription?.status === 'pending' && !r.branchOf).length, expired: rows.filter((r) => r.subscription?.status === 'expired' && !r.branchOf).length,
         paying: rows.filter((r) => r.subscription?.status === 'active' && !r.subscription.unlimited && !r.branchOf).length, basic: rows.filter((r) => r.subscription?.status === 'basic' && !r.branchOf).length, freeTier: !!subs?.freeTier, trial: rows.filter((r) => r.subscription?.status === 'trial' && !r.branchOf).length,
-        requests: pendingReq.size, approval: !!subs?.enabled },
+        requests: pendingReq.size, approval: !!subs?.enabled, leads: rows.filter((r) => r.lead).length },
     };
+  }
+
+  /**
+   * «جاهز للاشتراك»: مقهى مجاني (أو تجربته تنتهي خلال 7 أيام) يبيع فعلاً، وقرب حد الأصناف أو جرّب ميزة مقفلة.
+   * يرجع null لمن لا يحتاج اتصالاً (مشترك، أو بلا نشاط)، وإلا {score, reasons[]} للترتيب والعرض.
+   */
+  function leadScore({ sub, sales7, items, signals, pending }) {
+    if (!sub || sub.unlimited || pending || sub.status === 'active' || (sub.status === 'trial' && !sub.auto)) return null;
+    if (sub.status === 'trial' && (sub.daysLeft ?? 99) > 7) return null;
+    const reasons = [];
+    let score = 0;
+    if (sales7 >= 20) { score += 3; reasons.push(`${sales7} فاتورة بآخر 7 أيام`); } else if (sales7 >= 5) { score += 1; reasons.push(`${sales7} فاتورة بآخر 7 أيام`); }
+    if (items >= 27) { score += 2; reasons.push(`${items} صنف من 30`); }
+    const tried = Object.entries(signals ?? {}).filter(([k, v]) => k !== 'lastAt' && v > 0);
+    if (tried.length) { score += Math.min(4, tried.reduce((a, [, v]) => a + v, 0)); reasons.push(`حاول: ${tried.map(([k]) => FEATURE_NAMES[k] ?? k).join('، ')}`); }
+    if (sub.status === 'trial') { score += 2; reasons.push(`تجربته تنتهي خلال ${sub.daysLeft} يوم`); }
+    return score >= 3 ? { score, reasons } : null;
   }
 
   async function setDisabled(tenantId, disabled, reason, admin) {
@@ -96,7 +120,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
 
   /** نسخة احتياطية كاملة لمقهى (وفروعه) بصيغة JSON، بلا أسرار: لا كلمات مرور ولا رموز ولا جلسات */
   const BACKUP = ['settings', 'employees', 'categories', 'items', 'variants', 'modifiers', 'discounts', 'customers', 'receipts', 'shifts', 'tickets', 'stock_moves',
-    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters'];
+    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters', 'coupons', 'coupon_uses', 'wallet_moves'];
   async function backup(tenantId, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });

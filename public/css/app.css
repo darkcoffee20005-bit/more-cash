@@ -1066,6 +1066,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .kd-card.late .kd-state { color: var(--bad); }
 .kd-card.urgent .kd-state { color: #8a5a00; }
 .kd-who { padding: 8px 16px 0; color: var(--ink-2); font-size: .9rem; display: flex; gap: 6px; align-items: center; }
+.kd-prefs { margin: 8px 12px 0; padding: 6px 10px; border-radius: 8px; background: #fff4e0; color: #7a4b08; font-size: .85rem; font-weight: 600; display: flex; gap: 6px; align-items: center; }
 .kd-lines { list-style: none; margin: 0; padding: 6px 16px; display: flex; flex-direction: column; flex: 1; overflow: auto; }
 .kd-lines > li { padding: 12px 0; border-bottom: 1px solid #f0ebe1; display: flex; flex-direction: column; gap: 8px; }
 .kd-lines > li:last-child { border-bottom: 0; }
@@ -1367,3 +1368,26 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .loy-tiers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .loy-card > .btn { flex: none; }
 @media (max-width: 640px) { .loy-card { flex-wrap: wrap; } .loy-card > .btn { width: 100%; justify-content: center; } }
+
+/* الزبون على الطلب: تنبيه الحساسية والتفضيلات وعيد الميلاد (سطر واحد لا يكسر شاشة البيع) */
+.cust-hint { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 8px; }
+.cust-hint::-webkit-scrollbar { display: none; }
+.cust-hint span { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #eef4d8; color: #4f5e10; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.cust-hint span.warn { background: #fff4e0; color: #7a4b08; }
+.cust-hint svg { width: 13px; height: 13px; }
+.coupon-on { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid #c9d86b; background: #f5f9e6; margin-bottom: 12px; }
+.coupon-on > svg { color: #5d6e14; }
+.wallet-box { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 14px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface-2); }
+.wallet-amt { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--heading); }
+.wallet-box .field { margin: 0; }
+
+/* دعوة مقهى (صفحة الاشتراك) */
+.sub-ref { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 18px; border-radius: 22px; border: 1px dashed #b9c955; background: linear-gradient(100deg, #f7faea, var(--surface) 75%); }
+.sub-ref .ref-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); }
+.sub-ref .ref-main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 3px; }
+.sub-ref .ref-main span { color: var(--muted); font-size: .9rem; }
+.sub-ref .ref-code { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: .14em; color: #4f5e10; background: #fff; border: 1px solid #dbe5b4; border-radius: 12px; padding: 6px 14px; }
+/* لوحة المزوّد: جاهزون للاشتراك */
+.pf-ready { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
+.pf-ready > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pf-ready small { color: var(--muted); }

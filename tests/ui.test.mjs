@@ -359,3 +359,61 @@ test('المدير: استرجاع جزئي، إغلاق وردية، ولوحة
   assert.match(text(screen()), /فتح وردية جديدة/);
   clean(screen(), 'بوابة الوردية');
 });
+
+test('فاتورة وحدة بكل المزايا: كوبون + محفظة + ملف الزبون من شاشة البيع', async () => {
+  await runAction('open-shift', el(), {}, { startingCash: '50,000' });
+  assert.ok(state.shift?.id);
+  // كوبون من الإدارة
+  await go('#/admin/discounts');
+  assert.match(text(screen()), /الكوبونات/);
+  await runAction('coupon-new');
+  clean(screen(), 'نافذة الكوبون');
+  await runAction('coupon-save', el(), {}, { code: 'hala10', name: '', type: 'percent', value: '10', minTotal: '', maxUses: '', expiresAt: '', oncePerCustomer: false });
+  assert.deepEqual(state.view.admin.coupons.map((c) => c.code), ['HALA10']);
+  clean(screen(), 'قائمة الكوبونات');
+
+  // ملف الزبون: حساسية وعيد ميلاد وشحن محفظة
+  await go('#/customers');
+  const ali = (await (await import('../public/js/api.js')).get('/api/customers', { search: 'علي' }))[0];
+  await runAction('customer-edit', el({ id: ali.id }));
+  await new Promise((r) => setTimeout(r, 0));
+  await runAction('customer-save', el(), {}, { name: ali.name, phone: ali.phone, note: '', prefs: 'حليب شوفان', allergy: 'مكسرات', bmonth: '03', bday: '21' });
+  await runAction('customer-edit', el({ id: ali.id }));
+  await new Promise((r) => setTimeout(r, 0));
+  clean(screen(), 'ملف الزبون');
+  await runAction('cust-topup', el(), {}, { amount: '20,000', method: 'cash' });
+  assert.equal(state.modal.customer.wallet, 20000);
+  await runAction('close-modal');
+  await runAction('customers-away', el({ v: 'bday' }));
+  await new Promise((r) => setTimeout(r, 0));
+  clean(screen(), 'أعياد الميلاد');
+
+  // شاشة البيع: الزبون، طلبه المعتاد، كوبون، ودفع من المحفظة
+  await go('#/pos');
+  const water = state.catalog.items.find((i) => i.name === 'ماء');
+  await runAction('pos-item', el({ id: water.id }));
+  await runAction('pos-customer');
+  await runAction('customer-search', el({}, { value: '0770' }));
+  await new Promise((r) => setTimeout(r, 300));
+  await runAction('customer-pick', el({ id: ali.id }));
+  assert.equal(state.pos.cart.customer.allergy, 'مكسرات');
+  assert.equal(state.pos.cart.customer.wallet, 20000);
+  if (state.modal) { clean(screen(), 'ملف الزبون في البيع'); await runAction('close-modal'); }
+  assert.match(text(screen()), /حساسية: مكسرات/);
+  await runAction('pos-discounts');
+  await runAction('coupon-apply', el(), {}, { code: 'hala10' });
+  assert.equal(state.pos.cart.coupon.code, 'HALA10');
+  const { cartTotals } = await import('../public/js/views/pos.js');
+  const due = cartTotals().total;
+  assert.ok(cartTotals().ticketDiscount > 0, 'خصم الكوبون محسوب على الجهاز');
+  await runAction('pos-charge');
+  assert.match(screen(), /data-id="wallet"/, 'المحفظة طريقة دفع');
+  await runAction('pay-type', el({ id: 'wallet' }));
+  clean(screen(), 'الدفع بالمحفظة');
+  await runAction('pay-confirm');
+  assert.equal(state.modal.stage, 'done', 'الإجمالي طابق الخادم');
+  assert.equal(state.modal.receipt.payments[0].kind, 'wallet');
+  assert.equal(state.modal.receipt.coupon.code, 'HALA10');
+  assert.equal(state.modal.receipt.totals.total, due);
+  await runAction('close-modal');
+});

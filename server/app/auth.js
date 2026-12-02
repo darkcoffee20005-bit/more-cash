@@ -201,6 +201,7 @@ export function createSettings(ctx) {
         enabled: bool(L.enabled), rateBp, tiers,
         welcomePoints: L.welcomePoints === undefined ? cur.welcomePoints : int(L.welcomePoints, { field: 'loyalty.welcomePoints', min: 0, max: 1_000_000 }),
         awayDays: L.awayDays === undefined ? cur.awayDays : int(L.awayDays, { field: 'loyalty.awayDays', min: 7, max: 365 }),
+        birthdayPoints: L.birthdayPoints === undefined ? cur.birthdayPoints : int(L.birthdayPoints, { field: 'loyalty.birthdayPoints', min: 0, max: 1_000_000 }),
       };
     }
     if ('paymentTypes' in input) {

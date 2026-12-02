@@ -135,6 +135,8 @@ function overviewView(p, pendingReqs) {
   const won = recent.filter((l) => l.status === 'won').length;
   const expiring = rows.filter((r) => !r.branchOf && r.subscription && !r.subscription.unlimited && ['active', 'trial'].includes(r.subscription.status) && (r.subscription.daysLeft ?? 99) <= 7);
   const waiting = rows.filter((r) => !r.branchOf && r.subscription?.status === 'pending' && !r.pendingRequest);
+  // «جاهزون للاشتراك»: مجاني يبيع فعلاً ويحاول ميزات مقفلة أو قرب حد الأصناف، أو تجربته تنتهي — اتصل بهم اليوم
+  const ready = rows.filter((r) => r.lead).sort((a, b) => b.lead.score - a.lead.score);
   const todo = [
     [c.new, `${c.new} طلب عرض جديد من الموقع`, 'تواصل معهم على واتساب', 'leads'],
     [pendingReqs.length, `${pendingReqs.length} طلب اشتراك ينتظر موافقتك`, 'راجع الدفع وفعّل الحساب', 'requests'],
@@ -148,6 +150,12 @@ function overviewView(p, pendingReqs) {
     <section class="card pad stack"><h2>يحتاج انتباهك</h2>
       ${todo.length ? todo.map(([, t, sub, tab]) => `<button class="pf-todo" data-action="pf-tab" data-k="${tab}">${icon('alert', 'sm')}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span>${icon('arrow', 'sm')}</button>`).join('')
         : `<div class="empty">${icon('check')} كل شي مرتب، ما في شي ينتظرك</div>`}
+    </section>
+    <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">جاهزون للاشتراك</h2>${ready.length ? `<span class="pill warn">${ready.length}</span>` : ''}</div>
+      ${ready.length ? ready.slice(0, 8).map((r) => `<div class="pf-ready"><div><b>${esc(r.name)}</b>${r.referredBy ? ` <span class="pill">دعوة ${esc(r.referredBy)}</span>` : ''}<small>${r.lead.reasons.map(esc).join(' · ')}</small></div>
+        <span class="muted small">${esc(r.ownerName ?? '')}</span></div>`).join('')
+        : '<p class="muted small" style="margin:0">لا أحد بعد. يظهر هنا المقهى المجاني اللي يبيع بانتظام ويحاول ميزات مدفوعة، أو تجربته تنتهي خلال أسبوع.</p>'}
+      <p class="muted small" style="margin:0">اتصل بهم واعرض شهراً بسعر الإطلاق. التفعيل من «العملاء».</p>
     </section>
     <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من الموقع للاشتراك</h2><span class="pill olive">${recent.length ? Math.round((won / recent.length) * 100) : 0}% تحويل</span></div>
       ${funnel.map(([t, n]) => `<div class="pf-funnel"><span>${t}</span><div class="bar"><i style="width:${Math.round((n / max) * 100)}%"></i></div><b>${n}</b></div>`).join('')}

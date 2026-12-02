@@ -168,6 +168,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       await app.ctx.services.auth.setup({ storeName: shopName, ownerName, pin: body.pin, seed: body.seed !== false });
       const staff = await app.ctx.services.auth.login({ pin: body.pin }, ip);
       const device = await createDevice(account);
+      if (body.ref) await subs.linkReferral(account._id, body.ref).catch(() => null);
       return { status: 200, body: { shop: { id: tenantId, name: shopName, subscription: subs.stateOf(account) }, employee: staff.employee }, setDevice: device, setToken: staff.token };
     } catch (e) {
       // لا نترك حساباً بلا مقهى

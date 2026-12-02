@@ -13,6 +13,7 @@ import { createHr } from './hr.js';
 import { createSales } from './sales.js';
 import { createShifts } from './shifts.js';
 import { createQr } from './qr.js';
+import { createWallet } from './wallet.js';
 
 export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null }) {
   const ctx = { db, now, newId, pepper, log, readInvoice, readMenu };
@@ -20,6 +21,7 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   ctx.shifts = createShifts(ctx);
   ctx.expenses = createExpenses(ctx);
   ctx.hr = createHr(ctx);
+  ctx.wallet = createWallet(ctx);
   const auth = createAuth(ctx);
   const settings = createSettings(ctx);
   const catalog = createCatalog(ctx);
@@ -82,9 +84,15 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['POST', '/api/tickets', (actor, req) => sales.saveTicket(actor, req.body)],
     ['DELETE', '/api/tickets/:id', (actor, req, p) => sales.deleteTicket(actor, p.id)],
 
-    ['GET', '/api/customers', (actor, req) => sales.listCustomers(actor, { search: req.query.search ?? '', away: req.query.away })],
+    ['GET', '/api/customers', (actor, req) => sales.listCustomers(actor, { search: req.query.search ?? '', away: req.query.away, birthdays: req.query.birthdays, phone: req.query.phone })],
     ['GET', '/api/customers/:id', (actor, req, p) => sales.getCustomer(actor, p.id)],
     ['POST', '/api/customers', (actor, req) => sales.saveCustomer(actor, req.body)],
+    ['GET', '/api/customers/:id/wallet', (actor, req, p) => ctx.wallet.moves(actor, p.id)],
+    ['POST', '/api/customers/:id/wallet', (actor, req, p) => ctx.wallet.topUp(actor, p.id, req.body)],
+    // الكوبونات: التحقق من شاشة البيع، والإدارة من «الخصومات والكوبونات»
+    ['GET', '/api/pos/coupon', (actor, req) => ctx.wallet.previewCoupon(actor, req.query)],
+    ['GET', '/api/admin/coupons', (actor) => ctx.wallet.listCoupons(actor)],
+    ['POST', '/api/admin/coupons', (actor, req) => ctx.wallet.saveCoupon(actor, req.body)],
 
     ['GET', '/api/admin/dashboard', (actor) => reports.dashboard(actor)],
     ['GET', '/api/admin/reports', (actor, req) => reports.report(actor, req.query)],

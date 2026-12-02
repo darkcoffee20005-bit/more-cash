@@ -20,6 +20,8 @@ const BLOCKED = [
   [/^\/api\/pos\/qr(\/|-blocks|$)/, 'qr'],
   [/^\/api\/admin\/menu\/scan$/, 'scan'],
   [/^\/api\/account\/branches\/report$/, 'branches'],
+  [/^\/api\/admin\/coupons(\/|$)/, 'loyalty'],
+  [/^\/api\/pos\/coupon$/, 'loyalty'],
 ];
 
 /** فحص طلب مقهى على النسخة الأساسية (قبل وصوله لخدمات المقهى). قد يعدّل body (الإعدادات) */
@@ -27,6 +29,8 @@ export async function basicGate({ db, tenantId, req }) {
   const { method, path } = req;
   for (const [re, feature] of BLOCKED) if (re.test(path)) throw upgrade(feature);
   if (method === 'POST' && path === '/api/account/branches') throw upgrade('branches');
+  // شحن المحفظة ضمن الاشتراك؛ الصرف من رصيد موجود يبقى متاحاً (فلوس الزبون)
+  if (method === 'POST' && /^\/api\/customers\/[^/]+\/wallet$/.test(path)) throw upgrade('loyalty');
 
   const body = req.body ?? {};
   if (method === 'POST' && path === '/api/admin/items') {

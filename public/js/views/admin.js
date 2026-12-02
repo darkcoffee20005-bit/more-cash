@@ -29,7 +29,7 @@ const SECTIONS = [
   ['items', 'الأصناف', 'cup', 'admin.catalog'],
   ['categories', 'التصنيفات', 'layers', 'admin.catalog'],
   ['modifiers', 'الإضافات', 'plus', 'admin.catalog'],
-  ['discounts', 'الخصومات', 'tag', 'admin.catalog'],
+  ['discounts', 'الخصومات والكوبونات', 'tag', 'admin.catalog'],
   ['floor', 'خريطة الطاولات', 'layers', 'admin.catalog'],
   ['inventory', 'المخزون', 'box', 'admin.inventory'],
   ['hr', 'الموارد البشرية', 'users', 'hr.manage'],
@@ -413,8 +413,23 @@ const PAGES = {
         `<span class="small">${m.options.map((o) => `${esc(o.name)}${o.price ? ` (+${money(o.price, { symbol: false })})` : ''}`).join('، ')}</span>`]);
   },
   discounts(s, a) {
-    return simpleList('الخصومات', 'discount', (a.discounts ?? []).filter((d) => d.active !== false), ['الخصم', 'القيمة', 'القيود'],
+    const list = simpleList('الخصومات', 'discount', (a.discounts ?? []).filter((d) => d.active !== false), ['الخصم', 'القيمة', 'القيود'],
       (d) => [`<b>${esc(d.name)}</b>`, `<span class="num">${d.type === 'percent' ? pct(d.value) : money(d.value)}</span>`, d.restricted ? '<span class="pill warn">يتطلب مديراً</span>' : '<span class="muted">—</span>']);
+    // الكوبونات: رمز يكتبه الكاشير أو يُرسل للزبون بواتساب (ضمن الاشتراك)
+    const day = (d) => (d ? String(d).slice(0, 10) : '');
+    const coupons = isBasic() ? `<section class="card pad stack" style="margin-top:18px"><h2>الكوبونات ${lockTag('loyalty')}</h2><p class="muted" style="margin:0">رموز خصم ترسلها لزبائنك (مثل HALA10) بحدود وتاريخ انتهاء. ضمن الاشتراك الكامل.</p><button class="btn sm" data-action="sub-open">اشترك</button></section>`
+      : `<div class="page-head" style="margin-top:22px"><h2>الكوبونات</h2><button class="btn primary" data-action="coupon-new">${icon('plus', 'sm')} كوبون</button></div>
+      <p class="muted small" style="margin:0 0 8px">الكاشير يكتب الرمز من «خصم» في شاشة البيع. ابعث الرمز للزبائن الغائبين من صفحة العملاء.</p>
+      <div class="table-wrap"><table><thead><tr><th>الرمز</th><th>الخصم</th><th>الشروط</th><th class="num">الاستخدام</th><th>الحالة</th></tr></thead><tbody>
+      ${(a.coupons ?? []).map((c) => {
+        const expired = c.expiresAt && new Date(c.expiresAt) < new Date();
+        const status = !c.active ? '<span class="pill">موقوف</span>' : expired ? '<span class="pill bad">منتهي</span>' : c.maxUses !== null && c.uses >= c.maxUses ? '<span class="pill warn">نفد</span>' : '<span class="pill ok">فعّال</span>';
+        return `<tr class="click" data-action="coupon-edit" data-id="${c.id}"><td><b dir="ltr">${esc(c.code)}</b>${c.name && c.name !== c.code ? `<div class="muted small">${esc(c.name)}</div>` : ''}</td>
+          <td class="num">${c.type === 'percent' ? pct(c.value) : money(c.value)}</td>
+          <td class="small">${[c.minTotal ? `من ${money(c.minTotal)}` : '', c.oncePerCustomer ? 'مرة لكل زبون' : '', c.expiresAt ? `حتى ${day(c.expiresAt)}` : ''].filter(Boolean).join(' · ') || '<span class="muted">—</span>'}</td>
+          <td class="num">${c.uses}${c.maxUses !== null ? ` / ${c.maxUses}` : ''}</td><td>${status}</td></tr>`;
+      }).join('') || `<tr><td colspan="5" class="muted">${a.coupons ? 'لا كوبونات بعد' : 'جارٍ التحميل…'}</td></tr>`}</tbody></table></div>`;
+    return list + coupons;
   },
 
   inventory(s, a) {
@@ -499,7 +514,7 @@ const EXPENSE_NAMES = { ...EXPENSE_CATS, advances: 'سحوبات من الروا
 // ---------------------------------------------------------------- سجل العمليات
 const AUDIT_LABELS = {
   'receipt.refund': 'استرجاع', 'receipt.cancel': 'إلغاء طلب', 'inventory.receive_fix': 'تصحيح استلام', 'inventory.threshold': 'تعديل حد التنبيه', 'inventory.shortfall': 'بيع بنقص مخزون',
-  'hr.bonus': 'حافز', 'hr.fine': 'غرامة', 'hr.adjustment_delete': 'حذف حافز/غرامة', 'hr.attendance_fix': 'تصحيح حضور', 'hr.leave_approved': 'موافقة إجازة', 'hr.leave_rejected': 'رفض إجازة', 'hr.award': 'موظف الشهر', 'hr.policy': 'إعدادات الموارد البشرية', 'hr.profile': 'ملف موظف', 'hr.advance': 'سحب من الراتب', 'hr.advance_cancel': 'إلغاء سحب من الراتب', 'hr.payroll_pay': 'صرف راتب', 'hr.payroll_cancel': 'إلغاء صرف راتب', 'discount.restricted': 'خصم مقيد على بيع', 'discount.update': 'تعديل خصم', 'discounts.archive': 'أرشفة خصم',
+  'hr.bonus': 'حافز', 'hr.fine': 'غرامة', 'hr.adjustment_delete': 'حذف حافز/غرامة', 'hr.attendance_fix': 'تصحيح حضور', 'hr.leave_approved': 'موافقة إجازة', 'hr.leave_rejected': 'رفض إجازة', 'hr.award': 'موظف الشهر', 'hr.policy': 'إعدادات الموارد البشرية', 'hr.profile': 'ملف موظف', 'hr.advance': 'سحب من الراتب', 'hr.advance_cancel': 'إلغاء سحب من الراتب', 'hr.payroll_pay': 'صرف راتب', 'hr.payroll_cancel': 'إلغاء صرف راتب', 'discount.restricted': 'خصم مقيد على بيع', 'discount.update': 'تعديل خصم', 'coupon.create': 'كوبون جديد', 'coupon.update': 'تعديل كوبون', 'wallet.topup': 'شحن محفظة زبون', 'discounts.archive': 'أرشفة خصم',
   'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون',
   'item.create': 'صنف جديد', 'item.update': 'تعديل صنف/سعر', 'items.archive': 'أرشفة صنف', 'categories.archive': 'أرشفة تصنيف', 'modifiers.archive': 'أرشفة إضافة',
   'shift.open': 'فتح وردية', 'shift.close': 'إغلاق وردية', 'shift.pay_in': 'إدخال نقد للدرج', 'shift.pay_out': 'سحب نقد من الدرج',
@@ -699,6 +714,21 @@ export const modals = {
         <button class="icon-btn" data-action="mo-remove" data-i="${i}" aria-label="حذف">${icon('x', 'sm')}</button></div>`).join('')}
       <button class="btn sm" data-action="mo-add">${icon('plus', 'sm')} خيار</button>`,
     foot: `${m.id ? '<button class="btn danger" data-action="modifier-archive">أرشفة</button>' : ''}<button class="btn primary" data-action="modifier-submit">حفظ</button>` });
+  },
+
+  'coupon-form'(s) {
+    const c = s.modal.doc ?? { code: '', name: '', type: 'percent', value: 1000, minTotal: 0, maxUses: null, oncePerCustomer: true, expiresAt: null, active: true };
+    return modalFrame({ title: c.id ? `كوبون ${c.code}` : 'كوبون جديد', body: `<form class="stack" data-form="coupon-save">
+      <div class="grid-2">${field('الرمز', `<input name="code" id="cp-code" required maxlength="20" dir="ltr" autocapitalize="characters" autocomplete="off" value="${esc(c.code)}" placeholder="HALA10">`, 'حروف أو أرقام بلا مسافات')}
+        ${field('اسم داخلي (اختياري)', `<input name="name" id="cp-name" maxlength="40" value="${esc(c.name && c.name !== c.code ? c.name : '')}" placeholder="رجعة الغائبين">`)}</div>
+      <div class="grid-2">${field('النوع', `<select name="type" id="cp-type"><option value="percent" ${c.type === 'percent' ? 'selected' : ''}>نسبة %</option><option value="amount" ${c.type === 'amount' ? 'selected' : ''}>مبلغ ثابت (د.ع)</option></select>`)}
+        ${field('القيمة', `<input name="value" id="cp-value" inputmode="decimal" required value="${c.type === 'percent' ? c.value / 100 : c.value}">`)}</div>
+      <div class="grid-3">${field('حد أدنى للفاتورة', `<input name="minTotal" id="cp-min" inputmode="numeric" value="${c.minTotal || ''}" placeholder="0">`)}
+        ${field('عدد الاستخدامات', `<input name="maxUses" id="cp-max" inputmode="numeric" value="${c.maxUses ?? ''}" placeholder="بلا حد">`)}
+        ${field('ينتهي في', `<input type="date" name="expiresAt" id="cp-exp" value="${c.expiresAt ? String(c.expiresAt).slice(0, 10) : ''}">`)}</div>
+      <label class="check"><input type="checkbox" name="oncePerCustomer" ${c.oncePerCustomer ? 'checked' : ''}> مرة واحدة لكل زبون (يلزم ربط الزبون بالطلب)</label>
+      ${c.id ? `<label class="check"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> فعّال</label>` : ''}
+      <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
 
   'discount-form'(s) {
@@ -919,7 +949,7 @@ async function loadSection(sub) {
     items: async () => { [a.items, a.categories, a.modifiers] = await Promise.all([get('/api/admin/items'), get('/api/admin/categories'), get('/api/admin/modifiers')]); syncImages(a.items); },
     categories: async () => { a.categories = await get('/api/admin/categories'); },
     modifiers: async () => { a.modifiers = await get('/api/admin/modifiers'); },
-    discounts: async () => { a.discounts = await get('/api/admin/discounts'); },
+    discounts: async () => { [a.discounts, a.coupons] = await Promise.all([get('/api/admin/discounts'), isBasic() ? Promise.resolve([]) : get('/api/admin/coupons')]); },
     inventory: async () => { a.inventory = await get('/api/admin/inventory'); a.lowCount = a.inventory.lowCount; a.stockItems = null; },
     employees: async () => { a.employees = await get('/api/admin/employees'); },
     settings: async () => { [a.settings, a.account] = await Promise.all([get('/api/admin/settings'), loadAccount()]); },
@@ -1189,6 +1219,17 @@ on({
     const value = d.type === 'percent' ? percentToBp(d.value) : num(d.value, 'القيمة');
     await post('/api/admin/discounts', { id: state.modal.doc?.id, name: d.name, type: d.type, value, restricted: d.restricted });
     state.modal = null; state.catalog = null; await loadSection('discounts');
+  }),
+  'coupon-new': () => openModal({ type: 'coupon-form', doc: null }),
+  'coupon-edit': (el) => openModal({ type: 'coupon-form', doc: (A().coupons ?? []).find((x) => x.id === el.dataset.id) }),
+  'coupon-save': (_el, _e, d) => busy(async () => {
+    const value = d.type === 'percent' ? percentToBp(d.value) : num(d.value, 'القيمة');
+    // تاريخ الانتهاء: نهاية ذلك اليوم بتوقيت بغداد
+    const expiresAt = d.expiresAt ? new Date(`${d.expiresAt}T23:59:59+03:00`).toISOString() : null;
+    await post('/api/admin/coupons', { id: state.modal.doc?.id, code: d.code, name: d.name || null, type: d.type, value,
+      minTotal: d.minTotal ? num(d.minTotal, 'الحد الأدنى') : 0, maxUses: d.maxUses ? num(d.maxUses, 'عدد الاستخدامات') : null,
+      oncePerCustomer: d.oncePerCustomer, expiresAt, active: state.modal.doc ? d.active : true });
+    state.modal = null; toast('حُفظ الكوبون', 'ok'); await loadSection('discounts');
   }),
   'discount-archive': () => busy(async () => { await del(`/api/admin/discounts/${state.modal.doc.id}`); state.modal = null; state.catalog = null; await loadSection('discounts'); }),
   'modifier-new': () => openModal({ type: 'modifier-form', doc: { name: '', selection: 'single', required: false, options: [{ name: '', price: '0' }] } }),

@@ -81,7 +81,15 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     if (req.path.startsWith('/api/subscription')) return st;
     if (key === 'POST /api/auth/logout') return st;
     if (st.plan === 'basic') {
-      await basicGate({ db, tenantId: device.tenantId, req });
+      try {
+        await basicGate({ db, tenantId: device.tenantId, req });
+      } catch (e) {
+        // إشارة للمزوّد: مقهى مجاني حاول ميزة مقفلة أو وصل حد الأصناف = مرشّح للاشتراك (لا تُفشل الطلب إن تعذّر التسجيل)
+        if (e?.code === 'PLAN_UPGRADE' || e?.code === 'PLAN_LIMIT_ITEMS') {
+          await db.collection('accounts').updateOne({ _id: device.accountId }, { $inc: { [`signals.${e.code === 'PLAN_LIMIT_ITEMS' ? 'items' : e.detail ?? 'other'}`]: 1 }, $set: { 'signals.lastAt': now() } }).catch(() => {});
+        }
+        throw e;
+      }
       return st;
     }
     if (st.status === 'expired' && (req.method === 'GET' || key === 'POST /api/auth/pin')) return st;
@@ -101,7 +109,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const acc = await db.collection('accounts').findOne({ _id: device.accountId });
     const st = stateOf(acc);
     const requests = (await REQ().find({ accountId: device.accountId }).sort({ createdAt: -1 }).limit(5).toArray()).map(publicRequest);
-    return { ...st, enabled, freeTier, config: await config(), requests };
+    return { ...st, enabled, freeTier, config: await config(), requests, referral: await referralInfo(acc) };
   }
 
   async function submitRequest(device, body = {}, shop) {
@@ -152,6 +160,46 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     return until;
   }
 
+  // ---------------------------------------------------------------- «مقهى يجيب مقهى»
+  // لكل حساب رمز دعوة. المقهى الجديد يكتبه عند التسجيل؛ أول اشتراك مدفوع له يضيف شهراً لاشتراك من دعاه (مرة واحدة).
+  const REF_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  async function referralCode(acc) {
+    if (acc.ref) return acc.ref;
+    for (let i = 0; i < 5; i++) {
+      const code = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => REF_ALPHABET[b % REF_ALPHABET.length]).join('');
+      if (await db.collection('accounts').findOne({ ref: code })) continue;
+      const r = await db.collection('accounts').updateOne({ _id: acc._id, ref: { $exists: false } }, { $set: { ref: code } });
+      if (r.matchedCount) return code;
+      return (await db.collection('accounts').findOne({ _id: acc._id })).ref;
+    }
+    return null;
+  }
+  async function referralInfo(acc) {
+    if (!acc || !enabled) return null;
+    const code = await referralCode(acc);
+    const invited = await db.collection('accounts').find({ referredBy: acc._id }).project({ referralRewardedAt: 1 }).toArray();
+    return { code, invited: invited.length, rewarded: invited.filter((a) => a.referralRewardedAt).length };
+  }
+  async function rewardReferrer(admin, acc) {
+    if (!acc.referredBy || acc.referralRewardedAt) return;
+    const r = await db.collection('accounts').updateOne({ _id: acc._id, referralRewardedAt: { $exists: false } }, { $set: { referralRewardedAt: now() } });
+    if (!r.matchedCount) return;
+    const referrer = await db.collection('accounts').findOne({ _id: acc.referredBy });
+    if (!referrer) return;
+    const paid = stateOf(referrer).status === 'active';
+    const until = await extend(referrer, { months: 1, free: !paid });
+    await audit(admin, 'referral.reward', { tenantId: referrer.tenantId, from: acc.tenantId, until });
+  }
+  /** عند التسجيل: ربط الحساب الجديد بمن دعاه (رمز صحيح وليس نفسه) */
+  async function linkReferral(accountId, code) {
+    const c = String(code ?? '').trim().toUpperCase().replace(/\s/g, '');
+    if (!/^[A-Z0-9]{6}$/.test(c)) return null;
+    const ref = await db.collection('accounts').findOne({ ref: c });
+    if (!ref || ref._id === accountId) return null;
+    await db.collection('accounts').updateOne({ _id: accountId }, { $set: { referredBy: ref._id } });
+    return ref._id;
+  }
+
   async function accountOfTenant(tenantId) {
     const id = checkId(tenantId);
     return (await db.collection('accounts').findOne({ tenantId: id })) ?? (await db.collection('accounts').findOne({ branches: id }));
@@ -179,6 +227,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     let until = null;
     if (approve) until = await extend(acc, { months: body.months, days: body.days, free: body.free === true });
     else if (!decisionNote) throw bad('REQUIRED', 'note');
+    if (approve && body.free !== true) await rewardReferrer(admin, acc);
     await REQ().updateOne({ _id: r._id, status: 'pending' }, { $set: {
       status: approve ? 'approved' : 'rejected', decidedAt: now(), decidedBy: admin.email, decisionNote,
       ...(approve ? { months: body.months ?? 0, days: body.days ?? 0, free: body.free === true, until } : {}),
@@ -200,6 +249,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     }
     const method = ['cash', 'transfer', 'free'].includes(body.method) ? body.method : 'free';
     const until = await extend(acc, { months: body.months, days: body.days, free: method === 'free' });
+    if (method !== 'free') await rewardReferrer(admin, acc);
     const shop = await db.collection('tenants').findOne({ _id: acc.tenantId });
     await REQ().insertOne({ _id: newId(), accountId: acc._id, tenantId: acc.tenantId, email: acc.email, ownerName: acc.name, shopName: shop?.name ?? null,
       method, phone: null, reference: null, note, status: 'approved', manual: true, createdAt: now(), decidedAt: now(), decidedBy: admin.email,
@@ -229,5 +279,5 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     return (await AUDIT().find({}).sort({ at: -1 }).limit(Math.min(Number(limit) || 200, 500)).toArray()).map(({ _id, ...x }) => x);
   }
 
-  return { enabled, freeTier, stateOf, stateForAccount, gate, clientInfo, submitRequest, config, listRequests, requestImage, decide, setForTenant, saveConfig, auditLog, audit, forget };
+  return { enabled, freeTier, stateOf, stateForAccount, gate, clientInfo, linkReferral, submitRequest, config, listRequests, requestImage, decide, setForTenant, saveConfig, auditLog, audit, forget };
 }

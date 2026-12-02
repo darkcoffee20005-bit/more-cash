@@ -65,6 +65,10 @@ async function simulate(seed, steps) {
   const modsById = new Map(catalog.modifiers.map((m) => [m.id, m]));
   const customers = [];
   for (const [i, name] of ['علي حسن', 'نور', 'مصطفى', 'هدى'].entries()) customers.push(await ok('sara', 'POST', '/api/customers', { name, phone: `0770000000${i}` }));
+  // «فاتورة وحدة»: كوبون 10% بلا حدود، ورصيد محفظة لكل زبون (دفتر مستقل)
+  await ok('owner', 'POST', '/api/admin/coupons', { code: 'SIM10', type: 'percent', value: 1000 });
+  const COUPON = { id: 'coupon', name: 'كوبون SIM10', type: 'percent', value: 1000 };
+  const wallet = new Map(customers.map((c) => [c.id, 0]));
 
   // الدفتر المستقل
   const sales = new Map(); // id → receipt
@@ -76,7 +80,7 @@ async function simulate(seed, steps) {
   let shift = null; // { id, starting, cashIn, cashOut, payIn, payOut }
   const closedShifts = [];
   const days = new Set();
-  const stats = { advance: 0, advanceDel: 0, payroll: 0, payrollDel: 0, sale: 0, refund: 0, cancel: 0, expense: 0, expenseDel: 0, payIn: 0, payOut: 0, close: 0, receive: 0, loss: 0, count: 0, tax: 0, replay: 0, rejected: {} };
+  const stats = { topup: 0, walletPay: 0, coupon: 0, advance: 0, advanceDel: 0, payroll: 0, payrollDel: 0, sale: 0, refund: 0, cancel: 0, expense: 0, expenseDel: 0, payIn: 0, payOut: 0, close: 0, receive: 0, loss: 0, count: 0, tax: 0, replay: 0, rejected: {} };
   const reject = (code) => { stats.rejected[code] = (stats.rejected[code] ?? 0) + 1; };
 
   const today = () => localDate(now(), TZ);
@@ -122,7 +126,8 @@ async function simulate(seed, steps) {
     const discountIds = R.chance(0.25) ? [R.pick(allowed).id, ...(R.chance(0.3) ? [R.pick(allowed).id] : [])].filter((x, i, a) => a.indexOf(x) === i) : [];
     const customer = R.chance(0.45) ? R.pick(customers) : null;
     const disc = (ids) => ids.map((id) => catalog.discounts.find((d) => d.id === id));
-    const calc = (points) => calculateTicket(lines.map((l) => ({ qty: l.qty, unitPrice: priceOf(l), discounts: disc(l.discountIds) })), { discounts: disc(discountIds), pointsRedeemed: points, tax: settings.tax });
+    const coupon = R.chance(0.12);
+    const calc = (points) => calculateTicket(lines.map((l) => ({ qty: l.qty, unitPrice: priceOf(l), discounts: disc(l.discountIds) })), { discounts: [...disc(discountIds), ...(coupon ? [COUPON] : [])], pointsRedeemed: points, tax: settings.tax });
     let points = 0;
     if (customer) {
       const c = await ok(who, 'GET', `/api/customers/${customer.id}`);
@@ -132,10 +137,16 @@ async function simulate(seed, steps) {
     const t = calc(points);
     const total = t.total;
     let payments;
+    const bal = customer ? wallet.get(customer.id) : 0;
     if (total === 0) payments = [];
+    else if (bal > 0 && R.chance(0.35)) {
+      // من المحفظة (كاملاً أو جزءاً والباقي نقد/كي)
+      const part = Math.min(bal, R.chance(0.5) ? total : R.int(1, total));
+      payments = [{ typeId: 'wallet', amount: part }, ...(total > part ? [{ typeId: R.chance(0.6) ? 'cash' : 'qi', amount: total - part }] : [])];
+    }
     else if (R.chance(0.25) && total > 1) { const part = R.int(1, total - 1); payments = [{ typeId: 'qi', amount: part }, { typeId: 'cash', amount: total - part }]; }
     else payments = [{ typeId: R.chance(0.6) ? 'cash' : 'qi', amount: total }];
-    const body = { clientId: randomUUID(), lines, discountIds, customerId: customer?.id ?? null, pointsRedeemed: points, clientTotal: total, payments, diningOption: 'dine_in' };
+    const body = { clientId: randomUUID(), lines, discountIds, customerId: customer?.id ?? null, pointsRedeemed: points, clientTotal: total, payments, diningOption: 'dine_in', ...(coupon ? { couponCode: 'sim10' } : {}) };
     if (R.chance(0.08)) body.offlineAt = new Date(now().getTime() - R.int(1, 20) * 60000).toISOString();
     const r = await call(who, 'POST', '/api/sales', body);
     if (r.status !== 200) {
@@ -155,6 +166,9 @@ async function simulate(seed, steps) {
     }
     sales.set(receipt.id, receipt);
     refundsOf.set(receipt.id, []);
+    const fromWallet = receipt.payments.filter((p) => p.kind === 'wallet').reduce((a, p) => a + p.amount, 0);
+    if (fromWallet) { wallet.set(customer.id, wallet.get(customer.id) - fromWallet); stats.walletPay += 1; }
+    if (coupon) { assert.equal(receipt.coupon.code, 'SIM10'); stats.coupon += 1; }
     if (receipt.shiftId === shift.id) shift.cashIn += cashOf(receipt);
     days.add(localDate(receipt.createdAt, TZ));
     stats.sale += 1;
@@ -171,7 +185,7 @@ async function simulate(seed, steps) {
     sale.lines.forEach((l, i) => { const left = l.qty - refunded(sale.id, i); if (left > 0 && R.chance(0.6)) lines.push({ index: i, qty: R.int(1, left) }); });
     if (!lines.length) { const i = sale.lines.findIndex((l, j) => l.qty > refunded(sale.id, j)); lines.push({ index: i, qty: 1 }); }
     const body = { clientId: randomUUID(), lines, reason: cancel ? 'لم يستلمه الزبون' : 'طلب خاطئ', cancel, restock: R.chance(0.5), restockIngredients: R.chance(0.5) };
-    if (R.chance(0.3)) body.paymentTypeId = R.pick(['cash', 'qi']);
+    if (R.chance(0.3)) body.paymentTypeId = R.pick(['cash', 'qi', ...(sale.customerId ? ['wallet'] : [])]);
     const r = await call(who, 'POST', `/api/receipts/${sale.id}/refund`, body);
     if (r.status !== 200) { reject(r.body.error); return; }
     const refund = r.body.receipt;
@@ -181,6 +195,8 @@ async function simulate(seed, steps) {
       assert.equal(again.duplicate, true);
     }
     refundsOf.get(sale.id).push(refund);
+    const toWallet = refund.payments.filter((p) => p.kind === 'wallet').reduce((a, p) => a + p.amount, 0);
+    if (toWallet) wallet.set(sale.customerId, wallet.get(sale.customerId) + toWallet);
     sales.set(sale.id, await ok('owner', 'GET', `/api/receipts/${sale.id}`));
     if (refund.shiftId === shift.id) shift.cashOut += cashOf(refund);
     days.add(localDate(refund.createdAt, TZ));
@@ -308,6 +324,19 @@ async function simulate(seed, steps) {
     if (type === 'pay_in') { shift.payIn += amount; stats.payIn += 1; } else { shift.payOut += amount; stats.payOut += 1; }
   }
 
+  async function doTopUp() {
+    const c = R.pick(customers);
+    const amount = R.int(1, 40) * 500;
+    const cash = R.chance(0.7);
+    const body = { clientId: randomUUID(), amount, method: cash ? 'cash' : 'other' };
+    const who = R.pick(staff);
+    const r = await ok(who, 'POST', `/api/customers/${c.id}/wallet`, body);
+    if (R.chance(0.2)) { stats.replay += 1; assert.equal((await ok(who, 'POST', `/api/customers/${c.id}/wallet`, body)).wallet, r.wallet, 'إعادة الشحن بلا أثر'); }
+    wallet.set(c.id, wallet.get(c.id) + amount);
+    if (cash) shift.payIn += amount; // الشحن النقدي إدخال في الدرج، وليس مبيعات
+    stats.topup += 1;
+  }
+
   async function doClose() {
     const cur = await ok('sara', 'GET', '/api/shifts/current');
     const expected = shift.starting + shift.cashIn - shift.cashOut + shift.payIn - shift.payOut;
@@ -369,6 +398,14 @@ async function simulate(seed, steps) {
 
   // ------------------------------------------------------------ الفحوص
   async function checkInvariants(label) {
+    // المحفظة: رصيد كل زبون = الدفتر المستقل = مجموع حركاته، ولا يكون سالباً
+    for (const c of customers) {
+      const doc = await db.collection('customers').findOne({ _id: c.id });
+      assert.equal(doc.wallet ?? 0, wallet.get(c.id), `${label}: رصيد محفظة ${c.name}`);
+      const moves = await db.collection('wallet_moves').find({ customerId: c.id }).toArray();
+      assert.equal(moves.reduce((a, m) => a + m.delta, 0), doc.wallet ?? 0, `${label}: دفتر محفظة ${c.name}`);
+      assert.ok((doc.wallet ?? 0) >= 0);
+    }
     const all = await db.collection('receipts').find({}).toArray();
     for (const r of all) {
       const T = r.totals;
@@ -521,10 +558,11 @@ async function simulate(seed, steps) {
     else if (roll < 0.68) await doRefund(true);
     else if (roll < 0.74) await doExpense();
     else if (roll < 0.76) await doDeleteExpense();
-    else if (roll < 0.8) await doMove('pay_in');
+    else if (roll < 0.78) await doMove('pay_in');
+    else if (roll < 0.8) await doTopUp();
     else if (roll < 0.85) await doMove('pay_out');
     else if (roll < 0.9) await doInventory();
-    else if (roll < 0.91) await doTax();
+    else if (roll < 0.907) await doTax();
     else if (roll < 0.915) await doAdvance();
     else if (roll < 0.92) await doPayroll();
     else if (roll < 0.923) await doCancelAdvance();

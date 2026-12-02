@@ -118,6 +118,11 @@ export function subscriptionView(s) {
               <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${pendingReq ? 'تحديث الطلب' : `إرسال طلب الاشتراك ${plans ? (year ? 'السنوي' : 'الشهري') : ''}`}</button></form></div>
         </div></section>` : ''}
 
+      ${info?.referral?.code ? `<section class="sub-ref"><span class="ref-ic">${icon('users', 'sm')}</span>
+        <div class="ref-main"><b>مقهى يجيب مقهى: شهر مجاني إلك</b><span>ادعُ صاحب مقهى تعرفه. إذا سجّل برمزك واشترك، ينضاف شهر كامل لاشتراكك.${info.referral.invited ? ` دعوت ${info.referral.invited}${info.referral.rewarded ? ` · اشترك ${info.referral.rewarded}` : ''}.` : ''}</span></div>
+        <div class="ref-code" dir="ltr">${esc(info.referral.code)}</div>
+        <div class="row" style="gap:6px"><button class="btn sm" data-action="sub-ref-copy">نسخ</button>
+          <a class="btn sm olive" href="https://wa.me/?text=${encodeURIComponent(`جرّب مور كاش لمقهاك: كاشير وإدارة بالعربي، يشتغل حتى لو انقطع النت، والبيع مجاني. سجّل واكتب رمز الدعوة ${info.referral.code} بخانة «رمز دعوة».`)}" target="_blank" rel="noopener">${icon('chat', 'sm')} واتساب</a></div></section>` : ''}
       <ul class="sub-assure">
         <li>${icon('check', 'sm')} بياناتك محفوظة دائماً، حتى لو ما اشتركت</li>
         <li>${icon('check', 'sm')} البيع والإيصالات مجانية بلا حد زمني</li>
@@ -157,6 +162,9 @@ on({
     render();
   }),
   'sub-method': (el) => { S().method = el.dataset.k; render(); },
+  'sub-ref-copy': async () => {
+    try { await navigator.clipboard.writeText(S().info?.referral?.code ?? ''); toast('نُسخ رمز الدعوة', 'ok'); } catch { toast('انسخه يدوياً', 'bad'); }
+  },
   'sub-period': (el) => { S().period = el.dataset.k === 'year' ? 'year' : 'month'; render(); },
   'sub-go': () => document.getElementById('sub-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   'sub-copy': async (el) => {

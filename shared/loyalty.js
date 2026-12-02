@@ -16,6 +16,7 @@ export function loyaltyOf(settings) {
   return {
     enabled: !!l.enabled, rateBp: l.rateBp ?? 0, welcomePoints: l.welcomePoints ?? 0,
     tiers: Array.isArray(l.tiers) ? l.tiers : DEFAULT_TIERS, awayDays: l.awayDays ?? DEFAULT_AWAY_DAYS,
+    birthdayPoints: l.birthdayPoints ?? 0,
   };
 }
 
@@ -38,4 +39,16 @@ export function earnPoints(net, loyalty, totalSpent) {
   const base = pointsEarned(net, loyalty.rateBp);
   const bonus = tierOf(totalSpent, loyalty.tiers).bonusBp;
   return base + (bonus > 0 ? percentOf(base, bonus) : 0);
+}
+
+/** عيد ميلاد الزبون (MM-DD) يقع خلال 3 أيام قبل التاريخ أو بعده؟ (date بتوقيت المقهى YYYY-MM-DD) */
+export function nearBirthday(birthday, date, days = 3) {
+  if (!/^\d{2}-\d{2}$/.test(birthday ?? '') || !/^\d{4}-\d{2}-\d{2}/.test(date ?? '')) return false;
+  const y = Number(date.slice(0, 4));
+  const day = Date.UTC(y, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  for (const yy of [y - 1, y, y + 1]) {
+    const b = Date.UTC(yy, Number(birthday.slice(0, 2)) - 1, Number(birthday.slice(3, 5)));
+    if (Math.abs(b - day) <= days * 86400000) return true;
+  }
+  return false;
 }

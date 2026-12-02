@@ -51,6 +51,7 @@ export const routes = {
         <header><b>رقم #${o.number}</b><span class="kd-time">${icon('clock', 'sm')} ${time(o.createdAt, tz)}${o.done ? '' : ` · ${o.mins} د`}</span></header>
         <div class="kd-sub"><span>${icon(where[0], 'sm')} ${esc(where[1])}</span>${o.qr ? '<span class="kd-flag qr">QR</span>' : ''}${o.urgent ? `<span class="kd-flag">${icon('bolt', 'sm')} عاجل</span>` : ''}<span class="kd-state">${state}</span></div>
         ${o.customerName ? `<div class="kd-who">${icon('user', 'sm')} ${esc(o.customerName)}</div>` : ''}
+        ${o.customerPrefs ? `<div class="kd-prefs">${icon('alert', 'sm')} ${esc(o.customerPrefs)}</div>` : ''}
         <ul class="kd-lines">${o.lines.map((l) => `<li class="${l.refundedQty >= l.qty ? 'void' : ''}">
           <div class="kd-line"><b>${esc(l.name)}${l.variant ? ` <small>${esc(l.variant)}</small>` : ''}</b><span class="kd-qty">×${l.show}</span></div>
           ${l.modifiers.length ? `<div class="kd-box add"><span class="kd-tag">إضافة</span><ul>${l.modifiers.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
@@ -118,27 +119,34 @@ export const routes = {
     const L = loyaltyOf(s.settings);
     const loyalty = L.enabled;
     const tz = s.settings?.tzOffsetMin ?? 180;
-    const away = !!v.away;
+    const away = v.mode === 'away';
+    const bday = v.mode === 'bday';
+    const anyWallet = (v.list ?? []).some((c) => c.wallet > 0);
     const days = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400_000) : null);
     // رسالة ترجّع الزبون الغائب: باسمه ونقاطه (رقم عراقي 07… يصير 9647…)
     const wa = (c) => {
       const n = String(c.phone ?? '').replace(/\D/g, '').replace(/^0/, '964');
-      const msg = `هلا ${c.name}، اشتاقينالك بـ${s.settings?.name ?? 'مقهانا'} ☕${loyalty && c.points ? ` عندك ${c.points} نقطة تنتظرك، تگدر تستبدلها بزيارتك الجاية.` : ''} نشوفك قريب!`;
+      const shop = s.settings?.name ?? 'مقهانا';
+      const msg = bday
+        ? `هلا ${c.name}، كل عام وانت بخير من ${shop} ☕${loyalty && L.birthdayPoints ? ` هديتك ${L.birthdayPoints} نقطة تنضاف بزيارتك هالأسبوع.` : ''}${v.coupon ? ` واستخدم الكوبون ${v.coupon}.` : ''} ننتظرك!`
+        : `هلا ${c.name}، اشتاقينالك بـ${shop} ☕${loyalty && c.points ? ` عندك ${c.points} نقطة تنتظرك، تگدر تستبدلها بزيارتك الجاية.` : ''}${v.coupon ? ` وهذا كوبون خصم إلك: ${v.coupon}.` : ''} نشوفك قريب!`;
       return n.length >= 10 ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : null;
     };
     const tierPill = (c) => { const t = tierOf(c.totalSpent, L.tiers); return `<span class="pill tier-${esc(t.id)}">${esc(t.name)}</span>`; };
     return `<div class="page">
       <div class="page-head"><h1>العملاء</h1><button class="btn primary" data-action="customer-new">${icon('plus', 'sm')} عميل جديد</button></div>
       ${loyaltyCard(L)}
-      <div class="toolbar"><div class="seg"><button class="${away ? '' : 'on'}" data-action="customers-away" data-v="0">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="1">الغائبون (${L.awayDays} يوم+)</button></div>
-        ${away ? '' : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
+      <div class="toolbar"><div class="seg"><button class="${away || bday ? '' : 'on'}" data-action="customers-away" data-v="all">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="away">الغائبون (${L.awayDays} يوم+)</button><button class="${bday ? 'on' : ''}" data-action="customers-away" data-v="bday">أعياد الميلاد</button></div>
+        ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
+      ${bday ? `<p class="muted small" style="margin:0">أعياد ميلاد الأيام السبعة القادمة. هنّئهم بواتساب${loyalty && L.birthdayPoints ? `، وهديتهم ${L.birthdayPoints} نقطة تنضاف تلقائياً إذا زاروا خلال 3 أيام من عيد ميلادهم` : ''}.</p>` : ''}
       <div class="table-wrap"><table>
-        <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}<th>آخر زيارة</th>${away ? '<th></th>' : ''}</tr></thead>
+        <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}${anyWallet ? '<th class="num">المحفظة</th>' : ''}<th>${bday ? 'عيد الميلاد' : 'آخر زيارة'}</th>${away || bday ? '<th></th>' : ''}</tr></thead>
         <tbody>${(v.list ?? []).map((c) => `<tr class="click" data-action="customer-edit" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.note ? `<div class="muted small">${esc(c.note)}</div>` : ''}</td>
           <td dir="ltr" style="text-align:end">${esc(c.phone ?? '')}</td><td class="num">${c.visits}</td><td class="num">${money(c.totalSpent)}</td>
-          ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}<td class="muted small">${c.lastVisitAt ? `${dateTime(c.lastVisitAt, tz)}${away ? `<div>قبل ${days(c.lastVisitAt)} يوم</div>` : ''}` : '—'}</td>
-          ${away ? `<td>${wa(c) ? `<a class="btn sm" href="${wa(c)}" target="_blank" rel="noopener" data-stop>${icon('chat', 'sm')} واتساب</a>` : ''}</td>` : ''}</tr>`).join('')
+          ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}${anyWallet ? `<td class="num">${c.wallet ? money(c.wallet) : '<span class="muted">—</span>'}</td>` : ''}
+          <td class="muted small">${bday ? esc(c.birthday ?? '') : c.lastVisitAt ? `${dateTime(c.lastVisitAt, tz)}${away ? `<div>قبل ${days(c.lastVisitAt)} يوم</div>` : ''}` : '—'}</td>
+          ${away || bday ? `<td>${wa(c) ? `<a class="btn sm" href="${wa(c)}" target="_blank" rel="noopener" data-stop>${icon('chat', 'sm')} واتساب</a>` : ''}</td>` : ''}</tr>`).join('')
           || `<tr><td colspan="6"><div class="empty">${icon('users')}<p>${v.list ? 'لا عملاء مطابقين' : 'جارٍ التحميل…'}</p></div></td></tr>`}</tbody>
       </table></div>
     </div>`;
@@ -209,6 +217,7 @@ export const modals = {
         ${field('نقاط الترحيب', `<input name="welcome" id="lo-welcome" inputmode="numeric" value="${L.welcomePoints}">`, 'تنضاف للزبون الجديد أول تسجيل')}
         ${field('الغياب بعد (يوم)', `<input name="away" id="lo-away" inputmode="numeric" value="${L.awayDays}">`, 'قائمة «الغائبون» تحت')}
       </div>
+      ${field('هدية عيد الميلاد (نقاط)', `<input name="bdayPts" id="lo-bday" inputmode="numeric" value="${L.birthdayPoints || ''}" placeholder="0" style="max-width:200px">`, 'تنضاف مرة بالسنة إذا زار خلال 3 أيام من عيد ميلاده')}
       <h3 style="margin:4px 0 0">المستويات</h3>
       <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
       ${tiers.map((t, i) => `<div class="grid-3">
@@ -222,12 +231,23 @@ export const modals = {
     return modalFrame({ title: c.id ? c.name : 'عميل جديد', cls: 'wide', body: `<form class="stack" data-form="customer-save">
       <div class="grid-2">${field('الاسم', `<input name="name" id="cf-name" required minlength="2" maxlength="50" value="${esc(c.name ?? '')}">`)}
         ${field('الهاتف', `<input name="phone" id="cf-phone" inputmode="tel" maxlength="20" dir="ltr" value="${esc(c.phone ?? '')}">`)}</div>
-      ${field('ملاحظة', `<input name="note" id="cf-note" maxlength="200" value="${esc(c.note ?? '')}" placeholder="يفضل حليب الشوفان…">`)}
+      <div class="grid-2">${field('تفضيلاته', `<input name="prefs" id="cf-prefs" maxlength="120" value="${esc(c.prefs ?? '')}" placeholder="حليب شوفان، بلا سكر">`, 'تظهر للكاشير وعلى تذكرة التحضير')}
+        ${field('حساسية', `<input name="allergy" id="cf-allergy" maxlength="80" value="${esc(c.allergy ?? '')}" placeholder="مكسرات، لاكتوز">`)}</div>
+      <div class="grid-2">${field('عيد الميلاد', `<div class="row" style="gap:6px"><select name="bmonth" id="cf-bmonth" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${c.birthday?.slice(0, 2) === String(i + 1).padStart(2, '0') ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <select name="bday" id="cf-bday" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map((d) => `<option value="${d}" ${c.birthday?.slice(3) === d ? 'selected' : ''}>${Number(d)}</option>`).join('')}</select></div>`)}
+        ${field('ملاحظة', `<input name="note" id="cf-note" maxlength="200" value="${esc(c.note ?? '')}">`)}</div>
       <button class="btn primary" type="submit">حفظ</button></form>
+      ${c.id ? `<div class="wallet-box"><div><span class="label">رصيد المحفظة</span><div class="wallet-amt num">${money(c.wallet ?? 0)}</div></div>
+        ${isBasic() ? `<span class="muted small">الشحن ضمن الاشتراك ${lockTag('loyalty')}</span>` : `<form class="row" data-form="cust-topup" style="align-items:flex-end;flex:1;justify-content:flex-end">
+          ${field('شحن', '<input name="amount" id="cf-topup" inputmode="numeric" placeholder="10,000" style="width:120px">')}
+          <select name="method" id="cf-topup-method" aria-label="طريقة الشحن" style="width:auto"><option value="cash">نقد (للدرج)</option><option value="other">تحويل</option></select>
+          <button class="btn" type="submit" ${s.busy ? 'disabled' : ''}>${icon('plus', 'sm')} شحن</button></form>`}</div>` : ''}
+      ${c.usual?.length ? `<p class="small" style="margin:0"><b>طلبه المعتاد:</b> ${c.usual.map((u) => `${esc(u.itemName)}${u.variantName ? ` ${esc(u.variantName)}` : ''} ×${u.times}`).join('، ')}</p>` : ''}
       ${c.receipts ? `<h3>آخر الإيصالات</h3><div class="table-wrap"><table><tbody>${c.receipts.map((r) => `<tr><td class="num">#${r.number}</td><td class="muted small">${dateTime(r.createdAt, s.settings?.tzOffsetMin)}</td><td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`).join('') || '<tr><td class="muted">لا إيصالات</td></tr>'}</tbody></table></div>` : ''}` });
   },
 };
 
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const percentBp = (v, label) => { const t = String(v ?? '').trim().replace('٫', '.'); if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`${label}: نسبة غير صالحة`); const [w, f = ''] = t.split('.'); return Number(w) * 100 + Number(f.padEnd(2, '0')); };
 const wholeNum = (v, label) => { const n = parseAmount(String(v ?? '')); if (n === null || n < 0) throw new Error(`${label}: رقم غير صالح`); return n; };
 
@@ -263,7 +283,7 @@ export async function enter() {
 async function loadKds() { state.view.kds = await get('/api/kds'); render(); }
 async function loadCustomers() {
   const v = state.view.customers;
-  v.list = await get('/api/customers', v.away ? { away: '1' } : { search: v.search });
+  v.list = await get('/api/customers', v.mode === 'away' ? { away: '1' } : v.mode === 'bday' ? { birthdays: '1' } : { search: v.search });
   render();
 }
 
@@ -321,7 +341,8 @@ on({
     state.modal = null;
     render();
   },
-  'customers-away': (el) => { const v = state.view.customers; v.away = el.dataset.v === '1'; v.list = null; render(); loadCustomers().catch(fail); },
+  'customers-away': (el) => { const v = state.view.customers; v.mode = el.dataset.v; v.list = null; render(); loadCustomers().catch(fail); },
+  'customers-coupon': (el) => { state.view.customers.coupon = el.value.trim().toUpperCase(); clearTimeout(state.view.customers.ctimer); state.view.customers.ctimer = setTimeout(render, 300); },
   'customers-search': (el) => {
     const v = state.view.customers;
     v.search = el.value;
@@ -329,12 +350,21 @@ on({
     v.timer = setTimeout(() => loadCustomers().catch(fail), 250);
   },
   'customer-new': () => openModal({ type: 'customer-form', customer: null }),
+  'cust-topup': (_el, _e, data) => busy(async () => {
+    const c = state.modal.customer;
+    const amount = parseAmount(data.amount);
+    if (!Number.isSafeInteger(amount) || amount < 250) throw new Error('اكتب مبلغ الشحن');
+    const r = await post(`/api/customers/${c.id}/wallet`, { clientId: uid(), amount, method: data.method });
+    state.modal.customer = { ...c, wallet: r.wallet };
+    toast(`شُحن ${money(amount)} · الرصيد ${money(r.wallet)}`, 'ok');
+    loadCustomers().catch(() => {});
+  }),
   'loyalty-edit': () => openModal({ type: 'loyalty-form' }),
   'loyalty-save': (_el, _e, d) => busy(async () => {
     const cur = loyaltyOf(state.settings);
     const loyalty = {
       enabled: isBasic() ? cur.enabled : !!d.enabled, rateBp: percentBp(d.rate, 'نسبة النقاط'),
-      welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'),
+      welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'), birthdayPoints: wholeNum(d.bdayPts || '0', 'هدية عيد الميلاد'),
       tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
         id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
         minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
@@ -346,7 +376,9 @@ on({
   }),
   'customer-edit': async (el) => { openModal({ type: 'customer-form', customer: await get(`/api/customers/${el.dataset.id}`) }); },
   'customer-save': (_el, _e, data) => busy(async () => {
-    await post('/api/customers', { id: state.modal.customer?.id, name: data.name, phone: data.phone || null, note: data.note || null });
+    if (!!data.bmonth !== !!data.bday) throw new Error('اختر شهر ويوم عيد الميلاد');
+    await post('/api/customers', { id: state.modal.customer?.id, name: data.name, phone: data.phone || null, note: data.note || null,
+      prefs: data.prefs || null, allergy: data.allergy || null, birthday: data.bmonth ? `${data.bmonth}-${data.bday}` : null });
     state.modal = null;
     toast('حُفظ العميل', 'ok');
     await loadCustomers();

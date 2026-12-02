@@ -1069,6 +1069,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .kd-card.late .kd-state { color: var(--bad); }
 .kd-card.urgent .kd-state { color: #8a5a00; }
 .kd-who { padding: 8px 16px 0; color: var(--ink-2); font-size: .9rem; display: flex; gap: 6px; align-items: center; }
+.kd-prefs { margin: 8px 12px 0; padding: 6px 10px; border-radius: 8px; background: #fff4e0; color: #7a4b08; font-size: .85rem; font-weight: 600; display: flex; gap: 6px; align-items: center; }
 .kd-lines { list-style: none; margin: 0; padding: 6px 16px; display: flex; flex-direction: column; flex: 1; overflow: auto; }
 .kd-lines > li { padding: 12px 0; border-bottom: 1px solid #f0ebe1; display: flex; flex-direction: column; gap: 8px; }
 .kd-lines > li:last-child { border-bottom: 0; }
@@ -1370,6 +1371,29 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .loy-tiers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .loy-card > .btn { flex: none; }
 @media (max-width: 640px) { .loy-card { flex-wrap: wrap; } .loy-card > .btn { width: 100%; justify-content: center; } }
+
+/* الزبون على الطلب: تنبيه الحساسية والتفضيلات وعيد الميلاد (سطر واحد لا يكسر شاشة البيع) */
+.cust-hint { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 8px; }
+.cust-hint::-webkit-scrollbar { display: none; }
+.cust-hint span { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #eef4d8; color: #4f5e10; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.cust-hint span.warn { background: #fff4e0; color: #7a4b08; }
+.cust-hint svg { width: 13px; height: 13px; }
+.coupon-on { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid #c9d86b; background: #f5f9e6; margin-bottom: 12px; }
+.coupon-on > svg { color: #5d6e14; }
+.wallet-box { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 14px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface-2); }
+.wallet-amt { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--heading); }
+.wallet-box .field { margin: 0; }
+
+/* دعوة مقهى (صفحة الاشتراك) */
+.sub-ref { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 18px; border-radius: 22px; border: 1px dashed #b9c955; background: linear-gradient(100deg, #f7faea, var(--surface) 75%); }
+.sub-ref .ref-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); }
+.sub-ref .ref-main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 3px; }
+.sub-ref .ref-main span { color: var(--muted); font-size: .9rem; }
+.sub-ref .ref-code { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: .14em; color: #4f5e10; background: #fff; border: 1px solid #dbe5b4; border-radius: 12px; padding: 6px 14px; }
+/* لوحة المزوّد: جاهزون للاشتراك */
+.pf-ready { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
+.pf-ready > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pf-ready small { color: var(--muted); }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -1786,6 +1810,7 @@ async function ensureIndexes(db) {
     // ---- المنصة (مشتركة بين المقاهي)
     ix('accounts', { email: 1 }, { unique: true, name: 'uniq_email' }),
     ix('accounts', { tenantId: 1 }, { name: 'by_tenant' }),
+    ix('accounts', { ref: 1 }, { unique: true, name: 'uniq_ref', partialFilterExpression: { ref: { $type: 'string' } } }),
     ix('devices', { expiresAt: 1 }, { expireAfterSeconds: 0, name: 'ttl' }),
     ix('devices', { tenantId: 1 }, { name: 'by_tenant' }),
     ix('devices', { accountId: 1 }, { name: 'by_account' }),
@@ -1812,6 +1837,11 @@ async function ensureIndexes(db) {
     ix('stock_moves', t({ variantId: 1, at: -1 }), { name: 'by_variant' }),
     ix('stock_moves', t({ at: -1 }), { name: 'by_date' }),
     ix('point_moves', t({ key: 1 }), { unique: true, name: 'uniq_key' }),
+    ix('wallet_moves', t({ key: 1 }), { unique: true, name: 'uniq_key' }),
+    ix('wallet_moves', t({ customerId: 1, at: -1 }), { name: 'by_customer' }),
+    ix('coupons', t({ code: 1 }), { unique: true, name: 'uniq_code' }),
+    ix('coupon_uses', t({ key: 1 }), { unique: true, name: 'uniq_key' }),
+    ix('coupon_uses', t({ couponId: 1, customerId: 1 }), { name: 'by_coupon_customer' }),
     ix('attendance', t({ clientId: 1 }), { unique: true, name: 'uniq_client_id' }),
     ix('attendance', t({ employeeId: 1 }), { unique: true, name: 'one_open_per_employee', partialFilterExpression: { open: true } }),
     ix('attendance', t({ day: -1 }), { name: 'by_day' }),
@@ -2590,6 +2620,7 @@ function loyaltyOf(settings) {
   return {
     enabled: !!l.enabled, rateBp: l.rateBp ?? 0, welcomePoints: l.welcomePoints ?? 0,
     tiers: Array.isArray(l.tiers) ? l.tiers : DEFAULT_TIERS, awayDays: l.awayDays ?? DEFAULT_AWAY_DAYS,
+    birthdayPoints: l.birthdayPoints ?? 0,
   };
 }
 
@@ -2614,7 +2645,19 @@ function earnPoints(net, loyalty, totalSpent) {
   return base + (bonus > 0 ? percentOf(base, bonus) : 0);
 }
 
-return { BASE_TIER, DEFAULT_TIERS, DEFAULT_AWAY_DAYS, loyaltyOf, tierOf, nextTier, earnPoints };
+/** عيد ميلاد الزبون (MM-DD) يقع خلال 3 أيام قبل التاريخ أو بعده؟ (date بتوقيت المقهى YYYY-MM-DD) */
+function nearBirthday(birthday, date, days = 3) {
+  if (!/^\d{2}-\d{2}$/.test(birthday ?? '') || !/^\d{4}-\d{2}-\d{2}/.test(date ?? '')) return false;
+  const y = Number(date.slice(0, 4));
+  const day = Date.UTC(y, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  for (const yy of [y - 1, y, y + 1]) {
+    const b = Date.UTC(yy, Number(birthday.slice(0, 2)) - 1, Number(birthday.slice(3, 5)));
+    if (Math.abs(b - day) <= days * 86400000) return true;
+  }
+  return false;
+}
+
+return { BASE_TIER, DEFAULT_TIERS, DEFAULT_AWAY_DAYS, loyaltyOf, tierOf, nextTier, earnPoints, nearBirthday };
 })();
 
 // ---- server/app/auth.js
@@ -2827,6 +2870,7 @@ function createSettings(ctx) {
         enabled: bool(L.enabled), rateBp, tiers,
         welcomePoints: L.welcomePoints === undefined ? cur.welcomePoints : int(L.welcomePoints, { field: 'loyalty.welcomePoints', min: 0, max: 1_000_000 }),
         awayDays: L.awayDays === undefined ? cur.awayDays : int(L.awayDays, { field: 'loyalty.awayDays', min: 7, max: 365 }),
+        birthdayPoints: L.birthdayPoints === undefined ? cur.birthdayPoints : int(L.birthdayPoints, { field: 'loyalty.birthdayPoints', min: 0, max: 1_000_000 }),
       };
     }
     if ('paymentTypes' in input) {
@@ -3868,6 +3912,8 @@ const BLOCKED = [
   [/^\/api\/pos\/qr(\/|-blocks|$)/, 'qr'],
   [/^\/api\/admin\/menu\/scan$/, 'scan'],
   [/^\/api\/account\/branches\/report$/, 'branches'],
+  [/^\/api\/admin\/coupons(\/|$)/, 'loyalty'],
+  [/^\/api\/pos\/coupon$/, 'loyalty'],
 ];
 
 /** فحص طلب مقهى على النسخة الأساسية (قبل وصوله لخدمات المقهى). قد يعدّل body (الإعدادات) */
@@ -3875,6 +3921,8 @@ async function basicGate({ db, tenantId, req }) {
   const { method, path } = req;
   for (const [re, feature] of BLOCKED) if (re.test(path)) throw upgrade(feature);
   if (method === 'POST' && path === '/api/account/branches') throw upgrade('branches');
+  // شحن المحفظة ضمن الاشتراك؛ الصرف من رصيد موجود يبقى متاحاً (فلوس الزبون)
+  if (method === 'POST' && /^\/api\/customers\/[^/]+\/wallet$/.test(path)) throw upgrade('loyalty');
 
   const body = req.body ?? {};
   if (method === 'POST' && path === '/api/admin/items') {
@@ -4853,11 +4901,177 @@ function createHr(ctx) {
 return { HR_POLICY, splitByWeight, createHr };
 })();
 
+// ---- server/app/wallet.js
+const __m_server_app_wallet_js = await (async () => {
+const { AppError, audit, bad, conflict, id: checkId, int, isDup, notFound, out, requirePerm, str } = __m_server_app_core_js;
+// «فاتورة وحدة بكل المزايا» (2026-12): كوبونات الخصم ورصيد محفظة الزبون.
+//
+// الكوبون: رمز (HALA10) بنسبة أو مبلغ، اختياري: حد أدنى للفاتورة، تاريخ انتهاء، عدد استخدامات كلي، ومرة لكل زبون.
+//   يُطبَّق كخصم على الفاتورة كلها (يدخل حساب calculateTicket مثل أي خصم)، ويُحسب استخدامه بمفتاح فريد لكل بيع.
+// المحفظة: رصيد مدفوع مسبقاً للزبون (دينار صحيح). الشحن نقداً = إدخال في درج الوردية (ليس مبيعات: التزام على المقهى)،
+//   والدفع منه = طريقة دفع «محفظة» تُحسب مبيعات وقت البيع ولا تدخل الدرج. الرصيد = مجموع دفتر wallet_moves دائماً.
+
+
+const WALLET_TYPE = { id: 'wallet', name: 'المحفظة', kind: 'wallet' };
+const normCode = (s) => String(s ?? '').trim().toUpperCase().replace(/\s+/g, '');
+
+function createWallet(ctx) {
+  const { db, now, newId } = ctx;
+  const C = (n) => db.collection(n);
+
+  // ---------------------------------------------------------------- الكوبونات (الإدارة)
+  async function listCoupons(actor) {
+    requirePerm(actor, 'admin.catalog');
+    return (await C('coupons').find({}).sort({ createdAt: -1 }).limit(200).toArray()).map((c) => out(c));
+  }
+
+  async function saveCoupon(actor, input = {}) {
+    requirePerm(actor, 'admin.catalog');
+    const code = normCode(input.code);
+    if (!/^[A-Z0-9؀-ۿ_-]{3,20}$/.test(code)) throw bad('INVALID_CODE', 'code');
+    const type = input.type === 'amount' ? 'amount' : input.type === 'percent' ? 'percent' : null;
+    if (!type) throw bad('INVALID_CHOICE', 'type');
+    const value = type === 'percent' ? int(input.value, { field: 'value', min: 1, max: 10000 }) : int(input.value, { field: 'value', min: 1, max: 10_000_000 });
+    let expiresAt = null;
+    if (input.expiresAt) {
+      expiresAt = new Date(input.expiresAt);
+      if (Number.isNaN(expiresAt.getTime())) throw bad('INVALID_DATE', 'expiresAt');
+    }
+    const doc = {
+      code, type, value, expiresAt,
+      name: str(input.name, { field: 'name', max: 40, optional: true }) || code,
+      minTotal: int(input.minTotal ?? 0, { field: 'minTotal', max: 100_000_000 }),
+      maxUses: input.maxUses === null || input.maxUses === '' || input.maxUses === undefined ? null : int(input.maxUses, { field: 'maxUses', min: 1, max: 1_000_000 }),
+      oncePerCustomer: input.oncePerCustomer === true,
+      active: input.active !== false, updatedAt: now(),
+    };
+    try {
+      if (input.id) {
+        const r = await C('coupons').updateOne({ _id: checkId(input.id) }, { $set: doc });
+        if (!r.matchedCount) throw notFound();
+        await audit({ ...ctx, actor }, 'coupon.update', { code, type, value });
+        return out(await C('coupons').findOne({ _id: input.id }));
+      }
+      const created = { _id: newId(), ...doc, uses: 0, createdAt: now() };
+      await C('coupons').insertOne(created);
+      await audit({ ...ctx, actor }, 'coupon.create', { code, type, value });
+      return out(created);
+    } catch (e) {
+      if (isDup(e)) throw conflict('COUPON_CODE_TAKEN');
+      throw e;
+    }
+  }
+
+  /**
+   * التحقق من كوبون لفاتورة (الخادم عند البيع، وشاشة البيع قبل الدفع لتعرض الخصم).
+   * gross = إجمالي الأسطر قبل الخصومات. يرمي برمز واضح إن لم يصلح.
+   */
+  async function checkCoupon(codeRaw, { gross = null, customerId = null } = {}) {
+    const code = normCode(codeRaw);
+    if (!code) throw bad('COUPON_INVALID');
+    const c = await C('coupons').findOne({ code });
+    if (!c || !c.active) throw bad('COUPON_INVALID');
+    if (c.expiresAt && new Date(c.expiresAt) < now()) throw bad('COUPON_EXPIRED');
+    if (c.maxUses !== null && c.uses >= c.maxUses) throw bad('COUPON_USED_UP');
+    if (gross !== null && c.minTotal && gross < c.minTotal) throw bad('COUPON_MIN_TOTAL', String(c.minTotal));
+    if (c.oncePerCustomer) {
+      if (!customerId) throw bad('COUPON_NEEDS_CUSTOMER');
+      if (await C('coupon_uses').findOne({ couponId: c._id, customerId })) throw bad('COUPON_ALREADY_USED');
+    }
+    return c;
+  }
+
+  const couponPreview = (c) => ({ id: c._id, code: c.code, name: c.name, type: c.type, value: c.value, minTotal: c.minTotal });
+
+  async function previewCoupon(actor, { code, customerId } = {}) {
+    requirePerm(actor, 'pos.sell');
+    return couponPreview(await checkCoupon(code, { customerId: customerId ? checkId(customerId, 'customerId') : null }));
+  }
+
+  /** يُحجز استخدام الكوبون قبل إنشاء الإيصال (ذرياً مع الحد الكلي)؛ إعادة الإرسال بنفس clientId لا تحسبه مرتين */
+  async function useCoupon(coupon, { clientId, customerId }) {
+    try {
+      await C('coupon_uses').insertOne({ _id: newId(), key: `${coupon._id}:${clientId}`, couponId: coupon._id, customerId: customerId ?? null, at: now() });
+    } catch (e) {
+      if (isDup(e)) return false; // حُسب في محاولة سابقة لنفس البيع
+      throw e;
+    }
+    const filter = coupon.maxUses !== null ? { _id: coupon._id, uses: { $lt: coupon.maxUses } } : { _id: coupon._id };
+    const r = await C('coupons').updateOne(filter, { $inc: { uses: 1 } });
+    if (!r.matchedCount) {
+      await C('coupon_uses').deleteOne({ key: `${coupon._id}:${clientId}` });
+      throw conflict('COUPON_USED_UP');
+    }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- المحفظة
+  /** خصم من الرصيد ذرياً (لا ينزل تحت الصفر)؛ المفتاح يجعل إعادة الإرسال بلا أثر */
+  async function debit(customerId, amount, key, extra = {}) {
+    try {
+      await C('wallet_moves').insertOne({ _id: newId(), key, customerId, delta: -amount, at: now(), ...extra });
+    } catch (e) {
+      if (isDup(e)) return false;
+      throw e;
+    }
+    const r = await C('customers').updateOne({ _id: customerId, wallet: { $gte: amount } }, { $inc: { wallet: -amount } });
+    if (!r.matchedCount) {
+      await C('wallet_moves').deleteOne({ key });
+      throw conflict('WALLET_INSUFFICIENT');
+    }
+    return true;
+  }
+
+  async function credit(customerId, amount, key, extra = {}) {
+    if (amount <= 0) return false;
+    try {
+      await C('wallet_moves').insertOne({ _id: newId(), key, customerId, delta: amount, at: now(), ...extra });
+    } catch (e) {
+      if (isDup(e)) return false;
+      throw e;
+    }
+    await C('customers').updateOne({ _id: customerId }, { $inc: { wallet: amount } });
+    return true;
+  }
+
+  /**
+   * شحن رصيد: نقداً (يدخل درج الوردية المفتوحة كإدخال نقد) أو بطريقة أخرى (تحويل/بطاقة: لا يمس الدرج).
+   * clientId فريد: إعادة الإرسال لا تشحن مرتين.
+   */
+  async function topUp(actor, customerId, input = {}) {
+    requirePerm(actor, 'customers.manage');
+    const clientId = checkId(input.clientId, 'clientId');
+    const amount = int(input.amount, { field: 'amount', min: 250, max: 10_000_000 });
+    const cash = input.method !== 'other';
+    const c = await C('customers').findOne({ _id: checkId(customerId, 'customerId') });
+    if (!c) throw notFound();
+    const shift = cash ? await ctx.shifts.requireOpen() : null;
+    const fresh = await credit(c._id, amount, `topup:${clientId}`, { reason: 'topup', method: cash ? 'cash' : 'other', by: actor.id, byName: actor.name, shiftId: shift?._id ?? null });
+    if (fresh && cash) {
+      const movement = { id: `wallet-${clientId}`, type: 'pay_in', kind: 'wallet', customerId: c._id, amount, note: `شحن محفظة: ${c.name}`, at: now(), by: actor.id, byName: actor.name };
+      await C('shifts').updateOne({ _id: shift._id, 'movements.id': { $ne: movement.id } }, { $push: { movements: movement } });
+    }
+    if (fresh) await audit({ ...ctx, actor }, 'wallet.topup', { customer: c.name, amount, method: cash ? 'cash' : 'other' });
+    return out(await C('customers').findOne({ _id: c._id }));
+  }
+
+  async function moves(actor, customerId) {
+    requirePerm(actor, 'customers.manage');
+    return (await C('wallet_moves').find({ customerId: checkId(customerId, 'customerId') }).sort({ at: -1 }).limit(50).toArray()).map((m) => out(m));
+  }
+
+  return { listCoupons, saveCoupon, checkCoupon, previewCoupon, couponPreview, useCoupon, debit, credit, topUp, moves, AppError };
+}
+
+return { WALLET_TYPE, normCode, createWallet };
+})();
+
 // ---- server/app/sales.js
 const __m_server_app_sales_js = await (async () => {
 const { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } = __m_shared_calc_js;
 const { MoneyError } = __m_shared_money_js;
-const { earnPoints, loyaltyOf } = __m_shared_loyalty_js;
+const { earnPoints, loyaltyOf, nearBirthday } = __m_shared_loyalty_js;
+const { WALLET_TYPE } = __m_server_app_wallet_js;
 const { BASIC } = __m_server_app_plans_js;
 const { can } = __m_shared_perms_js;
 const { AppError, audit, bad, conflict, escapeRegex, forbidden, getSettings, id: checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } = __m_server_app_core_js;
@@ -4868,6 +5082,7 @@ const { AppError, audit, bad, conflict, escapeRegex, forbidden, getSettings, id:
 //  - clientId فريد لكل عملية: إعادة الإرسال تعيد نفس الإيصال دون أي أثر جديد.
 //  - الآثار الجانبية (المخزون، النقاط) تُطبَّق بمفاتيح فريدة في الدفاتر، والإيصال يحمل effectsPending
 //    حتى تكتمل؛ أي إيصال بقي معلقاً (انقطاع كهرباء) يُستكمل عند تشغيل الخادم.
+
 
 
 
@@ -4945,6 +5160,14 @@ function createSales(ctx) {
       customer = await C('customers').findOne({ _id: checkId(input.customerId, 'customerId') });
       if (!customer) throw bad('UNKNOWN_CUSTOMER');
     }
+    // الكوبون: خصم على الفاتورة كلها، يُتحقق منه هنا فيدخل الإجمالي المقارَن مع الجهاز
+    let coupon = null;
+    if (input.couponCode) {
+      if (ctx.plan === 'basic') throw new AppError(402, 'PLAN_UPGRADE', 'loyalty');
+      const gross = lines.reduce((a, l) => a + l.unitPrice * l.qty, 0);
+      coupon = await ctx.wallet.checkCoupon(input.couponCode, { gross, customerId: customer?._id ?? null });
+      ticketDiscounts.push({ id: `coupon:${coupon._id}`, name: `كوبون ${coupon.code}`, type: coupon.type, value: coupon.value });
+    }
     const pointsRedeemed = int(input.pointsRedeemed ?? 0, { field: 'pointsRedeemed' });
     if (pointsRedeemed > 0) {
       if (!settings.loyalty?.enabled || !customer) throw bad('POINTS_NOT_AVAILABLE');
@@ -4960,7 +5183,7 @@ function createSales(ctx) {
     }
     const dining = settings.diningOptions.find((d) => d.id === (input.diningOption ?? settings.diningOptions[0].id));
     if (!dining) throw bad('UNKNOWN_DINING_OPTION');
-    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts };
+    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts, coupon };
   }
 
   async function lineCost(line) {
@@ -5004,7 +5227,7 @@ function createSales(ctx) {
     let payments;
     try {
       payments = settlePayments((input.payments ?? []).map((p) => {
-        const type = types.get(p.typeId);
+        const type = p.typeId === WALLET_TYPE.id ? WALLET_TYPE : types.get(p.typeId);
         if (!type) throw bad('UNKNOWN_PAYMENT_TYPE');
         return { typeId: type.id, typeName: type.name, kind: type.kind, amount: p.amount, tendered: p.tendered };
       }), t.totals.total);
@@ -5013,8 +5236,26 @@ function createSales(ctx) {
       throw e;
     }
 
-    // خصم النقاط المستبدلة قبل إنشاء الإيصال (شرط رصيد كافٍ ذرياً)
-    if (t.pointsRedeemed > 0) await redeemPoints(t.customer._id, t.pointsRedeemed, clientId);
+    const walletPaid = payments.filter((p) => p.kind === 'wallet').reduce((a, p) => a + p.amount, 0);
+    if (walletPaid > 0 && !t.customer) throw bad('WALLET_NEEDS_CUSTOMER');
+
+    // قبل إنشاء الإيصال: خصم المحفظة، حجز الكوبون، خصم النقاط (كلها بمفاتيح هذا البيع، وبشرط رصيد كافٍ ذرياً).
+    // إن فشل أي منها أو فشل حفظ الإيصال: يُعاد ما خُصم في هذه المحاولة فقط.
+    const undo = [];
+    try {
+      if (walletPaid > 0 && await ctx.wallet.debit(t.customer._id, walletPaid, `sale:${clientId}`, { reason: 'sale' })) {
+        undo.push(async () => { await C('wallet_moves').deleteOne({ key: `sale:${clientId}` }); await C('customers').updateOne({ _id: t.customer._id }, { $inc: { wallet: walletPaid } }); });
+      }
+      if (t.coupon && await ctx.wallet.useCoupon(t.coupon, { clientId, customerId: t.customer?._id })) {
+        undo.push(async () => { await C('coupon_uses').deleteOne({ key: `${t.coupon._id}:${clientId}` }); await C('coupons').updateOne({ _id: t.coupon._id }, { $inc: { uses: -1 } }); });
+      }
+      if (t.pointsRedeemed > 0 && await redeemPoints(t.customer._id, t.pointsRedeemed, clientId)) {
+        undo.push(async () => { await C('point_moves').deleteOne({ key: `redeem:${clientId}` }); await C('customers').updateOne({ _id: t.customer._id }, { $inc: { points: t.pointsRedeemed } }); });
+      }
+    } catch (e) {
+      for (const u of undo.reverse()) await u();
+      throw e;
+    }
 
     const lines = [];
     for (const [i, l] of t.lines.entries()) {
@@ -5046,6 +5287,9 @@ function createSales(ctx) {
       lines,
       discounts: t.totals.appliedDiscounts.map((d) => ({ name: d.name, type: d.type, value: d.value, amount: d.amount })),
       pointsRedeemed: t.pointsRedeemed, pointsEarned: earned,
+      ...(t.coupon ? { coupon: { id: t.coupon._id, code: t.coupon.code } } : {}),
+      // تفضيلات الزبون وحساسيته تظهر على تذكرة التحضير
+      ...(t.customer?.prefs || t.customer?.allergy ? { customerPrefs: [t.customer.allergy ? `حساسية: ${t.customer.allergy}` : null, t.customer.prefs].filter(Boolean).join(' · ') } : {}),
       totals: {
         gross: t.totals.gross, discountTotal: t.totals.discountTotal, net: t.totals.net, tax: t.totals.tax,
         taxMode: t.totals.taxMode, total: t.totals.total, cost: lines.reduce((a, l) => a + l.cost, 0),
@@ -5059,6 +5303,7 @@ function createSales(ctx) {
       await C('receipts').insertOne(receipt);
     } catch (e) {
       if (isDup(e) && (await C('receipts').findOne({ clientId }))) return { receipt: out(await C('receipts').findOne({ clientId })), duplicate: true };
+      for (const u of undo.reverse()) await u();
       throw e;
     }
     await applySaleEffects(receipt, input.ticketId);
@@ -5072,7 +5317,7 @@ function createSales(ctx) {
     try {
       await C('point_moves').insertOne({ _id: newId(), key: `redeem:${clientId}`, customerId, delta: -points, at: now() });
     } catch (e) {
-      if (isDup(e)) return; // خُصمت في محاولة سابقة
+      if (isDup(e)) return false; // خُصمت في محاولة سابقة
       throw e;
     }
     const r = await C('customers').updateOne({ _id: customerId, points: { $gte: points } }, { $inc: { points: -points } });
@@ -5080,6 +5325,7 @@ function createSales(ctx) {
       await C('point_moves').deleteOne({ key: `redeem:${clientId}` });
       throw conflict('INSUFFICIENT_POINTS');
     }
+    return true;
   }
 
   async function checkStock(lines) {
@@ -5123,10 +5369,29 @@ function createSales(ctx) {
         await C('customers').updateOne({ _id: receipt.customerId }, {
           $inc: { points: receipt.pointsEarned, visits: 1, totalSpent: receipt.totals.total }, $set: { lastVisitAt: receipt.createdAt },
         });
+        await birthdayGift(receipt);
       }
     }
     if (ticketId) await C('tickets').deleteOne({ _id: ticketId });
     await C('receipts').updateOne({ _id: receipt._id }, { $set: { effectsPending: false } });
+  }
+
+  /** هدية عيد الميلاد: نقاط مرة واحدة بالسنة إن زار خلال 3 أيام من عيد ميلاده (الدفتر بمفتاح السنة) */
+  async function birthdayGift(receipt) {
+    const settings = planSettings(await getSettings(db));
+    const L = loyaltyOf(settings);
+    if (!L.enabled || !L.birthdayPoints) return;
+    const c = await C('customers').findOne({ _id: receipt.customerId });
+    const day = new Date(new Date(receipt.createdAt).getTime() + (settings.tzOffsetMin ?? 180) * 60000).toISOString().slice(0, 10);
+    if (!c?.birthday || !nearBirthday(c.birthday, day)) return;
+    try {
+      await C('point_moves').insertOne({ _id: newId(), key: `bday:${c._id}:${day.slice(0, 4)}`, customerId: c._id, delta: L.birthdayPoints, at: now(), reason: 'birthday' });
+    } catch (e) {
+      if (isDup(e)) return;
+      throw e;
+    }
+    await C('customers').updateOne({ _id: c._id }, { $inc: { points: L.birthdayPoints } });
+    await C('receipts').updateOne({ _id: receipt._id }, { $set: { birthdayPoints: L.birthdayPoints } });
   }
 
   /** يُستدعى عند تشغيل الخادم: يستكمل آثار أي إيصال انقطع تطبيقه */
@@ -5150,6 +5415,11 @@ function createSales(ctx) {
     const line = (type, amount) => ({ typeId: type.id, typeName: type.name, kind: type.kind, amount, tendered: amount, change: 0 });
     if (total === 0) return [];
     if (explicit) {
+      // الإرجاع إلى محفظة زبون الفاتورة (ولو دفع نقداً)
+      if (explicit === WALLET_TYPE.id) {
+        if (!sale.customerId) throw bad('WALLET_NEEDS_CUSTOMER');
+        return [line(WALLET_TYPE, total)];
+      }
       const type = active.get(explicit);
       if (!type) throw bad('UNKNOWN_PAYMENT_TYPE');
       if (type.kind === 'cash' && total > drawer) throw bad('DRAWER_INSUFFICIENT', String(drawer));
@@ -5316,6 +5586,9 @@ function createSales(ctx) {
         }
       }
     }
+    // ما يُرجع بطريقة «المحفظة» يعود لرصيد الزبون
+    const toWallet = doc.payments.filter((p) => p.kind === 'wallet').reduce((a, p) => a + p.amount, 0);
+    if (toWallet > 0 && doc.customerId) await ctx.wallet.credit(doc.customerId, toWallet, `refund:${doc._id}`, { reason: 'refund', refId: doc._id });
     if (doc.customerId) {
       const c = await C('customers').findOne({ _id: doc.customerId });
       // إن صرف العميل نقاطه قبل الاسترجاع: يُعكس المتاح فقط، ويُسجَّل في الدفتر ما عُكس فعلاً ليبقى الرصيد = مجموع الدفتر
@@ -5376,7 +5649,7 @@ function createSales(ctx) {
     const served = shift ? await C('receipts').find({ type: 'sale', shiftId: shift._id, 'prep.status': 'served', status: { $ne: 'refunded' } }).sort({ 'prep.updatedAt': -1 }).limit(30).toArray() : [];
     return [...rows, ...served].map((r) => ({
       id: r._id, number: r.number, createdAt: r.createdAt, prep: r.prep, diningOption: r.diningOption, diningOptionId: r.diningOptionId ?? null, customerName: r.customerName,
-      ticketName: r.ticketName, employeeName: r.employeeName, status: r.status, paymentTypeId: r.payments[0]?.typeId ?? null,
+      ticketName: r.ticketName, customerPrefs: r.customerPrefs ?? null, employeeName: r.employeeName, status: r.status, paymentTypeId: r.payments[0]?.typeId ?? null,
       lines: r.lines.map((l) => ({ name: l.itemName, variant: l.variantName, qty: l.qty, refundedQty: l.refundedQty, sentQty: l.sentQty ?? 0, total: l.total, modifiers: l.modifiers.map((m) => m.name), note: l.note })),
     }));
   }
@@ -5467,8 +5740,21 @@ function createSales(ctx) {
   }
 
   // ---------------------------------------------------------------- العملاء
-  async function listCustomers(actor, { search = '', away } = {}) {
+  async function listCustomers(actor, { search = '', away, birthdays, phone } = {}) {
     requirePerm(actor, 'customers.manage');
+    // بحث برقم الهاتف من شاشة البيع: آخر أرقام الموبايل تكفي (07701234567 أو 1234567)
+    if (phone) {
+      const d = String(phone).replace(/\D/g, '').slice(-10);
+      if (d.length < 4) return [];
+      return (await C('customers').find({ phone: { $regex: `${escapeRegex(d)}$` } }).limit(10).toArray()).map((c) => out(c));
+    }
+    // أعياد الميلاد خلال الأيام السبعة القادمة (لرسالة تهنئة وهدية)
+    if (birthdays === '1' || birthdays === true) {
+      const tz = (await getSettings(db)).tzOffsetMin ?? 180;
+      const days = Array.from({ length: 8 }, (_, i) => new Date(now().getTime() + tz * 60000 + i * 86400000).toISOString().slice(5, 10));
+      const list = await C('customers').find({ birthday: { $in: days } }).limit(200).toArray();
+      return list.sort((a, b) => days.indexOf(a.birthday) - days.indexOf(b.birthday)).map((c) => out(c));
+    }
     // الغائبون: زاروا من قبل ولم يرجعوا منذ «أيام الغياب» في إعدادات الولاء، ولهم رقم نتواصل عليه
     if (away === '1' || away === true) {
       const days = loyaltyOf(await getSettings(db)).awayDays;
@@ -5484,10 +5770,16 @@ function createSales(ctx) {
     requirePerm(actor, 'customers.manage');
     const phone = str(input.phone, { field: 'phone', max: 20, optional: true });
     if (phone && !/^[0-9+\- ]{7,20}$/.test(phone)) throw bad('INVALID_PHONE');
+    const birthday = str(input.birthday, { field: 'birthday', max: 5, optional: true });
+    if (birthday && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(birthday)) throw bad('INVALID_DATE', 'birthday');
     const doc = {
       name: str(input.name, { field: 'name', min: 2, max: 50 }),
       phone: phone ? phone.replace(/[\s-]/g, '') : null,
       note: str(input.note, { field: 'note', max: 200, optional: true }),
+      // ملف العميل: تفضيلات وحساسية تظهر للكاشير وعلى تذكرة التحضير، وعيد ميلاد (شهر-يوم) لهدية ورسالة
+      prefs: str(input.prefs, { field: 'prefs', max: 120, optional: true }),
+      allergy: str(input.allergy, { field: 'allergy', max: 80, optional: true }),
+      birthday: birthday || null,
       updatedAt: now(),
     };
     try {
@@ -5499,7 +5791,7 @@ function createSales(ctx) {
       // نقاط الترحيب: تُسجَّل في دفتر النقاط مثل أي حركة (رصيد الزبون = مجموع دفتره)
       const welcome = loyaltyOf(planSettings(await getSettings(db)));
       const gift = welcome.enabled ? welcome.welcomePoints : 0;
-      const created = { _id: newId(), ...doc, points: gift, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now() };
+      const created = { _id: newId(), ...doc, points: gift, wallet: 0, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now() };
       await C('customers').insertOne(created);
       if (gift > 0) await C('point_moves').insertOne({ _id: newId(), key: `welcome:${created._id}`, customerId: created._id, delta: gift, at: now() });
       return out(created);
@@ -5513,8 +5805,25 @@ function createSales(ctx) {
     requirePerm(actor, 'customers.manage');
     const c = await C('customers').findOne({ _id: checkId(customerId) });
     if (!c) throw notFound();
-    const receipts = await C('receipts').find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20).toArray();
-    return { ...out(c), receipts: receipts.map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
+    const receipts = await C('receipts').find({ customerId: c._id }).sort({ createdAt: -1 }).limit(50).toArray();
+    return { ...out(c), wallet: c.wallet ?? 0, usual: usualOrder(receipts), receipts: receipts.slice(0, 20).map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
+  }
+
+  /** «طلبه المعتاد»: أكثر 3 أصناف (بحجمها وإضافاتها) في آخر 50 فاتورة، ما تكرر مرتين على الأقل */
+  function usualOrder(receipts) {
+    const count = new Map();
+    for (const r of receipts) {
+      if (r.type !== 'sale') continue;
+      for (const l of r.lines) {
+        const left = l.qty - (l.refundedQty ?? 0);
+        if (left <= 0) continue;
+        const key = `${l.variantId}|${(l.modifiers ?? []).map((m) => m.name).sort().join(',')}`;
+        const e = count.get(key) ?? { variantId: l.variantId, itemName: l.itemName, variantName: l.variantName, modifiers: (l.modifiers ?? []).map((m) => m.name), times: 0 };
+        e.times += 1;
+        count.set(key, e);
+      }
+    }
+    return [...count.values()].filter((e) => e.times >= 2).sort((a, b) => b.times - a.times).slice(0, 3);
   }
 
   return {
@@ -5904,8 +6213,10 @@ const { createHr } = __m_server_app_hr_js;
 const { createSales } = __m_server_app_sales_js;
 const { createShifts } = __m_server_app_shifts_js;
 const { createQr } = __m_server_app_qr_js;
+const { createWallet } = __m_server_app_wallet_js;
 // تجميع الخدمات وواجهة API كدالة نقية: handle(request) → response.
 // خادم Node (server/http.js) والنسخة التجريبية في المتصفح يستخدمان نفس الدالة.
+
 
 
 
@@ -5926,6 +6237,7 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
   ctx.shifts = createShifts(ctx);
   ctx.expenses = createExpenses(ctx);
   ctx.hr = createHr(ctx);
+  ctx.wallet = createWallet(ctx);
   const auth = createAuth(ctx);
   const settings = createSettings(ctx);
   const catalog = createCatalog(ctx);
@@ -5988,9 +6300,15 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
     ['POST', '/api/tickets', (actor, req) => sales.saveTicket(actor, req.body)],
     ['DELETE', '/api/tickets/:id', (actor, req, p) => sales.deleteTicket(actor, p.id)],
 
-    ['GET', '/api/customers', (actor, req) => sales.listCustomers(actor, { search: req.query.search ?? '', away: req.query.away })],
+    ['GET', '/api/customers', (actor, req) => sales.listCustomers(actor, { search: req.query.search ?? '', away: req.query.away, birthdays: req.query.birthdays, phone: req.query.phone })],
     ['GET', '/api/customers/:id', (actor, req, p) => sales.getCustomer(actor, p.id)],
     ['POST', '/api/customers', (actor, req) => sales.saveCustomer(actor, req.body)],
+    ['GET', '/api/customers/:id/wallet', (actor, req, p) => ctx.wallet.moves(actor, p.id)],
+    ['POST', '/api/customers/:id/wallet', (actor, req, p) => ctx.wallet.topUp(actor, p.id, req.body)],
+    // الكوبونات: التحقق من شاشة البيع، والإدارة من «الخصومات والكوبونات»
+    ['GET', '/api/pos/coupon', (actor, req) => ctx.wallet.previewCoupon(actor, req.query)],
+    ['GET', '/api/admin/coupons', (actor) => ctx.wallet.listCoupons(actor)],
+    ['POST', '/api/admin/coupons', (actor, req) => ctx.wallet.saveCoupon(actor, req.body)],
 
     ['GET', '/api/admin/dashboard', (actor) => reports.dashboard(actor)],
     ['GET', '/api/admin/reports', (actor, req) => reports.report(actor, req.query)],
@@ -6220,6 +6538,7 @@ const { hashPassword, randomToken, sha256, verifyPassword } = __m_server_app_sec
 
 
 const SESSION_HOURS = 4;
+const FEATURE_NAMES = { inventory: 'المخزون', expenses: 'المصروفات', hr: 'الموظفين', qr: 'طلب الطاولة', branches: 'الفروع', scan: 'قراءة الصور', loyalty: 'الولاء والكوبونات', items: 'أكثر من 30 صنف', other: 'ميزات أخرى' };
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
 function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null, shopApp = null }) {
@@ -6250,7 +6569,7 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
 
   async function shops({ search = '' } = {}) {
     const tenants = await db.collection('tenants').find({}).sort({ createdAt: -1 }).limit(2000).toArray();
-    const accounts = await db.collection('accounts').find({}).project({ email: 1, name: 1, tenantId: 1, branches: 1, lastLoginAt: 1, sub: 1, createdAt: 1 }).limit(5000).toArray();
+    const accounts = await db.collection('accounts').find({}).project({ email: 1, name: 1, tenantId: 1, branches: 1, lastLoginAt: 1, sub: 1, createdAt: 1, signals: 1, referredBy: 1, ref: 1 }).limit(5000).toArray();
     const pendingReq = new Set((await db.collection('sub_requests').find({ status: 'pending' }).project({ tenantId: 1 }).toArray()).map((r) => r.tenantId));
     // الفروع: كل فرع مقهى مستقل يعود لنفس حساب المالك
     const byTenant = new Map();
@@ -6261,16 +6580,22 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
     for (const t of tenants) {
       const acc = byTenant.get(t._id);
       if (q && !`${t.name} ${acc?.email ?? ''} ${acc?.name ?? ''}`.toLowerCase().includes(q)) continue;
-      const [last, sales30, devices] = await Promise.all([
+      const [last, sales30, devices, sales7, items] = await Promise.all([
         db.collection('receipts').find({ tenantId: t._id, type: 'sale' }).sort({ createdAt: -1 }).limit(1).project({ createdAt: 1 }).toArray(),
         db.collection('receipts').countDocuments({ tenantId: t._id, type: 'sale', createdAt: { $gte: since } }),
         db.collection('devices').countDocuments({ tenantId: t._id }),
+        db.collection('receipts').countDocuments({ tenantId: t._id, type: 'sale', createdAt: { $gte: new Date(now().getTime() - 7 * 86400_000) } }),
+        db.collection('items').countDocuments({ tenantId: t._id, forSale: { $ne: false }, active: { $ne: false } }),
       ]);
+      const subState = subs ? subs.stateOf(acc) : null;
+      const referrer = acc?.referredBy ? accounts.find((a) => a._id === acc.referredBy) : null;
       rows.push({
         id: t._id, name: t.name, ownerName: acc?.name ?? null, email: acc?.email ?? null, createdAt: t.createdAt,
         lastLoginAt: acc?.lastLoginAt ?? null, lastSaleAt: last[0]?.createdAt ?? null, sales30, devices,
         disabled: !!t.disabled, disabledReason: t.disabledReason ?? null, branchOf: t.branchOf ?? null,
-        subscription: subs ? subs.stateOf(acc) : null, pendingRequest: pendingReq.has(t._id),
+        subscription: subState, pendingRequest: pendingReq.has(t._id), sales7, items,
+        signals: acc?.signals ? { ...acc.signals } : null, referredBy: referrer ? (tenants.find((x) => x._id === referrer.tenantId)?.name ?? referrer.email) : null,
+        lead: !t.branchOf ? leadScore({ sub: subState, sales7, items, signals: acc?.signals, pending: pendingReq.has(t._id) }) : null,
       });
     }
     const weekAgo = now().getTime() - 7 * 86400_000;
@@ -6279,8 +6604,25 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
       totals: { shops: rows.length, active7: rows.filter((r) => r.lastSaleAt && new Date(r.lastSaleAt).getTime() >= weekAgo).length, disabled: rows.filter((r) => r.disabled).length,
         pending: rows.filter((r) => r.subscription?.status === 'pending' && !r.branchOf).length, expired: rows.filter((r) => r.subscription?.status === 'expired' && !r.branchOf).length,
         paying: rows.filter((r) => r.subscription?.status === 'active' && !r.subscription.unlimited && !r.branchOf).length, basic: rows.filter((r) => r.subscription?.status === 'basic' && !r.branchOf).length, freeTier: !!subs?.freeTier, trial: rows.filter((r) => r.subscription?.status === 'trial' && !r.branchOf).length,
-        requests: pendingReq.size, approval: !!subs?.enabled },
+        requests: pendingReq.size, approval: !!subs?.enabled, leads: rows.filter((r) => r.lead).length },
     };
+  }
+
+  /**
+   * «جاهز للاشتراك»: مقهى مجاني (أو تجربته تنتهي خلال 7 أيام) يبيع فعلاً، وقرب حد الأصناف أو جرّب ميزة مقفلة.
+   * يرجع null لمن لا يحتاج اتصالاً (مشترك، أو بلا نشاط)، وإلا {score, reasons[]} للترتيب والعرض.
+   */
+  function leadScore({ sub, sales7, items, signals, pending }) {
+    if (!sub || sub.unlimited || pending || sub.status === 'active' || (sub.status === 'trial' && !sub.auto)) return null;
+    if (sub.status === 'trial' && (sub.daysLeft ?? 99) > 7) return null;
+    const reasons = [];
+    let score = 0;
+    if (sales7 >= 20) { score += 3; reasons.push(`${sales7} فاتورة بآخر 7 أيام`); } else if (sales7 >= 5) { score += 1; reasons.push(`${sales7} فاتورة بآخر 7 أيام`); }
+    if (items >= 27) { score += 2; reasons.push(`${items} صنف من 30`); }
+    const tried = Object.entries(signals ?? {}).filter(([k, v]) => k !== 'lastAt' && v > 0);
+    if (tried.length) { score += Math.min(4, tried.reduce((a, [, v]) => a + v, 0)); reasons.push(`حاول: ${tried.map(([k]) => FEATURE_NAMES[k] ?? k).join('، ')}`); }
+    if (sub.status === 'trial') { score += 2; reasons.push(`تجربته تنتهي خلال ${sub.daysLeft} يوم`); }
+    return score >= 3 ? { score, reasons } : null;
   }
 
   async function setDisabled(tenantId, disabled, reason, admin) {
@@ -6311,7 +6653,7 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
 
   /** نسخة احتياطية كاملة لمقهى (وفروعه) بصيغة JSON، بلا أسرار: لا كلمات مرور ولا رموز ولا جلسات */
   const BACKUP = ['settings', 'employees', 'categories', 'items', 'variants', 'modifiers', 'discounts', 'customers', 'receipts', 'shifts', 'tickets', 'stock_moves',
-    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters'];
+    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters', 'coupons', 'coupon_uses', 'wallet_moves'];
   async function backup(tenantId, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });
@@ -6679,7 +7021,15 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     if (req.path.startsWith('/api/subscription')) return st;
     if (key === 'POST /api/auth/logout') return st;
     if (st.plan === 'basic') {
-      await basicGate({ db, tenantId: device.tenantId, req });
+      try {
+        await basicGate({ db, tenantId: device.tenantId, req });
+      } catch (e) {
+        // إشارة للمزوّد: مقهى مجاني حاول ميزة مقفلة أو وصل حد الأصناف = مرشّح للاشتراك (لا تُفشل الطلب إن تعذّر التسجيل)
+        if (e?.code === 'PLAN_UPGRADE' || e?.code === 'PLAN_LIMIT_ITEMS') {
+          await db.collection('accounts').updateOne({ _id: device.accountId }, { $inc: { [`signals.${e.code === 'PLAN_LIMIT_ITEMS' ? 'items' : e.detail ?? 'other'}`]: 1 }, $set: { 'signals.lastAt': now() } }).catch(() => {});
+        }
+        throw e;
+      }
       return st;
     }
     if (st.status === 'expired' && (req.method === 'GET' || key === 'POST /api/auth/pin')) return st;
@@ -6699,7 +7049,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     const acc = await db.collection('accounts').findOne({ _id: device.accountId });
     const st = stateOf(acc);
     const requests = (await REQ().find({ accountId: device.accountId }).sort({ createdAt: -1 }).limit(5).toArray()).map(publicRequest);
-    return { ...st, enabled, freeTier, config: await config(), requests };
+    return { ...st, enabled, freeTier, config: await config(), requests, referral: await referralInfo(acc) };
   }
 
   async function submitRequest(device, body = {}, shop) {
@@ -6750,6 +7100,46 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     return until;
   }
 
+  // ---------------------------------------------------------------- «مقهى يجيب مقهى»
+  // لكل حساب رمز دعوة. المقهى الجديد يكتبه عند التسجيل؛ أول اشتراك مدفوع له يضيف شهراً لاشتراك من دعاه (مرة واحدة).
+  const REF_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  async function referralCode(acc) {
+    if (acc.ref) return acc.ref;
+    for (let i = 0; i < 5; i++) {
+      const code = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => REF_ALPHABET[b % REF_ALPHABET.length]).join('');
+      if (await db.collection('accounts').findOne({ ref: code })) continue;
+      const r = await db.collection('accounts').updateOne({ _id: acc._id, ref: { $exists: false } }, { $set: { ref: code } });
+      if (r.matchedCount) return code;
+      return (await db.collection('accounts').findOne({ _id: acc._id })).ref;
+    }
+    return null;
+  }
+  async function referralInfo(acc) {
+    if (!acc || !enabled) return null;
+    const code = await referralCode(acc);
+    const invited = await db.collection('accounts').find({ referredBy: acc._id }).project({ referralRewardedAt: 1 }).toArray();
+    return { code, invited: invited.length, rewarded: invited.filter((a) => a.referralRewardedAt).length };
+  }
+  async function rewardReferrer(admin, acc) {
+    if (!acc.referredBy || acc.referralRewardedAt) return;
+    const r = await db.collection('accounts').updateOne({ _id: acc._id, referralRewardedAt: { $exists: false } }, { $set: { referralRewardedAt: now() } });
+    if (!r.matchedCount) return;
+    const referrer = await db.collection('accounts').findOne({ _id: acc.referredBy });
+    if (!referrer) return;
+    const paid = stateOf(referrer).status === 'active';
+    const until = await extend(referrer, { months: 1, free: !paid });
+    await audit(admin, 'referral.reward', { tenantId: referrer.tenantId, from: acc.tenantId, until });
+  }
+  /** عند التسجيل: ربط الحساب الجديد بمن دعاه (رمز صحيح وليس نفسه) */
+  async function linkReferral(accountId, code) {
+    const c = String(code ?? '').trim().toUpperCase().replace(/\s/g, '');
+    if (!/^[A-Z0-9]{6}$/.test(c)) return null;
+    const ref = await db.collection('accounts').findOne({ ref: c });
+    if (!ref || ref._id === accountId) return null;
+    await db.collection('accounts').updateOne({ _id: accountId }, { $set: { referredBy: ref._id } });
+    return ref._id;
+  }
+
   async function accountOfTenant(tenantId) {
     const id = checkId(tenantId);
     return (await db.collection('accounts').findOne({ tenantId: id })) ?? (await db.collection('accounts').findOne({ branches: id }));
@@ -6777,6 +7167,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     let until = null;
     if (approve) until = await extend(acc, { months: body.months, days: body.days, free: body.free === true });
     else if (!decisionNote) throw bad('REQUIRED', 'note');
+    if (approve && body.free !== true) await rewardReferrer(admin, acc);
     await REQ().updateOne({ _id: r._id, status: 'pending' }, { $set: {
       status: approve ? 'approved' : 'rejected', decidedAt: now(), decidedBy: admin.email, decisionNote,
       ...(approve ? { months: body.months ?? 0, days: body.days ?? 0, free: body.free === true, until } : {}),
@@ -6798,6 +7189,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     }
     const method = ['cash', 'transfer', 'free'].includes(body.method) ? body.method : 'free';
     const until = await extend(acc, { months: body.months, days: body.days, free: method === 'free' });
+    if (method !== 'free') await rewardReferrer(admin, acc);
     const shop = await db.collection('tenants').findOne({ _id: acc.tenantId });
     await REQ().insertOne({ _id: newId(), accountId: acc._id, tenantId: acc.tenantId, email: acc.email, ownerName: acc.name, shopName: shop?.name ?? null,
       method, phone: null, reference: null, note, status: 'approved', manual: true, createdAt: now(), decidedAt: now(), decidedBy: admin.email,
@@ -6827,7 +7219,7 @@ function createSubscriptions({ db, now, newId, admins = new Set(), enabled = fal
     return (await AUDIT().find({}).sort({ at: -1 }).limit(Math.min(Number(limit) || 200, 500)).toArray()).map(({ _id, ...x }) => x);
   }
 
-  return { enabled, freeTier, stateOf, stateForAccount, gate, clientInfo, submitRequest, config, listRequests, requestImage, decide, setForTenant, saveConfig, auditLog, audit, forget };
+  return { enabled, freeTier, stateOf, stateForAccount, gate, clientInfo, linkReferral, submitRequest, config, listRequests, requestImage, decide, setForTenant, saveConfig, auditLog, audit, forget };
 }
 
 return { addMonths, createSubscriptions };
@@ -7235,6 +7627,7 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
       await app.ctx.services.auth.setup({ storeName: shopName, ownerName, pin: body.pin, seed: body.seed !== false });
       const staff = await app.ctx.services.auth.login({ pin: body.pin }, ip);
       const device = await createDevice(account);
+      if (body.ref) await subs.linkReferral(account._id, body.ref).catch(() => null);
       return { status: 200, body: { shop: { id: tenantId, name: shopName, subscription: subs.stateOf(account) }, employee: staff.employee }, setDevice: device, setToken: staff.token };
     } catch (e) {
       // لا نترك حساباً بلا مقهى
@@ -7908,6 +8301,16 @@ const ERRORS = {
   OUT_OF_STOCK: 'هذا الصنف غير متوفر حالياً — نفد من المخزون.',
   INSUFFICIENT_STOCK: 'الكمية أكبر من الرصيد الموجود في المخزون.',
   INSUFFICIENT_POINTS: 'رصيد النقاط غير كافٍ.',
+  COUPON_INVALID: 'رمز الكوبون غير صحيح أو موقوف.',
+  COUPON_EXPIRED: 'انتهت صلاحية الكوبون.',
+  COUPON_USED_UP: 'استُخدم الكوبون بعدد مراته كاملاً.',
+  COUPON_MIN_TOTAL: 'الكوبون لفاتورة أكبر.',
+  COUPON_NEEDS_CUSTOMER: 'هذا الكوبون مرة لكل زبون: اربط الزبون بالطلب أولاً.',
+  COUPON_ALREADY_USED: 'هذا الزبون استخدم الكوبون من قبل.',
+  COUPON_CODE_TAKEN: 'يوجد كوبون بنفس الرمز.',
+  INVALID_CODE: 'الرمز من 3 إلى 20 حرفاً أو رقماً بلا مسافات.',
+  WALLET_INSUFFICIENT: 'رصيد محفظة الزبون غير كافٍ.',
+  WALLET_NEEDS_CUSTOMER: 'الدفع من المحفظة يحتاج زبوناً مربوطاً بالطلب.',
   DRAWER_INSUFFICIENT: 'لا يوجد نقد كافٍ في الدرج لهذه العملية. أدخل نقداً أولاً، أو أرجع المبلغ بطريقة أخرى.',
   POINTS_EXCEED_TOTAL: 'النقاط أكبر من قيمة الفاتورة.',
   OVERPAYMENT: 'المبلغ المدفوع أكبر من المستحق.',
@@ -8390,7 +8793,7 @@ const modals = {
       ${lines}
       <form class="stack" data-form="refund-submit" id="refund-form">
         <div class="grid-2">
-          ${field('طريقة إرجاع المبلغ', `<select name="paymentTypeId" id="refund-type"><option value="">كما دفع الزبون (${esc(r.payments.map((p) => p.typeName).join(' + '))})</option>${types.map((p) => `<option value="${p.id}">${esc(p.name)} فقط</option>`).join('')}</select>`)}
+          ${field('طريقة إرجاع المبلغ', `<select name="paymentTypeId" id="refund-type"><option value="">كما دفع الزبون (${esc(r.payments.map((p) => p.typeName).join(' + '))})</option>${types.map((p) => `<option value="${p.id}">${esc(p.name)} فقط</option>`).join('')}${r.customerId ? `<option value="wallet">محفظة ${esc(r.customerName ?? 'الزبون')} (رصيد)</option>` : ''}</select>`)}
           ${field('السبب', '<input name="reason" id="refund-reason" required minlength="2" maxlength="120" placeholder="طلب خاطئ، جودة…">')}
         </div>
         <label class="check"><input type="checkbox" name="restock" id="refund-restock"> إعادة الأصناف الجاهزة إلى المخزون (المشروبات المحضّرة لا تعود)</label>
@@ -8724,7 +9127,8 @@ return { FLOOR_W, FLOOR_H, floorTables, hasFloor, floorMap, floorLegend, install
 // ---- public/js/views/pos.js
 const __m_public_js_views_pos_js = await (async () => {
 const { calculateTicket, unitPrice } = __m_shared_calc_js;
-const { loyaltyOf, nextTier, tierOf } = __m_shared_loyalty_js;
+const { loyaltyOf, nearBirthday, nextTier, tierOf } = __m_shared_loyalty_js;
+const { isBasic } = __m_public_js_plan_js;
 const { esc, money, parseAmount, pct, time } = __m_shared_format_js;
 const { del, get, post, uid } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
@@ -8735,6 +9139,7 @@ const { itemEmoji } = __m_public_js_emoji_js;
 const { floorLegend, floorMap, floorTables, hasFloor } = __m_public_js_floor_js;
 const { discardFailed, failedSales, pendingSales, queueSale, rememberBootstrap, retryFailed, savedBootstrap } = __m_public_js_offline_js;
 // شاشة البيع: الأصناف ← التذكرة ← الدفع. الحساب للعرض بنفس كود الخادم (shared/calc.js).
+
 
 
 
@@ -8770,7 +9175,7 @@ async function loadBootstrap() {
 }
 
 function emptyCart() {
-  return { lines: [], discountIds: [], customer: null, pointsRedeemed: 0, diningOption: state.settings?.diningOptions?.[0]?.id ?? null, ticket: null };
+  return { lines: [], discountIds: [], customer: null, coupon: null, pointsRedeemed: 0, diningOption: state.settings?.diningOptions?.[0]?.id ?? null, ticket: null };
 }
 
 const itemById = (id) => state.catalog.items.find((i) => i.id === id);
@@ -8782,7 +9187,8 @@ function cartTotals(cart = state.pos.cart) {
   if (!cart.lines.length) return { gross: 0, discountTotal: 0, net: 0, tax: 0, total: 0, lines: [], appliedDiscounts: [], lineDiscount: 0, ticketDiscount: 0, pointsDiscount: 0 };
   return calculateTicket(
     cart.lines.map((l) => ({ qty: l.qty, unitPrice: lineUnit(l), discounts: l.discountIds.map(discountById).filter(Boolean) })),
-    { discounts: cart.discountIds.map(discountById).filter(Boolean), pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
+    // الكوبون آخر خصومات الفاتورة (نفس ترتيب الخادم)
+    { discounts: [...cart.discountIds.map(discountById).filter(Boolean), ...(cart.coupon ? [{ id: `coupon:${cart.coupon.id}`, name: `كوبون ${cart.coupon.code}`, type: cart.coupon.type, value: cart.coupon.value }] : [])], pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
   );
 }
 
@@ -9010,7 +9416,7 @@ function ticketPane(s) {
       </div>
     </li>`;
   }).join('');
-  const ticketDiscNames = cart.discountIds.map((d) => discountById(d)?.name).filter(Boolean);
+  const ticketDiscNames = [...cart.discountIds.map((d) => discountById(d)?.name), cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
   const dining = s.settings.diningOptions;
 
   return `<aside class="ticket ${cart.lines.length ? '' : 'is-empty'}" aria-label="التذكرة">
@@ -9025,8 +9431,9 @@ function ticketPane(s) {
       </div>
       <div class="ticket-meta">
         <select id="pos-dining" data-change="pos-dining" aria-label="نوع الطلب">${dining.map((d) => `<option value="${d.id}" ${cart.diningOption === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
-        <button class="customer-chip ${customer ? 'set' : ''}" data-action="pos-customer">${icon('user', 'sm')} ${customer ? `${esc(customer.name)} · ${customer.points} نقطة` : 'إضافة عميل'}</button>
+        <button class="customer-chip ${customer ? 'set' : ''}" data-action="pos-customer">${icon('user', 'sm')} ${customer ? `${esc(customer.name)}${s.settings.loyalty?.enabled ? ` · ${customer.points} نقطة` : ''}${customer.wallet ? ` · رصيد ${money(customer.wallet, { symbol: false })}` : ''}` : 'إضافة عميل'}</button>
       </div>
+      ${customer?.allergy || customer?.prefs || customer?.birthdaySoon ? `<div class="cust-hint">${customer.birthdaySoon ? `<span>${icon('star', 'sm')} عيد ميلاده هالأيام</span>` : ''}${customer.allergy ? `<span class="warn">${icon('alert', 'sm')} حساسية: ${esc(customer.allergy)}</span>` : ''}${customer.prefs ? `<span>${esc(customer.prefs)}</span>` : ''}</div>` : ''}
     </div>
     <ul class="lines">${lines ? `<li class="more-lines" data-action="pos-all-lines" hidden></li>${lines}` : `<li class="empty">${icon('cup')}<p>اختر مشروباً لبدء الطلب</p></li>`}</ul>
     <div class="totals">
@@ -9038,7 +9445,7 @@ function ticketPane(s) {
     </div>
     <div class="ticket-actions">
       <div class="row">
-        <button class="btn" data-action="pos-discounts" ${cart.lines.length && can('pos.discount') && s.catalog.discounts.length ? '' : 'disabled'}>${icon('tag', 'sm')} خصم</button>
+        <button class="btn" data-action="pos-discounts" ${cart.lines.length && ((can('pos.discount') && s.catalog.discounts.length) || !isBasic()) ? '' : 'disabled'}>${icon('tag', 'sm')} ${cart.coupon ? 'خصم · كوبون' : 'خصم'}</button>
         ${s.settings.features.openTickets && can('pos.tickets') ? `<button class="btn" data-action="pos-save" ${cart.lines.length && !s.busy ? '' : 'disabled'}>${icon('save', 'sm')} ${cart.ticket ? 'تحديث' : 'حفظ'}</button>` : ''}
       </div>
       <button class="btn primary lg block charge" data-action="pos-charge" ${cart.lines.length && !s.busy ? '' : 'disabled'}>
@@ -9127,8 +9534,11 @@ const modals = {
 
   discounts(s) {
     const cart = s.pos.cart;
-    const list = s.catalog.discounts.filter((d) => !d.restricted || can('pos.discount_restricted'));
-    return modalFrame({ title: 'خصم على الطلب', body: `<div class="opts">${list.map((d) => `
+    const list = can('pos.discount') ? s.catalog.discounts.filter((d) => !d.restricted || can('pos.discount_restricted')) : [];
+    const coupon = isBasic() ? '' : cart.coupon
+      ? `<div class="coupon-on">${icon('tag', 'sm')}<div><b>كوبون ${esc(cart.coupon.code)}</b><div class="muted small">${discountLabel(cart.coupon)}</div></div><span class="spacer"></span><button class="btn sm danger" data-action="coupon-remove">إزالة</button></div>`
+      : `<form class="row" data-form="coupon-apply" style="align-items:flex-end">${field('رمز كوبون', `<input name="code" id="coupon-code" dir="ltr" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="HALA10">`)}<button class="btn olive" type="submit" ${s.busy ? 'disabled' : ''}>تطبيق</button></form>`;
+    return modalFrame({ title: 'خصم على الطلب', body: `${coupon}<div class="opts">${list.map((d) => `
       <button class="opt ${cart.discountIds.includes(d.id) ? 'on' : ''}" data-action="ticket-discount" data-id="${d.id}">
         <span>${esc(d.name)}</span><small>${discountLabel(d)}${d.restricted ? ' · يتطلب مديراً' : ''}</small></button>`).join('')}</div>
       <p class="muted small">النسبة تُحسب على المجموع بعد خصومات الأصناف، ثم يُطرح الخصم الثابت. يوزَّع الخصم على الأصناف لحساب الأرباح بدقة.</p>`,
@@ -9143,10 +9553,18 @@ const modals = {
     const list = (m.results ?? []).map((c) => `<tr class="click" data-action="customer-pick" data-id="${c.id}">
       <td><b>${esc(c.name)}</b><div class="muted small">${esc(c.phone ?? '')}</div></td>
       <td class="num">${c.visits} زيارة</td><td>${loyalty ? tierInfo(s, c).pill : ''}</td><td class="num">${loyalty ? `${c.points} نقطة` : ''}</td></tr>`).join('');
+    const usual = current?.usual ?? [];
     const body = current ? `
       <div class="card pad row wrap"><div class="avatar">${esc(current.name.slice(0, 1))}</div>
-        <div><b>${esc(current.name)}</b> ${loyalty ? tierInfo(s, current).pill : ''}<div class="muted small">${current.points} نقطة متاحة${loyalty ? tierInfo(s, current).next : ''}</div></div><span class="spacer"></span>
+        <div><b>${esc(current.name)}</b> ${loyalty ? tierInfo(s, current).pill : ''}<div class="muted small">${loyalty ? `${current.points} نقطة متاحة${tierInfo(s, current).next}` : esc(current.phone ?? '')}</div></div><span class="spacer"></span>
         <button class="btn sm danger" data-action="customer-remove">إزالة</button></div>
+      ${current.allergy || current.prefs ? `<div class="cust-hint">${current.allergy ? `<span class="warn">${icon('alert', 'sm')} حساسية: ${esc(current.allergy)}</span>` : ''}${current.prefs ? `<span>${esc(current.prefs)}</span>` : ''}</div>` : ''}
+      ${usual.length ? `<div class="stack" style="gap:6px"><span class="label">طلبه المعتاد</span><div class="row wrap">${usual.map((u, i) => `<button class="chip" data-action="customer-usual" data-i="${i}">${icon('plus', 'sm')} ${esc(u.itemName)}${u.variantName ? ` ${esc(u.variantName)}` : ''}${u.modifiers.length ? ` · ${esc(u.modifiers.join('، '))}` : ''} <small class="muted">×${u.times}</small></button>`).join('')}</div></div>` : ''}
+      <div class="wallet-box"><div><span class="label">رصيد المحفظة</span><div class="wallet-amt num">${money(current.wallet ?? 0)}</div></div>
+        ${isBasic() ? '' : `<form class="row" data-form="wallet-topup" style="align-items:flex-end;flex:1;justify-content:flex-end">
+          ${field('شحن', '<input name="amount" id="wallet-amount" inputmode="numeric" placeholder="10,000" style="width:120px">')}
+          <select name="method" id="wallet-method" aria-label="طريقة الشحن" style="width:auto"><option value="cash">نقد (للدرج)</option><option value="other">تحويل</option></select>
+          <button class="btn" type="submit" ${s.busy ? 'disabled' : ''}>${icon('plus', 'sm')} شحن</button></form>`}</div>
       ${loyalty && current.points > 0 ? `<form class="stack" data-form="customer-points">
         ${field('استبدال نقاط (1 نقطة = 1 د.ع)', `<input class="amount-input" name="points" id="cust-points" inputmode="numeric" value="${cart.pointsRedeemed || ''}" placeholder="0">`, `بحد أقصى ${Math.min(current.points, cartTotals({ ...cart, pointsRedeemed: 0 }).net)} نقطة`)}
         <button class="btn olive" type="submit">${icon('star', 'sm')} تطبيق</button></form>` : ''}`
@@ -9197,7 +9615,9 @@ const modals = {
     const total = m.total;
     const paid = m.payments.reduce((a, p) => a + p.amount, 0);
     const remaining = total - paid;
-    const types = s.settings.paymentTypes.filter((p) => p.active);
+    // المحفظة طريقة دفع حين يكون للزبون رصيد (وبوجود الإنترنت: الرصيد يُتحقق منه على الخادم)
+    const walletLeft = (s.pos.cart.customer?.wallet ?? 0) - m.payments.filter((p) => p.typeId === WALLET.id).reduce((a, p) => a + p.amount, 0);
+    const types = [...s.settings.paymentTypes.filter((p) => p.active), ...(s.pos.cart.customer?.wallet > 0 && s.online !== false ? [WALLET] : [])];
     const type = types.find((p) => p.id === m.typeId) ?? types[0];
     const isCash = type.kind === 'cash';
     const amount = parseAmount(m.amountText) ?? remaining;
@@ -9207,6 +9627,7 @@ const modals = {
         <div class="row"><button class="icon-btn" style="color:#fff" data-action="close-modal" aria-label="رجوع">${icon('arrow')}</button><span class="label" style="color:#b8bf98">${s.pos.cart.ticket ? esc(s.pos.cart.ticket.name) : 'طلب جديد'}</span></div>
         <div><div class="due-label">المستحق</div><div class="due num">${money(total)}</div></div>
         <div class="pay-summary">${s.pos.cart.lines.map((l) => `<div><span>${l.qty}× ${esc(l.itemName)}${l.variantName ? ` ${esc(l.variantName)}` : ''}</span><span class="num">${money(lineUnit(l) * l.qty, { symbol: false })}</span></div>`).join('')}
+          ${(() => { const t = safeTotals(); return t.discountTotal ? `<div><span>الخصم${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
           ${s.pos.cart.customer ? `<div><span>${icon('user', 'sm')} ${esc(s.pos.cart.customer.name)}</span></div>` : ''}</div>
         ${m.payments.length ? `<div class="split">${m.payments.map((p, i) => `<div class="split-row"><span>${esc(p.typeName)}</span><span class="num">${money(p.amount)}</span>
           <button class="icon-btn" style="width:28px;height:28px;color:#dde2c8" data-action="pay-remove" data-i="${i}" aria-label="حذف الدفعة">${icon('x', 'sm')}</button></div>`).join('')}
@@ -9217,7 +9638,7 @@ const modals = {
       <section class="pay-main">
         <div class="pay-types">${types.map((p) => `<button class="pay-type ${p.id === type.id ? 'on' : ''}" data-action="pay-type" data-id="${p.id}">${icon(p.kind === 'cash' ? 'cash' : p.kind === 'card' ? 'card' : 'wallet')} ${esc(p.name)}</button>`).join('')}</div>
         ${field('المبلغ لهذه الدفعة', `<input class="amount-input" id="pay-amount" inputmode="numeric" value="${esc(m.amountText ?? String(remaining))}" data-input="pay-amount" autocomplete="off">`)}
-        ${isCash ? '' : field('رقم المرجع (اختياري)', '<input id="pay-ref" maxlength="40" dir="ltr" autocomplete="off">')}
+        ${type.kind === 'wallet' ? `<p class="muted small" style="margin:0">رصيد ${esc(s.pos.cart.customer.name)}: <b class="num">${money(walletLeft)}</b>${walletLeft < remaining ? ' · أكمل الباقي بطريقة أخرى' : ''}</p>` : isCash ? '' : field('رقم المرجع (اختياري)', '<input id="pay-ref" maxlength="40" dir="ltr" autocomplete="off">')}
         <div class="spacer"></div>
         ${amount < remaining ? `<button class="btn lg block" data-action="pay-add" ${valid ? '' : 'disabled'}>${icon('plus', 'sm')} إضافة دفعة ${money(Number.isSafeInteger(amount) ? amount : 0)}</button>` : ''}
         <button class="btn primary lg block" data-action="pay-confirm" ${(valid && amount === remaining) || (remaining === 0) ? '' : 'disabled'} ${s.busy ? 'disabled' : ''}>${s.busy ? 'جارٍ الحفظ…' : `${icon('check', 'sm')} تأكيد الدفع`}</button>
@@ -9233,6 +9654,7 @@ function doneView(m) {
     ${m.offline ? '<p class="muted small">لا يوجد إنترنت الآن. سيُرسل البيع تلقائياً ويأخذ رقم إيصاله عند عودة الاتصال.</p>' : ''}
     ${change ? `<div><div class="muted">الباقي للعميل</div><div class="change num">${money(change)}</div></div>` : `<p class="muted">${money(m.receipt.totals.total)}</p>`}
     ${m.receipt.pointsEarned ? `<span class="pill olive">${icon('star', 'sm')} +${m.receipt.pointsEarned} نقطة لـ ${esc(m.receipt.customerName)}</span>` : ''}
+    ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
     <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button>`}
       <button class="btn primary lg" style="flex:1.4" data-action="pay-new" autofocus>طلب جديد</button></div>
   </div></div>`;
@@ -9390,19 +9812,56 @@ on({
       try { m.results = await get('/api/customers', { search: m.search }); render(); } catch (e) { fail(e); }
     }, 220);
   },
-  'customer-pick': (el) => {
+  'customer-pick': (el) => busy(async () => {
     const c = state.modal.results.find((x) => x.id === el.dataset.id);
-    state.pos.cart.customer = { id: c.id, name: c.name, points: c.points };
+    setCustomer(c);
     state.pos.cart.pointsRedeemed = 0;
-    closeModal();
-  },
+    // الملف الكامل (طلبه المعتاد، رصيده): تبقى النافذة مفتوحة لعرضه إن كان فيه ما يفيد الكاشير
+    try {
+      const full = await get(`/api/customers/${c.id}`);
+      setCustomer(full);
+      if (!full.usual?.length && !full.allergy && !full.prefs && !full.wallet) state.modal = null;
+    } catch { state.modal = null; }
+  }),
   'customer-create': (_el, _e, data) => busy(async () => {
     const c = await post('/api/customers', { name: data.name, phone: data.phone || null });
-    state.pos.cart.customer = { id: c.id, name: c.name, points: c.points };
+    setCustomer(c);
     state.modal = null;
     toast(`أُضيف ${c.name}`, 'ok');
   }),
   'customer-remove': () => { state.pos.cart.customer = null; state.pos.cart.pointsRedeemed = 0; render(); },
+  'customer-usual': (el) => {
+    const u = state.pos.cart.customer?.usual?.[Number(el.dataset.i)];
+    const item = u && state.catalog.items.find((i) => i.variants.some((v) => v.id === u.variantId));
+    const variant = item?.variants.find((v) => v.id === u.variantId);
+    if (!variant) { toast('الصنف لم يعد متاحاً', 'bad'); return; }
+    // الإضافات بأسمائها من قائمة الصنف الحالية
+    const optionIds = (item.modifierIds ?? []).map(modifierById).filter(Boolean).flatMap((m) => m.options).filter((o) => u.modifiers.includes(o.name)).map((o) => o.id);
+    if (!stockAllows(variant.id, 1)) { notAvailable(u.itemName, 0); return; }
+    addToCart(cartLineFrom({ item, variant, optionIds, qty: 1 }));
+    toast(`أُضيف ${u.itemName}`, 'ok');
+    render();
+  },
+  'wallet-topup': (_el, _e, data) => busy(async () => {
+    const c = state.pos.cart.customer;
+    const amount = parseAmount(data.amount);
+    if (!Number.isSafeInteger(amount) || amount < 250) throw new Error('اكتب مبلغ الشحن');
+    const r = await post(`/api/customers/${c.id}/wallet`, { clientId: uid(), amount, method: data.method });
+    setCustomer({ ...c, ...r, usual: c.usual });
+    toast(`شُحن ${money(amount)} · الرصيد ${money(r.wallet)}`, 'ok');
+  }),
+  'coupon-apply': (_el, _e, data) => busy(async () => {
+    const cart = state.pos.cart;
+    const code = String(data.code ?? '').trim();
+    if (!code) throw new Error('اكتب رمز الكوبون');
+    const c = await get('/api/pos/coupon', { code, ...(cart.customer ? { customerId: cart.customer.id } : {}) });
+    if (c.minTotal && cartTotals({ ...cart, coupon: null, pointsRedeemed: 0 }).gross < c.minTotal) throw new Error(`الكوبون لفاتورة ${money(c.minTotal)} أو أكثر`);
+    cart.coupon = c;
+    cart.pointsRedeemed = 0;
+    state.modal = null;
+    toast(`طُبّق كوبون ${c.code}`, 'ok');
+  }),
+  'coupon-remove': () => { state.pos.cart.coupon = null; render(); },
   'customer-points': (_el, _e, data) => {
     const cart = state.pos.cart;
     const pts = parseAmount(data.points) ?? 0;
@@ -9465,7 +9924,7 @@ on({
     }
     state.pos.cart = { lines, discountIds: t.discountIds, customer: null, pointsRedeemed: 0, diningOption: t.diningOption ?? state.settings.diningOptions[0].id,
       ticket: { id: t.id, version: t.version, name: t.name, note: t.note, tableId: t.tableId ?? null } };
-    if (t.customerId) get(`/api/customers/${t.customerId}`).then((c) => { state.pos.cart.customer = { id: c.id, name: c.name, points: c.points }; render(); }).catch(() => {});
+    if (t.customerId) get(`/api/customers/${t.customerId}`).then((c) => { setCustomer(c); render(); }).catch(() => {});
     if (missing) toast(`${missing} صنف لم يعد متوفراً وأُزيل من التذكرة`, 'bad');
     closeModal();
   },
@@ -9486,7 +9945,17 @@ on({
     const cash = state.settings.paymentTypes.find((p) => p.active && p.kind === 'cash');
     openModal({ type: 'pay', stage: 'pay', total, payments: [], typeId: cash?.id, amountText: String(total), clientId: uid() });
   },
-  'pay-type': (el) => { state.modal.typeId = el.dataset.id; render(); },
+  'pay-type': (el) => {
+    const m = state.modal;
+    m.typeId = el.dataset.id;
+    // المحفظة: المبلغ المقترح = الأقل من الباقي والرصيد
+    if (m.typeId === WALLET.id) {
+      const remaining = m.total - m.payments.reduce((a, x) => a + x.amount, 0);
+      const left = (state.pos.cart.customer?.wallet ?? 0) - m.payments.filter((p) => p.typeId === WALLET.id).reduce((a, p) => a + p.amount, 0);
+      m.amountText = String(Math.max(0, Math.min(remaining, left)));
+    }
+    render();
+  },
   'pay-amount': (el) => { state.modal.amountText = el.value; render(); },
   'pay-add': () => {
     const m = state.modal;
@@ -9517,6 +9986,7 @@ on({
       clientId: m.clientId,
       lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifiers.map((x) => x.id), note: l.note || null, discountIds: l.discountIds, ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) })),
       discountIds: cart.discountIds, customerId: cart.customer?.id ?? null, pointsRedeemed: cart.pointsRedeemed,
+      ...(cart.coupon ? { couponCode: cart.coupon.code } : {}),
       diningOption: cart.diningOption, ticketId: cart.ticket?.id ?? null, ticketName: cart.ticket?.name ?? null,
       clientTotal: m.total, payments: payments.map((p) => ({ typeId: p.typeId, amount: p.amount, tendered: p.tendered })),
     };
@@ -9544,11 +10014,25 @@ on({
   'pay-new': () => closeModal(),
 });
 
+const WALLET = { id: 'wallet', name: 'المحفظة', kind: 'wallet' };
+
+/** الزبون على الطلب: ما يحتاجه البيع والعرض فقط */
+function setCustomer(c) {
+  const tz = state.settings?.tzOffsetMin ?? 180;
+  const today = new Date(Date.now() + tz * 60000).toISOString().slice(0, 10);
+  state.pos.cart.customer = { id: c.id, name: c.name, phone: c.phone ?? null, points: c.points ?? 0, wallet: c.wallet ?? 0, totalSpent: c.totalSpent ?? 0,
+    prefs: c.prefs ?? null, allergy: c.allergy ?? null, usual: c.usual ?? state.pos.cart.customer?.usual ?? [], birthdaySoon: nearBirthday(c.birthday, today) };
+}
+
 function currentPayment(m) {
-  const type = state.settings.paymentTypes.find((p) => p.id === m.typeId);
+  const type = m.typeId === WALLET.id ? WALLET : state.settings.paymentTypes.find((p) => p.id === m.typeId);
   const remaining = m.total - m.payments.reduce((a, x) => a + x.amount, 0);
   const amount = parseAmount(m.amountText) ?? remaining;
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining) { toast('مبلغ غير صالح', 'bad'); return null; }
+  if (type.id === WALLET.id) {
+    const left = (state.pos.cart.customer?.wallet ?? 0) - m.payments.filter((p) => p.typeId === WALLET.id).reduce((a, p) => a + p.amount, 0);
+    if (amount > left) { toast(`رصيد المحفظة ${money(left)} فقط`, 'bad'); return null; }
+  }
   return { typeId: type.id, typeName: type.name, amount, tendered: amount };
 }
 
@@ -9671,6 +10155,7 @@ const routes = {
         <header><b>رقم #${o.number}</b><span class="kd-time">${icon('clock', 'sm')} ${time(o.createdAt, tz)}${o.done ? '' : ` · ${o.mins} د`}</span></header>
         <div class="kd-sub"><span>${icon(where[0], 'sm')} ${esc(where[1])}</span>${o.qr ? '<span class="kd-flag qr">QR</span>' : ''}${o.urgent ? `<span class="kd-flag">${icon('bolt', 'sm')} عاجل</span>` : ''}<span class="kd-state">${state}</span></div>
         ${o.customerName ? `<div class="kd-who">${icon('user', 'sm')} ${esc(o.customerName)}</div>` : ''}
+        ${o.customerPrefs ? `<div class="kd-prefs">${icon('alert', 'sm')} ${esc(o.customerPrefs)}</div>` : ''}
         <ul class="kd-lines">${o.lines.map((l) => `<li class="${l.refundedQty >= l.qty ? 'void' : ''}">
           <div class="kd-line"><b>${esc(l.name)}${l.variant ? ` <small>${esc(l.variant)}</small>` : ''}</b><span class="kd-qty">×${l.show}</span></div>
           ${l.modifiers.length ? `<div class="kd-box add"><span class="kd-tag">إضافة</span><ul>${l.modifiers.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
@@ -9738,27 +10223,34 @@ const routes = {
     const L = loyaltyOf(s.settings);
     const loyalty = L.enabled;
     const tz = s.settings?.tzOffsetMin ?? 180;
-    const away = !!v.away;
+    const away = v.mode === 'away';
+    const bday = v.mode === 'bday';
+    const anyWallet = (v.list ?? []).some((c) => c.wallet > 0);
     const days = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400_000) : null);
     // رسالة ترجّع الزبون الغائب: باسمه ونقاطه (رقم عراقي 07… يصير 9647…)
     const wa = (c) => {
       const n = String(c.phone ?? '').replace(/\D/g, '').replace(/^0/, '964');
-      const msg = `هلا ${c.name}، اشتاقينالك بـ${s.settings?.name ?? 'مقهانا'} ☕${loyalty && c.points ? ` عندك ${c.points} نقطة تنتظرك، تگدر تستبدلها بزيارتك الجاية.` : ''} نشوفك قريب!`;
+      const shop = s.settings?.name ?? 'مقهانا';
+      const msg = bday
+        ? `هلا ${c.name}، كل عام وانت بخير من ${shop} ☕${loyalty && L.birthdayPoints ? ` هديتك ${L.birthdayPoints} نقطة تنضاف بزيارتك هالأسبوع.` : ''}${v.coupon ? ` واستخدم الكوبون ${v.coupon}.` : ''} ننتظرك!`
+        : `هلا ${c.name}، اشتاقينالك بـ${shop} ☕${loyalty && c.points ? ` عندك ${c.points} نقطة تنتظرك، تگدر تستبدلها بزيارتك الجاية.` : ''}${v.coupon ? ` وهذا كوبون خصم إلك: ${v.coupon}.` : ''} نشوفك قريب!`;
       return n.length >= 10 ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : null;
     };
     const tierPill = (c) => { const t = tierOf(c.totalSpent, L.tiers); return `<span class="pill tier-${esc(t.id)}">${esc(t.name)}</span>`; };
     return `<div class="page">
       <div class="page-head"><h1>العملاء</h1><button class="btn primary" data-action="customer-new">${icon('plus', 'sm')} عميل جديد</button></div>
       ${loyaltyCard(L)}
-      <div class="toolbar"><div class="seg"><button class="${away ? '' : 'on'}" data-action="customers-away" data-v="0">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="1">الغائبون (${L.awayDays} يوم+)</button></div>
-        ${away ? '' : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
+      <div class="toolbar"><div class="seg"><button class="${away || bday ? '' : 'on'}" data-action="customers-away" data-v="all">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="away">الغائبون (${L.awayDays} يوم+)</button><button class="${bday ? 'on' : ''}" data-action="customers-away" data-v="bday">أعياد الميلاد</button></div>
+        ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
+      ${bday ? `<p class="muted small" style="margin:0">أعياد ميلاد الأيام السبعة القادمة. هنّئهم بواتساب${loyalty && L.birthdayPoints ? `، وهديتهم ${L.birthdayPoints} نقطة تنضاف تلقائياً إذا زاروا خلال 3 أيام من عيد ميلادهم` : ''}.</p>` : ''}
       <div class="table-wrap"><table>
-        <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}<th>آخر زيارة</th>${away ? '<th></th>' : ''}</tr></thead>
+        <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}${anyWallet ? '<th class="num">المحفظة</th>' : ''}<th>${bday ? 'عيد الميلاد' : 'آخر زيارة'}</th>${away || bday ? '<th></th>' : ''}</tr></thead>
         <tbody>${(v.list ?? []).map((c) => `<tr class="click" data-action="customer-edit" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.note ? `<div class="muted small">${esc(c.note)}</div>` : ''}</td>
           <td dir="ltr" style="text-align:end">${esc(c.phone ?? '')}</td><td class="num">${c.visits}</td><td class="num">${money(c.totalSpent)}</td>
-          ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}<td class="muted small">${c.lastVisitAt ? `${dateTime(c.lastVisitAt, tz)}${away ? `<div>قبل ${days(c.lastVisitAt)} يوم</div>` : ''}` : '—'}</td>
-          ${away ? `<td>${wa(c) ? `<a class="btn sm" href="${wa(c)}" target="_blank" rel="noopener" data-stop>${icon('chat', 'sm')} واتساب</a>` : ''}</td>` : ''}</tr>`).join('')
+          ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}${anyWallet ? `<td class="num">${c.wallet ? money(c.wallet) : '<span class="muted">—</span>'}</td>` : ''}
+          <td class="muted small">${bday ? esc(c.birthday ?? '') : c.lastVisitAt ? `${dateTime(c.lastVisitAt, tz)}${away ? `<div>قبل ${days(c.lastVisitAt)} يوم</div>` : ''}` : '—'}</td>
+          ${away || bday ? `<td>${wa(c) ? `<a class="btn sm" href="${wa(c)}" target="_blank" rel="noopener" data-stop>${icon('chat', 'sm')} واتساب</a>` : ''}</td>` : ''}</tr>`).join('')
           || `<tr><td colspan="6"><div class="empty">${icon('users')}<p>${v.list ? 'لا عملاء مطابقين' : 'جارٍ التحميل…'}</p></div></td></tr>`}</tbody>
       </table></div>
     </div>`;
@@ -9829,6 +10321,7 @@ const modals = {
         ${field('نقاط الترحيب', `<input name="welcome" id="lo-welcome" inputmode="numeric" value="${L.welcomePoints}">`, 'تنضاف للزبون الجديد أول تسجيل')}
         ${field('الغياب بعد (يوم)', `<input name="away" id="lo-away" inputmode="numeric" value="${L.awayDays}">`, 'قائمة «الغائبون» تحت')}
       </div>
+      ${field('هدية عيد الميلاد (نقاط)', `<input name="bdayPts" id="lo-bday" inputmode="numeric" value="${L.birthdayPoints || ''}" placeholder="0" style="max-width:200px">`, 'تنضاف مرة بالسنة إذا زار خلال 3 أيام من عيد ميلاده')}
       <h3 style="margin:4px 0 0">المستويات</h3>
       <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
       ${tiers.map((t, i) => `<div class="grid-3">
@@ -9842,12 +10335,23 @@ const modals = {
     return modalFrame({ title: c.id ? c.name : 'عميل جديد', cls: 'wide', body: `<form class="stack" data-form="customer-save">
       <div class="grid-2">${field('الاسم', `<input name="name" id="cf-name" required minlength="2" maxlength="50" value="${esc(c.name ?? '')}">`)}
         ${field('الهاتف', `<input name="phone" id="cf-phone" inputmode="tel" maxlength="20" dir="ltr" value="${esc(c.phone ?? '')}">`)}</div>
-      ${field('ملاحظة', `<input name="note" id="cf-note" maxlength="200" value="${esc(c.note ?? '')}" placeholder="يفضل حليب الشوفان…">`)}
+      <div class="grid-2">${field('تفضيلاته', `<input name="prefs" id="cf-prefs" maxlength="120" value="${esc(c.prefs ?? '')}" placeholder="حليب شوفان، بلا سكر">`, 'تظهر للكاشير وعلى تذكرة التحضير')}
+        ${field('حساسية', `<input name="allergy" id="cf-allergy" maxlength="80" value="${esc(c.allergy ?? '')}" placeholder="مكسرات، لاكتوز">`)}</div>
+      <div class="grid-2">${field('عيد الميلاد', `<div class="row" style="gap:6px"><select name="bmonth" id="cf-bmonth" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${c.birthday?.slice(0, 2) === String(i + 1).padStart(2, '0') ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <select name="bday" id="cf-bday" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map((d) => `<option value="${d}" ${c.birthday?.slice(3) === d ? 'selected' : ''}>${Number(d)}</option>`).join('')}</select></div>`)}
+        ${field('ملاحظة', `<input name="note" id="cf-note" maxlength="200" value="${esc(c.note ?? '')}">`)}</div>
       <button class="btn primary" type="submit">حفظ</button></form>
+      ${c.id ? `<div class="wallet-box"><div><span class="label">رصيد المحفظة</span><div class="wallet-amt num">${money(c.wallet ?? 0)}</div></div>
+        ${isBasic() ? `<span class="muted small">الشحن ضمن الاشتراك ${lockTag('loyalty')}</span>` : `<form class="row" data-form="cust-topup" style="align-items:flex-end;flex:1;justify-content:flex-end">
+          ${field('شحن', '<input name="amount" id="cf-topup" inputmode="numeric" placeholder="10,000" style="width:120px">')}
+          <select name="method" id="cf-topup-method" aria-label="طريقة الشحن" style="width:auto"><option value="cash">نقد (للدرج)</option><option value="other">تحويل</option></select>
+          <button class="btn" type="submit" ${s.busy ? 'disabled' : ''}>${icon('plus', 'sm')} شحن</button></form>`}</div>` : ''}
+      ${c.usual?.length ? `<p class="small" style="margin:0"><b>طلبه المعتاد:</b> ${c.usual.map((u) => `${esc(u.itemName)}${u.variantName ? ` ${esc(u.variantName)}` : ''} ×${u.times}`).join('، ')}</p>` : ''}
       ${c.receipts ? `<h3>آخر الإيصالات</h3><div class="table-wrap"><table><tbody>${c.receipts.map((r) => `<tr><td class="num">#${r.number}</td><td class="muted small">${dateTime(r.createdAt, s.settings?.tzOffsetMin)}</td><td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`).join('') || '<tr><td class="muted">لا إيصالات</td></tr>'}</tbody></table></div>` : ''}` });
   },
 };
 
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const percentBp = (v, label) => { const t = String(v ?? '').trim().replace('٫', '.'); if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`${label}: نسبة غير صالحة`); const [w, f = ''] = t.split('.'); return Number(w) * 100 + Number(f.padEnd(2, '0')); };
 const wholeNum = (v, label) => { const n = parseAmount(String(v ?? '')); if (n === null || n < 0) throw new Error(`${label}: رقم غير صالح`); return n; };
 
@@ -9883,7 +10387,7 @@ async function enter() {
 async function loadKds() { state.view.kds = await get('/api/kds'); render(); }
 async function loadCustomers() {
   const v = state.view.customers;
-  v.list = await get('/api/customers', v.away ? { away: '1' } : { search: v.search });
+  v.list = await get('/api/customers', v.mode === 'away' ? { away: '1' } : v.mode === 'bday' ? { birthdays: '1' } : { search: v.search });
   render();
 }
 
@@ -9941,7 +10445,8 @@ on({
     state.modal = null;
     render();
   },
-  'customers-away': (el) => { const v = state.view.customers; v.away = el.dataset.v === '1'; v.list = null; render(); loadCustomers().catch(fail); },
+  'customers-away': (el) => { const v = state.view.customers; v.mode = el.dataset.v; v.list = null; render(); loadCustomers().catch(fail); },
+  'customers-coupon': (el) => { state.view.customers.coupon = el.value.trim().toUpperCase(); clearTimeout(state.view.customers.ctimer); state.view.customers.ctimer = setTimeout(render, 300); },
   'customers-search': (el) => {
     const v = state.view.customers;
     v.search = el.value;
@@ -9949,12 +10454,21 @@ on({
     v.timer = setTimeout(() => loadCustomers().catch(fail), 250);
   },
   'customer-new': () => openModal({ type: 'customer-form', customer: null }),
+  'cust-topup': (_el, _e, data) => busy(async () => {
+    const c = state.modal.customer;
+    const amount = parseAmount(data.amount);
+    if (!Number.isSafeInteger(amount) || amount < 250) throw new Error('اكتب مبلغ الشحن');
+    const r = await post(`/api/customers/${c.id}/wallet`, { clientId: uid(), amount, method: data.method });
+    state.modal.customer = { ...c, wallet: r.wallet };
+    toast(`شُحن ${money(amount)} · الرصيد ${money(r.wallet)}`, 'ok');
+    loadCustomers().catch(() => {});
+  }),
   'loyalty-edit': () => openModal({ type: 'loyalty-form' }),
   'loyalty-save': (_el, _e, d) => busy(async () => {
     const cur = loyaltyOf(state.settings);
     const loyalty = {
       enabled: isBasic() ? cur.enabled : !!d.enabled, rateBp: percentBp(d.rate, 'نسبة النقاط'),
-      welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'),
+      welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'), birthdayPoints: wholeNum(d.bdayPts || '0', 'هدية عيد الميلاد'),
       tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
         id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
         minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
@@ -9966,7 +10480,9 @@ on({
   }),
   'customer-edit': async (el) => { openModal({ type: 'customer-form', customer: await get(`/api/customers/${el.dataset.id}`) }); },
   'customer-save': (_el, _e, data) => busy(async () => {
-    await post('/api/customers', { id: state.modal.customer?.id, name: data.name, phone: data.phone || null, note: data.note || null });
+    if (!!data.bmonth !== !!data.bday) throw new Error('اختر شهر ويوم عيد الميلاد');
+    await post('/api/customers', { id: state.modal.customer?.id, name: data.name, phone: data.phone || null, note: data.note || null,
+      prefs: data.prefs || null, allergy: data.allergy || null, birthday: data.bmonth ? `${data.bmonth}-${data.bday}` : null });
     state.modal = null;
     toast('حُفظ العميل', 'ok');
     await loadCustomers();
@@ -10688,6 +11204,12 @@ function demoSignupNotice() {
     <a class="btn ghost block" href="#/">العودة للتجربة</a></div></div>`;
 }
 
+/** رمز الدعوة من الرابط (#/signup?ref=ABC123) إن وُجد */
+function refFromHash() {
+  const m = /[?&]ref=([A-Za-z0-9]{6})/.exec(typeof location !== 'undefined' ? location.hash : '');
+  return m ? m[1].toUpperCase() : '';
+}
+
 function signup(s) {
   return `<div class="acc">${side('افتح حساب مقهاك', 'دقيقتان، وبعدها تبيع أول كوب.', [
     'قائمة كوفي جاهزة بالأسعار والإضافات والوصفات، تعدّلها كما تريد.',
@@ -10712,6 +11234,7 @@ function signup(s) {
           ${field('تأكيد الرمز', '<input name="pin2" id="su-pin2" required inputmode="numeric" pattern="[0-9٠-٩۰-۹]{4,6}" maxlength="6" type="password" autocomplete="off">')}
         </div>
       </fieldset>
+      ${field('رمز دعوة (اختياري)', `<input name="ref" id="su-ref" maxlength="6" dir="ltr" autocomplete="off" autocapitalize="characters" value="${esc(refFromHash())}" placeholder="من مقهى دعاك">`)}
       <label class="check"><input type="checkbox" name="seed" checked> ابدأ بقائمة كوفي جاهزة</label>
       <button class="btn primary lg block" type="submit" ${s.busy ? 'disabled' : ''}>إنشاء الحساب وفتح المقهى</button>
     </form></main></div>`;
@@ -10812,7 +11335,7 @@ function initAccount({ loadSession }) {
       if (missing) { toast('أكمل كل الحقول', 'bad'); document.querySelector(`[name="${missing}"]`)?.focus(); return; }
       if (d.password !== d.password2) { toast('كلمتا المرور غير متطابقتين', 'bad'); document.getElementById('su-pass2')?.focus(); return; }
       if (latinDigits(d.pin) !== latinDigits(d.pin2)) { toast('الرمزان غير متطابقين', 'bad'); return; }
-      const r = await post('/api/account/signup', { shopName: d.shopName, ownerName: d.ownerName, email: d.email, password: d.password, pin: d.pin, seed: d.seed });
+      const r = await post('/api/account/signup', { shopName: d.shopName, ownerName: d.ownerName, email: d.email, password: d.password, pin: d.pin, seed: d.seed, ...(d.ref ? { ref: d.ref } : {}) });
       state.shop = r.shop;
       toast(`أهلاً بك في ${r.shop.name}`, 'ok');
       await afterShopReady(() => loadSession(r.employee));
@@ -11607,7 +12130,7 @@ const SECTIONS = [
   ['items', 'الأصناف', 'cup', 'admin.catalog'],
   ['categories', 'التصنيفات', 'layers', 'admin.catalog'],
   ['modifiers', 'الإضافات', 'plus', 'admin.catalog'],
-  ['discounts', 'الخصومات', 'tag', 'admin.catalog'],
+  ['discounts', 'الخصومات والكوبونات', 'tag', 'admin.catalog'],
   ['floor', 'خريطة الطاولات', 'layers', 'admin.catalog'],
   ['inventory', 'المخزون', 'box', 'admin.inventory'],
   ['hr', 'الموارد البشرية', 'users', 'hr.manage'],
@@ -11991,8 +12514,23 @@ const PAGES = {
         `<span class="small">${m.options.map((o) => `${esc(o.name)}${o.price ? ` (+${money(o.price, { symbol: false })})` : ''}`).join('، ')}</span>`]);
   },
   discounts(s, a) {
-    return simpleList('الخصومات', 'discount', (a.discounts ?? []).filter((d) => d.active !== false), ['الخصم', 'القيمة', 'القيود'],
+    const list = simpleList('الخصومات', 'discount', (a.discounts ?? []).filter((d) => d.active !== false), ['الخصم', 'القيمة', 'القيود'],
       (d) => [`<b>${esc(d.name)}</b>`, `<span class="num">${d.type === 'percent' ? pct(d.value) : money(d.value)}</span>`, d.restricted ? '<span class="pill warn">يتطلب مديراً</span>' : '<span class="muted">—</span>']);
+    // الكوبونات: رمز يكتبه الكاشير أو يُرسل للزبون بواتساب (ضمن الاشتراك)
+    const day = (d) => (d ? String(d).slice(0, 10) : '');
+    const coupons = isBasic() ? `<section class="card pad stack" style="margin-top:18px"><h2>الكوبونات ${lockTag('loyalty')}</h2><p class="muted" style="margin:0">رموز خصم ترسلها لزبائنك (مثل HALA10) بحدود وتاريخ انتهاء. ضمن الاشتراك الكامل.</p><button class="btn sm" data-action="sub-open">اشترك</button></section>`
+      : `<div class="page-head" style="margin-top:22px"><h2>الكوبونات</h2><button class="btn primary" data-action="coupon-new">${icon('plus', 'sm')} كوبون</button></div>
+      <p class="muted small" style="margin:0 0 8px">الكاشير يكتب الرمز من «خصم» في شاشة البيع. ابعث الرمز للزبائن الغائبين من صفحة العملاء.</p>
+      <div class="table-wrap"><table><thead><tr><th>الرمز</th><th>الخصم</th><th>الشروط</th><th class="num">الاستخدام</th><th>الحالة</th></tr></thead><tbody>
+      ${(a.coupons ?? []).map((c) => {
+        const expired = c.expiresAt && new Date(c.expiresAt) < new Date();
+        const status = !c.active ? '<span class="pill">موقوف</span>' : expired ? '<span class="pill bad">منتهي</span>' : c.maxUses !== null && c.uses >= c.maxUses ? '<span class="pill warn">نفد</span>' : '<span class="pill ok">فعّال</span>';
+        return `<tr class="click" data-action="coupon-edit" data-id="${c.id}"><td><b dir="ltr">${esc(c.code)}</b>${c.name && c.name !== c.code ? `<div class="muted small">${esc(c.name)}</div>` : ''}</td>
+          <td class="num">${c.type === 'percent' ? pct(c.value) : money(c.value)}</td>
+          <td class="small">${[c.minTotal ? `من ${money(c.minTotal)}` : '', c.oncePerCustomer ? 'مرة لكل زبون' : '', c.expiresAt ? `حتى ${day(c.expiresAt)}` : ''].filter(Boolean).join(' · ') || '<span class="muted">—</span>'}</td>
+          <td class="num">${c.uses}${c.maxUses !== null ? ` / ${c.maxUses}` : ''}</td><td>${status}</td></tr>`;
+      }).join('') || `<tr><td colspan="5" class="muted">${a.coupons ? 'لا كوبونات بعد' : 'جارٍ التحميل…'}</td></tr>`}</tbody></table></div>`;
+    return list + coupons;
   },
 
   inventory(s, a) {
@@ -12077,7 +12615,7 @@ const EXPENSE_NAMES = { ...EXPENSE_CATS, advances: 'سحوبات من الروا
 // ---------------------------------------------------------------- سجل العمليات
 const AUDIT_LABELS = {
   'receipt.refund': 'استرجاع', 'receipt.cancel': 'إلغاء طلب', 'inventory.receive_fix': 'تصحيح استلام', 'inventory.threshold': 'تعديل حد التنبيه', 'inventory.shortfall': 'بيع بنقص مخزون',
-  'hr.bonus': 'حافز', 'hr.fine': 'غرامة', 'hr.adjustment_delete': 'حذف حافز/غرامة', 'hr.attendance_fix': 'تصحيح حضور', 'hr.leave_approved': 'موافقة إجازة', 'hr.leave_rejected': 'رفض إجازة', 'hr.award': 'موظف الشهر', 'hr.policy': 'إعدادات الموارد البشرية', 'hr.profile': 'ملف موظف', 'hr.advance': 'سحب من الراتب', 'hr.advance_cancel': 'إلغاء سحب من الراتب', 'hr.payroll_pay': 'صرف راتب', 'hr.payroll_cancel': 'إلغاء صرف راتب', 'discount.restricted': 'خصم مقيد على بيع', 'discount.update': 'تعديل خصم', 'discounts.archive': 'أرشفة خصم',
+  'hr.bonus': 'حافز', 'hr.fine': 'غرامة', 'hr.adjustment_delete': 'حذف حافز/غرامة', 'hr.attendance_fix': 'تصحيح حضور', 'hr.leave_approved': 'موافقة إجازة', 'hr.leave_rejected': 'رفض إجازة', 'hr.award': 'موظف الشهر', 'hr.policy': 'إعدادات الموارد البشرية', 'hr.profile': 'ملف موظف', 'hr.advance': 'سحب من الراتب', 'hr.advance_cancel': 'إلغاء سحب من الراتب', 'hr.payroll_pay': 'صرف راتب', 'hr.payroll_cancel': 'إلغاء صرف راتب', 'discount.restricted': 'خصم مقيد على بيع', 'discount.update': 'تعديل خصم', 'coupon.create': 'كوبون جديد', 'coupon.update': 'تعديل كوبون', 'wallet.topup': 'شحن محفظة زبون', 'discounts.archive': 'أرشفة خصم',
   'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون',
   'item.create': 'صنف جديد', 'item.update': 'تعديل صنف/سعر', 'items.archive': 'أرشفة صنف', 'categories.archive': 'أرشفة تصنيف', 'modifiers.archive': 'أرشفة إضافة',
   'shift.open': 'فتح وردية', 'shift.close': 'إغلاق وردية', 'shift.pay_in': 'إدخال نقد للدرج', 'shift.pay_out': 'سحب نقد من الدرج',
@@ -12277,6 +12815,21 @@ const modals = {
         <button class="icon-btn" data-action="mo-remove" data-i="${i}" aria-label="حذف">${icon('x', 'sm')}</button></div>`).join('')}
       <button class="btn sm" data-action="mo-add">${icon('plus', 'sm')} خيار</button>`,
     foot: `${m.id ? '<button class="btn danger" data-action="modifier-archive">أرشفة</button>' : ''}<button class="btn primary" data-action="modifier-submit">حفظ</button>` });
+  },
+
+  'coupon-form'(s) {
+    const c = s.modal.doc ?? { code: '', name: '', type: 'percent', value: 1000, minTotal: 0, maxUses: null, oncePerCustomer: true, expiresAt: null, active: true };
+    return modalFrame({ title: c.id ? `كوبون ${c.code}` : 'كوبون جديد', body: `<form class="stack" data-form="coupon-save">
+      <div class="grid-2">${field('الرمز', `<input name="code" id="cp-code" required maxlength="20" dir="ltr" autocapitalize="characters" autocomplete="off" value="${esc(c.code)}" placeholder="HALA10">`, 'حروف أو أرقام بلا مسافات')}
+        ${field('اسم داخلي (اختياري)', `<input name="name" id="cp-name" maxlength="40" value="${esc(c.name && c.name !== c.code ? c.name : '')}" placeholder="رجعة الغائبين">`)}</div>
+      <div class="grid-2">${field('النوع', `<select name="type" id="cp-type"><option value="percent" ${c.type === 'percent' ? 'selected' : ''}>نسبة %</option><option value="amount" ${c.type === 'amount' ? 'selected' : ''}>مبلغ ثابت (د.ع)</option></select>`)}
+        ${field('القيمة', `<input name="value" id="cp-value" inputmode="decimal" required value="${c.type === 'percent' ? c.value / 100 : c.value}">`)}</div>
+      <div class="grid-3">${field('حد أدنى للفاتورة', `<input name="minTotal" id="cp-min" inputmode="numeric" value="${c.minTotal || ''}" placeholder="0">`)}
+        ${field('عدد الاستخدامات', `<input name="maxUses" id="cp-max" inputmode="numeric" value="${c.maxUses ?? ''}" placeholder="بلا حد">`)}
+        ${field('ينتهي في', `<input type="date" name="expiresAt" id="cp-exp" value="${c.expiresAt ? String(c.expiresAt).slice(0, 10) : ''}">`)}</div>
+      <label class="check"><input type="checkbox" name="oncePerCustomer" ${c.oncePerCustomer ? 'checked' : ''}> مرة واحدة لكل زبون (يلزم ربط الزبون بالطلب)</label>
+      ${c.id ? `<label class="check"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> فعّال</label>` : ''}
+      <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
 
   'discount-form'(s) {
@@ -12497,7 +13050,7 @@ async function loadSection(sub) {
     items: async () => { [a.items, a.categories, a.modifiers] = await Promise.all([get('/api/admin/items'), get('/api/admin/categories'), get('/api/admin/modifiers')]); syncImages(a.items); },
     categories: async () => { a.categories = await get('/api/admin/categories'); },
     modifiers: async () => { a.modifiers = await get('/api/admin/modifiers'); },
-    discounts: async () => { a.discounts = await get('/api/admin/discounts'); },
+    discounts: async () => { [a.discounts, a.coupons] = await Promise.all([get('/api/admin/discounts'), isBasic() ? Promise.resolve([]) : get('/api/admin/coupons')]); },
     inventory: async () => { a.inventory = await get('/api/admin/inventory'); a.lowCount = a.inventory.lowCount; a.stockItems = null; },
     employees: async () => { a.employees = await get('/api/admin/employees'); },
     settings: async () => { [a.settings, a.account] = await Promise.all([get('/api/admin/settings'), loadAccount()]); },
@@ -12767,6 +13320,17 @@ on({
     const value = d.type === 'percent' ? percentToBp(d.value) : num(d.value, 'القيمة');
     await post('/api/admin/discounts', { id: state.modal.doc?.id, name: d.name, type: d.type, value, restricted: d.restricted });
     state.modal = null; state.catalog = null; await loadSection('discounts');
+  }),
+  'coupon-new': () => openModal({ type: 'coupon-form', doc: null }),
+  'coupon-edit': (el) => openModal({ type: 'coupon-form', doc: (A().coupons ?? []).find((x) => x.id === el.dataset.id) }),
+  'coupon-save': (_el, _e, d) => busy(async () => {
+    const value = d.type === 'percent' ? percentToBp(d.value) : num(d.value, 'القيمة');
+    // تاريخ الانتهاء: نهاية ذلك اليوم بتوقيت بغداد
+    const expiresAt = d.expiresAt ? new Date(`${d.expiresAt}T23:59:59+03:00`).toISOString() : null;
+    await post('/api/admin/coupons', { id: state.modal.doc?.id, code: d.code, name: d.name || null, type: d.type, value,
+      minTotal: d.minTotal ? num(d.minTotal, 'الحد الأدنى') : 0, maxUses: d.maxUses ? num(d.maxUses, 'عدد الاستخدامات') : null,
+      oncePerCustomer: d.oncePerCustomer, expiresAt, active: state.modal.doc ? d.active : true });
+    state.modal = null; toast('حُفظ الكوبون', 'ok'); await loadSection('discounts');
   }),
   'discount-archive': () => busy(async () => { await del(`/api/admin/discounts/${state.modal.doc.id}`); state.modal = null; state.catalog = null; await loadSection('discounts'); }),
   'modifier-new': () => openModal({ type: 'modifier-form', doc: { name: '', selection: 'single', required: false, options: [{ name: '', price: '0' }] } }),
@@ -13088,6 +13652,8 @@ function overviewView(p, pendingReqs) {
   const won = recent.filter((l) => l.status === 'won').length;
   const expiring = rows.filter((r) => !r.branchOf && r.subscription && !r.subscription.unlimited && ['active', 'trial'].includes(r.subscription.status) && (r.subscription.daysLeft ?? 99) <= 7);
   const waiting = rows.filter((r) => !r.branchOf && r.subscription?.status === 'pending' && !r.pendingRequest);
+  // «جاهزون للاشتراك»: مجاني يبيع فعلاً ويحاول ميزات مقفلة أو قرب حد الأصناف، أو تجربته تنتهي — اتصل بهم اليوم
+  const ready = rows.filter((r) => r.lead).sort((a, b) => b.lead.score - a.lead.score);
   const todo = [
     [c.new, `${c.new} طلب عرض جديد من الموقع`, 'تواصل معهم على واتساب', 'leads'],
     [pendingReqs.length, `${pendingReqs.length} طلب اشتراك ينتظر موافقتك`, 'راجع الدفع وفعّل الحساب', 'requests'],
@@ -13101,6 +13667,12 @@ function overviewView(p, pendingReqs) {
     <section class="card pad stack"><h2>يحتاج انتباهك</h2>
       ${todo.length ? todo.map(([, t, sub, tab]) => `<button class="pf-todo" data-action="pf-tab" data-k="${tab}">${icon('alert', 'sm')}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span>${icon('arrow', 'sm')}</button>`).join('')
         : `<div class="empty">${icon('check')} كل شي مرتب، ما في شي ينتظرك</div>`}
+    </section>
+    <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">جاهزون للاشتراك</h2>${ready.length ? `<span class="pill warn">${ready.length}</span>` : ''}</div>
+      ${ready.length ? ready.slice(0, 8).map((r) => `<div class="pf-ready"><div><b>${esc(r.name)}</b>${r.referredBy ? ` <span class="pill">دعوة ${esc(r.referredBy)}</span>` : ''}<small>${r.lead.reasons.map(esc).join(' · ')}</small></div>
+        <span class="muted small">${esc(r.ownerName ?? '')}</span></div>`).join('')
+        : '<p class="muted small" style="margin:0">لا أحد بعد. يظهر هنا المقهى المجاني اللي يبيع بانتظام ويحاول ميزات مدفوعة، أو تجربته تنتهي خلال أسبوع.</p>'}
+      <p class="muted small" style="margin:0">اتصل بهم واعرض شهراً بسعر الإطلاق. التفعيل من «العملاء».</p>
     </section>
     <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من الموقع للاشتراك</h2><span class="pill olive">${recent.length ? Math.round((won / recent.length) * 100) : 0}% تحويل</span></div>
       ${funnel.map(([t, n]) => `<div class="pf-funnel"><span>${t}</span><div class="bar"><i style="width:${Math.round((n / max) * 100)}%"></i></div><b>${n}</b></div>`).join('')}
@@ -13663,6 +14235,11 @@ function subscriptionView(s) {
               <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${pendingReq ? 'تحديث الطلب' : `إرسال طلب الاشتراك ${plans ? (year ? 'السنوي' : 'الشهري') : ''}`}</button></form></div>
         </div></section>` : ''}
 
+      ${info?.referral?.code ? `<section class="sub-ref"><span class="ref-ic">${icon('users', 'sm')}</span>
+        <div class="ref-main"><b>مقهى يجيب مقهى: شهر مجاني إلك</b><span>ادعُ صاحب مقهى تعرفه. إذا سجّل برمزك واشترك، ينضاف شهر كامل لاشتراكك.${info.referral.invited ? ` دعوت ${info.referral.invited}${info.referral.rewarded ? ` · اشترك ${info.referral.rewarded}` : ''}.` : ''}</span></div>
+        <div class="ref-code" dir="ltr">${esc(info.referral.code)}</div>
+        <div class="row" style="gap:6px"><button class="btn sm" data-action="sub-ref-copy">نسخ</button>
+          <a class="btn sm olive" href="https://wa.me/?text=${encodeURIComponent(`جرّب مور كاش لمقهاك: كاشير وإدارة بالعربي، يشتغل حتى لو انقطع النت، والبيع مجاني. سجّل واكتب رمز الدعوة ${info.referral.code} بخانة «رمز دعوة».`)}" target="_blank" rel="noopener">${icon('chat', 'sm')} واتساب</a></div></section>` : ''}
       <ul class="sub-assure">
         <li>${icon('check', 'sm')} بياناتك محفوظة دائماً، حتى لو ما اشتركت</li>
         <li>${icon('check', 'sm')} البيع والإيصالات مجانية بلا حد زمني</li>
@@ -13702,6 +14279,9 @@ on({
     render();
   }),
   'sub-method': (el) => { S().method = el.dataset.k; render(); },
+  'sub-ref-copy': async () => {
+    try { await navigator.clipboard.writeText(S().info?.referral?.code ?? ''); toast('نُسخ رمز الدعوة', 'ok'); } catch { toast('انسخه يدوياً', 'bad'); }
+  },
   'sub-period': (el) => { S().period = el.dataset.k === 'year' ? 'year' : 'month'; render(); },
   'sub-go': () => document.getElementById('sub-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   'sub-copy': async (el) => {

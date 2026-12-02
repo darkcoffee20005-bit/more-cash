@@ -7,7 +7,8 @@
 //    حتى تكتمل؛ أي إيصال بقي معلقاً (انقطاع كهرباء) يُستكمل عند تشغيل الخادم.
 import { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } from '../../shared/calc.js';
 import { MoneyError } from '../../shared/money.js';
-import { earnPoints, loyaltyOf } from '../../shared/loyalty.js';
+import { earnPoints, loyaltyOf, nearBirthday } from '../../shared/loyalty.js';
+import { WALLET_TYPE } from './wallet.js';
 import { BASIC } from './plans.js';
 import { can } from '../../shared/perms.js';
 import { AppError, audit, bad, conflict, escapeRegex, forbidden, getSettings, id as checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } from './core.js';
@@ -82,6 +83,14 @@ export function createSales(ctx) {
       customer = await C('customers').findOne({ _id: checkId(input.customerId, 'customerId') });
       if (!customer) throw bad('UNKNOWN_CUSTOMER');
     }
+    // الكوبون: خصم على الفاتورة كلها، يُتحقق منه هنا فيدخل الإجمالي المقارَن مع الجهاز
+    let coupon = null;
+    if (input.couponCode) {
+      if (ctx.plan === 'basic') throw new AppError(402, 'PLAN_UPGRADE', 'loyalty');
+      const gross = lines.reduce((a, l) => a + l.unitPrice * l.qty, 0);
+      coupon = await ctx.wallet.checkCoupon(input.couponCode, { gross, customerId: customer?._id ?? null });
+      ticketDiscounts.push({ id: `coupon:${coupon._id}`, name: `كوبون ${coupon.code}`, type: coupon.type, value: coupon.value });
+    }
     const pointsRedeemed = int(input.pointsRedeemed ?? 0, { field: 'pointsRedeemed' });
     if (pointsRedeemed > 0) {
       if (!settings.loyalty?.enabled || !customer) throw bad('POINTS_NOT_AVAILABLE');
@@ -97,7 +106,7 @@ export function createSales(ctx) {
     }
     const dining = settings.diningOptions.find((d) => d.id === (input.diningOption ?? settings.diningOptions[0].id));
     if (!dining) throw bad('UNKNOWN_DINING_OPTION');
-    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts };
+    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts, coupon };
   }
 
   async function lineCost(line) {
@@ -141,7 +150,7 @@ export function createSales(ctx) {
     let payments;
     try {
       payments = settlePayments((input.payments ?? []).map((p) => {
-        const type = types.get(p.typeId);
+        const type = p.typeId === WALLET_TYPE.id ? WALLET_TYPE : types.get(p.typeId);
         if (!type) throw bad('UNKNOWN_PAYMENT_TYPE');
         return { typeId: type.id, typeName: type.name, kind: type.kind, amount: p.amount, tendered: p.tendered };
       }), t.totals.total);
@@ -150,8 +159,26 @@ export function createSales(ctx) {
       throw e;
     }
 
-    // خصم النقاط المستبدلة قبل إنشاء الإيصال (شرط رصيد كافٍ ذرياً)
-    if (t.pointsRedeemed > 0) await redeemPoints(t.customer._id, t.pointsRedeemed, clientId);
+    const walletPaid = payments.filter((p) => p.kind === 'wallet').reduce((a, p) => a + p.amount, 0);
+    if (walletPaid > 0 && !t.customer) throw bad('WALLET_NEEDS_CUSTOMER');
+
+    // قبل إنشاء الإيصال: خصم المحفظة، حجز الكوبون، خصم النقاط (كلها بمفاتيح هذا البيع، وبشرط رصيد كافٍ ذرياً).
+    // إن فشل أي منها أو فشل حفظ الإيصال: يُعاد ما خُصم في هذه المحاولة فقط.
+    const undo = [];
+    try {
+      if (walletPaid > 0 && await ctx.wallet.debit(t.customer._id, walletPaid, `sale:${clientId}`, { reason: 'sale' })) {
+        undo.push(async () => { await C('wallet_moves').deleteOne({ key: `sale:${clientId}` }); await C('customers').updateOne({ _id: t.customer._id }, { $inc: { wallet: walletPaid } }); });
+      }
+      if (t.coupon && await ctx.wallet.useCoupon(t.coupon, { clientId, customerId: t.customer?._id })) {
+        undo.push(async () => { await C('coupon_uses').deleteOne({ key: `${t.coupon._id}:${clientId}` }); await C('coupons').updateOne({ _id: t.coupon._id }, { $inc: { uses: -1 } }); });
+      }
+      if (t.pointsRedeemed > 0 && await redeemPoints(t.customer._id, t.pointsRedeemed, clientId)) {
+        undo.push(async () => { await C('point_moves').deleteOne({ key: `redeem:${clientId}` }); await C('customers').updateOne({ _id: t.customer._id }, { $inc: { points: t.pointsRedeemed } }); });
+      }
+    } catch (e) {
+      for (const u of undo.reverse()) await u();
+      throw e;
+    }
 
     const lines = [];
     for (const [i, l] of t.lines.entries()) {
@@ -183,6 +210,9 @@ export function createSales(ctx) {
       lines,
       discounts: t.totals.appliedDiscounts.map((d) => ({ name: d.name, type: d.type, value: d.value, amount: d.amount })),
       pointsRedeemed: t.pointsRedeemed, pointsEarned: earned,
+      ...(t.coupon ? { coupon: { id: t.coupon._id, code: t.coupon.code } } : {}),
+      // تفضيلات الزبون وحساسيته تظهر على تذكرة التحضير
+      ...(t.customer?.prefs || t.customer?.allergy ? { customerPrefs: [t.customer.allergy ? `حساسية: ${t.customer.allergy}` : null, t.customer.prefs].filter(Boolean).join(' · ') } : {}),
       totals: {
         gross: t.totals.gross, discountTotal: t.totals.discountTotal, net: t.totals.net, tax: t.totals.tax,
         taxMode: t.totals.taxMode, total: t.totals.total, cost: lines.reduce((a, l) => a + l.cost, 0),
@@ -196,6 +226,7 @@ export function createSales(ctx) {
       await C('receipts').insertOne(receipt);
     } catch (e) {
       if (isDup(e) && (await C('receipts').findOne({ clientId }))) return { receipt: out(await C('receipts').findOne({ clientId })), duplicate: true };
+      for (const u of undo.reverse()) await u();
       throw e;
     }
     await applySaleEffects(receipt, input.ticketId);
@@ -209,7 +240,7 @@ export function createSales(ctx) {
     try {
       await C('point_moves').insertOne({ _id: newId(), key: `redeem:${clientId}`, customerId, delta: -points, at: now() });
     } catch (e) {
-      if (isDup(e)) return; // خُصمت في محاولة سابقة
+      if (isDup(e)) return false; // خُصمت في محاولة سابقة
       throw e;
     }
     const r = await C('customers').updateOne({ _id: customerId, points: { $gte: points } }, { $inc: { points: -points } });
@@ -217,6 +248,7 @@ export function createSales(ctx) {
       await C('point_moves').deleteOne({ key: `redeem:${clientId}` });
       throw conflict('INSUFFICIENT_POINTS');
     }
+    return true;
   }
 
   async function checkStock(lines) {
@@ -260,10 +292,29 @@ export function createSales(ctx) {
         await C('customers').updateOne({ _id: receipt.customerId }, {
           $inc: { points: receipt.pointsEarned, visits: 1, totalSpent: receipt.totals.total }, $set: { lastVisitAt: receipt.createdAt },
         });
+        await birthdayGift(receipt);
       }
     }
     if (ticketId) await C('tickets').deleteOne({ _id: ticketId });
     await C('receipts').updateOne({ _id: receipt._id }, { $set: { effectsPending: false } });
+  }
+
+  /** هدية عيد الميلاد: نقاط مرة واحدة بالسنة إن زار خلال 3 أيام من عيد ميلاده (الدفتر بمفتاح السنة) */
+  async function birthdayGift(receipt) {
+    const settings = planSettings(await getSettings(db));
+    const L = loyaltyOf(settings);
+    if (!L.enabled || !L.birthdayPoints) return;
+    const c = await C('customers').findOne({ _id: receipt.customerId });
+    const day = new Date(new Date(receipt.createdAt).getTime() + (settings.tzOffsetMin ?? 180) * 60000).toISOString().slice(0, 10);
+    if (!c?.birthday || !nearBirthday(c.birthday, day)) return;
+    try {
+      await C('point_moves').insertOne({ _id: newId(), key: `bday:${c._id}:${day.slice(0, 4)}`, customerId: c._id, delta: L.birthdayPoints, at: now(), reason: 'birthday' });
+    } catch (e) {
+      if (isDup(e)) return;
+      throw e;
+    }
+    await C('customers').updateOne({ _id: c._id }, { $inc: { points: L.birthdayPoints } });
+    await C('receipts').updateOne({ _id: receipt._id }, { $set: { birthdayPoints: L.birthdayPoints } });
   }
 
   /** يُستدعى عند تشغيل الخادم: يستكمل آثار أي إيصال انقطع تطبيقه */
@@ -287,6 +338,11 @@ export function createSales(ctx) {
     const line = (type, amount) => ({ typeId: type.id, typeName: type.name, kind: type.kind, amount, tendered: amount, change: 0 });
     if (total === 0) return [];
     if (explicit) {
+      // الإرجاع إلى محفظة زبون الفاتورة (ولو دفع نقداً)
+      if (explicit === WALLET_TYPE.id) {
+        if (!sale.customerId) throw bad('WALLET_NEEDS_CUSTOMER');
+        return [line(WALLET_TYPE, total)];
+      }
       const type = active.get(explicit);
       if (!type) throw bad('UNKNOWN_PAYMENT_TYPE');
       if (type.kind === 'cash' && total > drawer) throw bad('DRAWER_INSUFFICIENT', String(drawer));
@@ -453,6 +509,9 @@ export function createSales(ctx) {
         }
       }
     }
+    // ما يُرجع بطريقة «المحفظة» يعود لرصيد الزبون
+    const toWallet = doc.payments.filter((p) => p.kind === 'wallet').reduce((a, p) => a + p.amount, 0);
+    if (toWallet > 0 && doc.customerId) await ctx.wallet.credit(doc.customerId, toWallet, `refund:${doc._id}`, { reason: 'refund', refId: doc._id });
     if (doc.customerId) {
       const c = await C('customers').findOne({ _id: doc.customerId });
       // إن صرف العميل نقاطه قبل الاسترجاع: يُعكس المتاح فقط، ويُسجَّل في الدفتر ما عُكس فعلاً ليبقى الرصيد = مجموع الدفتر
@@ -513,7 +572,7 @@ export function createSales(ctx) {
     const served = shift ? await C('receipts').find({ type: 'sale', shiftId: shift._id, 'prep.status': 'served', status: { $ne: 'refunded' } }).sort({ 'prep.updatedAt': -1 }).limit(30).toArray() : [];
     return [...rows, ...served].map((r) => ({
       id: r._id, number: r.number, createdAt: r.createdAt, prep: r.prep, diningOption: r.diningOption, diningOptionId: r.diningOptionId ?? null, customerName: r.customerName,
-      ticketName: r.ticketName, employeeName: r.employeeName, status: r.status, paymentTypeId: r.payments[0]?.typeId ?? null,
+      ticketName: r.ticketName, customerPrefs: r.customerPrefs ?? null, employeeName: r.employeeName, status: r.status, paymentTypeId: r.payments[0]?.typeId ?? null,
       lines: r.lines.map((l) => ({ name: l.itemName, variant: l.variantName, qty: l.qty, refundedQty: l.refundedQty, sentQty: l.sentQty ?? 0, total: l.total, modifiers: l.modifiers.map((m) => m.name), note: l.note })),
     }));
   }
@@ -604,8 +663,21 @@ export function createSales(ctx) {
   }
 
   // ---------------------------------------------------------------- العملاء
-  async function listCustomers(actor, { search = '', away } = {}) {
+  async function listCustomers(actor, { search = '', away, birthdays, phone } = {}) {
     requirePerm(actor, 'customers.manage');
+    // بحث برقم الهاتف من شاشة البيع: آخر أرقام الموبايل تكفي (07701234567 أو 1234567)
+    if (phone) {
+      const d = String(phone).replace(/\D/g, '').slice(-10);
+      if (d.length < 4) return [];
+      return (await C('customers').find({ phone: { $regex: `${escapeRegex(d)}$` } }).limit(10).toArray()).map((c) => out(c));
+    }
+    // أعياد الميلاد خلال الأيام السبعة القادمة (لرسالة تهنئة وهدية)
+    if (birthdays === '1' || birthdays === true) {
+      const tz = (await getSettings(db)).tzOffsetMin ?? 180;
+      const days = Array.from({ length: 8 }, (_, i) => new Date(now().getTime() + tz * 60000 + i * 86400000).toISOString().slice(5, 10));
+      const list = await C('customers').find({ birthday: { $in: days } }).limit(200).toArray();
+      return list.sort((a, b) => days.indexOf(a.birthday) - days.indexOf(b.birthday)).map((c) => out(c));
+    }
     // الغائبون: زاروا من قبل ولم يرجعوا منذ «أيام الغياب» في إعدادات الولاء، ولهم رقم نتواصل عليه
     if (away === '1' || away === true) {
       const days = loyaltyOf(await getSettings(db)).awayDays;
@@ -621,10 +693,16 @@ export function createSales(ctx) {
     requirePerm(actor, 'customers.manage');
     const phone = str(input.phone, { field: 'phone', max: 20, optional: true });
     if (phone && !/^[0-9+\- ]{7,20}$/.test(phone)) throw bad('INVALID_PHONE');
+    const birthday = str(input.birthday, { field: 'birthday', max: 5, optional: true });
+    if (birthday && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(birthday)) throw bad('INVALID_DATE', 'birthday');
     const doc = {
       name: str(input.name, { field: 'name', min: 2, max: 50 }),
       phone: phone ? phone.replace(/[\s-]/g, '') : null,
       note: str(input.note, { field: 'note', max: 200, optional: true }),
+      // ملف العميل: تفضيلات وحساسية تظهر للكاشير وعلى تذكرة التحضير، وعيد ميلاد (شهر-يوم) لهدية ورسالة
+      prefs: str(input.prefs, { field: 'prefs', max: 120, optional: true }),
+      allergy: str(input.allergy, { field: 'allergy', max: 80, optional: true }),
+      birthday: birthday || null,
       updatedAt: now(),
     };
     try {
@@ -636,7 +714,7 @@ export function createSales(ctx) {
       // نقاط الترحيب: تُسجَّل في دفتر النقاط مثل أي حركة (رصيد الزبون = مجموع دفتره)
       const welcome = loyaltyOf(planSettings(await getSettings(db)));
       const gift = welcome.enabled ? welcome.welcomePoints : 0;
-      const created = { _id: newId(), ...doc, points: gift, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now() };
+      const created = { _id: newId(), ...doc, points: gift, wallet: 0, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now() };
       await C('customers').insertOne(created);
       if (gift > 0) await C('point_moves').insertOne({ _id: newId(), key: `welcome:${created._id}`, customerId: created._id, delta: gift, at: now() });
       return out(created);
@@ -650,8 +728,25 @@ export function createSales(ctx) {
     requirePerm(actor, 'customers.manage');
     const c = await C('customers').findOne({ _id: checkId(customerId) });
     if (!c) throw notFound();
-    const receipts = await C('receipts').find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20).toArray();
-    return { ...out(c), receipts: receipts.map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
+    const receipts = await C('receipts').find({ customerId: c._id }).sort({ createdAt: -1 }).limit(50).toArray();
+    return { ...out(c), wallet: c.wallet ?? 0, usual: usualOrder(receipts), receipts: receipts.slice(0, 20).map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
+  }
+
+  /** «طلبه المعتاد»: أكثر 3 أصناف (بحجمها وإضافاتها) في آخر 50 فاتورة، ما تكرر مرتين على الأقل */
+  function usualOrder(receipts) {
+    const count = new Map();
+    for (const r of receipts) {
+      if (r.type !== 'sale') continue;
+      for (const l of r.lines) {
+        const left = l.qty - (l.refundedQty ?? 0);
+        if (left <= 0) continue;
+        const key = `${l.variantId}|${(l.modifiers ?? []).map((m) => m.name).sort().join(',')}`;
+        const e = count.get(key) ?? { variantId: l.variantId, itemName: l.itemName, variantName: l.variantName, modifiers: (l.modifiers ?? []).map((m) => m.name), times: 0 };
+        e.times += 1;
+        count.set(key, e);
+      }
+    }
+    return [...count.values()].filter((e) => e.times >= 2).sort((a, b) => b.times - a.times).slice(0, 3);
   }
 
   return {

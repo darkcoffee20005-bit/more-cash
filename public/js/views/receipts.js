@@ -89,7 +89,7 @@ export const modals = {
       ${lines}
       <form class="stack" data-form="refund-submit" id="refund-form">
         <div class="grid-2">
-          ${field('طريقة إرجاع المبلغ', `<select name="paymentTypeId" id="refund-type"><option value="">كما دفع الزبون (${esc(r.payments.map((p) => p.typeName).join(' + '))})</option>${types.map((p) => `<option value="${p.id}">${esc(p.name)} فقط</option>`).join('')}</select>`)}
+          ${field('طريقة إرجاع المبلغ', `<select name="paymentTypeId" id="refund-type"><option value="">كما دفع الزبون (${esc(r.payments.map((p) => p.typeName).join(' + '))})</option>${types.map((p) => `<option value="${p.id}">${esc(p.name)} فقط</option>`).join('')}${r.customerId ? `<option value="wallet">محفظة ${esc(r.customerName ?? 'الزبون')} (رصيد)</option>` : ''}</select>`)}
           ${field('السبب', '<input name="reason" id="refund-reason" required minlength="2" maxlength="120" placeholder="طلب خاطئ، جودة…">')}
         </div>
         <label class="check"><input type="checkbox" name="restock" id="refund-restock"> إعادة الأصناف الجاهزة إلى المخزون (المشروبات المحضّرة لا تعود)</label>

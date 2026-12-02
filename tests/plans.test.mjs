@@ -152,3 +152,48 @@ test('الأساسي: صنف بوصفة من أيام الاشتراك يبقى 
   assert.equal(boot.catalog.items.find((i) => i.name === 'لاتيه').variants[0].available, null);
   await sell(ok, 'a', v.id, 4500);
 });
+
+test('مقهى يجيب مقهى: رمز الدعوة يضيف شهراً لمن دعا عند أول اشتراك مدفوع، وإشارات «جاهز للاشتراك» للمزوّد', async () => {
+  const { ok, err, db, tick } = await setup();
+  await ok('boss', 'POST', '/api/account/signup', { shopName: 'مقهى المزوّد', ownerName: 'يوسف', email: 'boss@morecash.iq', password: 'boss-pass-2026', pin: '2468' });
+  await ok('boss', 'POST', '/api/platform/login', { email: 'boss@morecash.iq', password: 'boss-pass-2026' });
+  await ok('a', 'POST', '/api/account/signup', { ...SHOP, seed: false });
+  const info = await ok('a', 'GET', '/api/subscription');
+  assert.match(info.referral.code, /^[A-Z0-9]{6}$/);
+  assert.equal((await ok('a', 'GET', '/api/subscription')).referral.code, info.referral.code, 'نفس الرمز دائماً');
+  // مقهى جديد بالرمز (والرمز الخاطئ لا يفشل التسجيل)
+  await ok('b', 'POST', '/api/account/signup', { shopName: 'كوفي دجلة', ownerName: 'سارة', email: 'b@d.iq', password: 'dijla-2026!', pin: '1470', seed: false, ref: info.referral.code.toLowerCase() });
+  await ok('c', 'POST', '/api/account/signup', { shopName: 'كوفي الفرات', ownerName: 'زيد', email: 'c@f.iq', password: 'furat-2026!', pin: '2581', seed: false, ref: 'ZZZZZZ' });
+  assert.equal((await ok('a', 'GET', '/api/subscription')).referral.invited, 1);
+
+  // بعد التجربة: المدعو يشترك نقداً → الداعي يأخذ شهراً (مرة واحدة)
+  tick(31 * 86400_000);
+  await ok('boss', 'POST', '/api/platform/login', { email: 'boss@morecash.iq', password: 'boss-pass-2026' });
+  const shops = (await ok('boss', 'GET', '/api/platform/shops')).rows;
+  const dijla = shops.find((r) => r.name === 'كوفي دجلة');
+  assert.equal(dijla.referredBy, 'مقهى الزيتون');
+  await ok('boss', 'POST', `/api/platform/shops/${dijla.id}/subscription`, { method: 'cash', months: 1 });
+  await ok('a', 'POST', '/api/auth/pin', { pin: SHOP.pin });
+  let st = (await ok('a', 'GET', '/api/subscription'));
+  assert.equal(st.status, 'trial', 'الشهر الهدية فعّال');
+  assert.ok(st.daysLeft >= 28);
+  assert.equal(st.referral.rewarded, 1);
+  await ok('boss', 'POST', `/api/platform/shops/${dijla.id}/subscription`, { method: 'cash', months: 1 });
+  const zeytoun = await db.collection('accounts').findOne({ email: 'a@z.iq' });
+  const until1 = new Date(zeytoun.sub.until).getTime();
+  assert.equal(new Date((await db.collection('accounts').findOne({ email: 'a@z.iq' })).sub.until).getTime(), until1, 'المكافأة مرة واحدة');
+
+  // إشارات: الفرات (أساسي) حاول ميزة مقفلة مرتين + باع بانتظام → يظهر في «جاهز للاشتراك»
+  await ok('c', 'POST', '/api/auth/pin', { pin: '2581' });
+  assert.equal(await err('c', 'GET', '/api/admin/inventory'), 'PLAN_UPGRADE:inventory');
+  assert.equal(await err('c', 'GET', '/api/admin/expenses'), 'PLAN_UPGRADE:expenses');
+  await ok('c', 'POST', '/api/admin/menu/import', { clientId: crypto.randomUUID(), rows: [row('لاتيه', 4000)] });
+  await ok('c', 'POST', '/api/shifts/open', { startingCash: 0 });
+  const latte = (await ok('c', 'GET', '/api/pos/bootstrap')).catalog.items.find((i) => i.name === 'لاتيه').variants[0];
+  for (let i = 0; i < 5; i++) await sell(ok, 'c', latte.id, 4000);
+  const furat = (await ok('boss', 'GET', '/api/platform/shops')).rows.find((r) => r.name === 'كوفي الفرات');
+  assert.equal(furat.signals.inventory, 1);
+  assert.ok(furat.lead, 'مرشّح للاشتراك');
+  assert.match(furat.lead.reasons.join(' '), /المخزون/);
+  assert.equal((await ok('boss', 'GET', '/api/platform/shops')).rows.find((r) => r.name === 'كوفي دجلة').lead, null, 'المشترك لا يظهر');
+});
