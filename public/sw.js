@@ -55,3 +55,16 @@ self.addEventListener('fetch', (event) => {
     }
   })());
 });
+
+// إشعار «طلبك جاهز» (صفحة طلب الطاولة): اللمس يفتح الصفحة نفسها أو يرجع لها
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url;
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const same = list.find((c) => url && c.url === url) ?? list[0];
+    if (same) return same.focus();
+    if (url) return self.clients.openWindow(url);
+    return undefined;
+  })());
+});

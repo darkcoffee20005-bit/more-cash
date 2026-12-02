@@ -62,7 +62,8 @@ export async function enterGuest(token) {
   if (g.token !== token) Object.assign(g, { token, info: undefined, menu: undefined, error: null, cart: [], orders: [], sheet: null, review: false });
   clearInterval(timer);
   await loadMenu();
-  timer = setInterval(() => { if (location.hash.startsWith('#/q/')) loadStatus().catch(() => {}); else clearInterval(timer); }, 10_000);
+  // كل 5 ثوانٍ: الزبون ينتظر «جاهز»، والتأخير أكثر من هذا يُلاحظ
+  timer = setInterval(() => { if (location.hash.startsWith('#/q/')) loadStatus().catch(() => {}); else clearInterval(timer); }, 5_000);
 }
 
 // أولاً «info» (تعمل من أي شبكة): اسم المقهى والطاولة والواي فاي، ثم القائمة إن كان على شبكة المقهى
@@ -82,8 +83,50 @@ async function loadMenu() {
 async function loadStatus() {
   const g = G();
   if (!g.menu) return;
+  const before = new Map((g.orders ?? []).map((o) => [o.id, o.prep?.status]));
   g.orders = await get('/api/qr/status', { t: g.token, g: guestId() });
+  // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
+  for (const o of g.orders) {
+    if (o.status === 'accepted' && o.prep?.status === 'ready' && before.has(o.id) && before.get(o.id) !== 'ready') notifyReady(o);
+  }
   render();
+}
+
+// ---------------------------------------------------------------- تنبيه «طلبك جاهز»
+// داخل الصفحة: بطاقة كبيرة + صوت + اهتزاز + عنوان التبويب. وإشعار نظام على الهاتف إن سمح الزبون (Notification API).
+// الصوت يحتاج لمسة من الزبون أولاً (إرسال الطلب أو «نبهني») فيُجهَّز مسبقاً.
+let audio = null;
+export function unlockAudio() {
+  try { audio ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
+}
+function chime() {
+  if (!audio) return;
+  try {
+    const t0 = audio.currentTime;
+    for (const [i, f] of [880, 1175, 1568].entries()) {
+      const o = audio.createOscillator(); const v = audio.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      v.gain.setValueAtTime(0.0001, t0 + i * 0.18); v.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.18 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
+      o.connect(v).connect(audio.destination); o.start(t0 + i * 0.18); o.stop(t0 + i * 0.18 + 0.55);
+    }
+  } catch { /* بلا صوت */ }
+}
+const canNotify = () => typeof Notification !== 'undefined' && window.isSecureContext;
+function notifyReady(o) {
+  const g = G();
+  const takeaway = g.menu?.table?.takeaway;
+  g.ready = { id: o.id, number: o.number, takeaway };
+  chime();
+  try { navigator.vibrate?.([300, 150, 300, 150, 500]); } catch { /* لا اهتزاز */ }
+  if (!g.title) { g.title = document.title; document.title = `☕ طلبك جاهز! Q${o.number}`; }
+  if (canNotify() && Notification.permission === 'granted') {
+    const title = `طلبك جاهز ☕ رقم Q${o.number}`;
+    const opts = { body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, icon: '/icon.svg', badge: '/icon.svg', vibrate: [300, 150, 300], data: { url: location.href } };
+    // أندرويد يمنع new Notification من الصفحة: عبر عامل الخدمة إن وُجد
+    (navigator.serviceWorker?.getRegistration?.() ?? Promise.resolve(null))
+      .then((reg) => (reg ? reg.showNotification(title, opts) : new Notification(title, opts)))
+      .catch(() => { try { new Notification(title, opts); } catch { /* المتصفح لا يدعم */ } });
+  }
 }
 
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
@@ -92,6 +135,12 @@ const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
 const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
+// الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← انسلّم
+const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['انسلّم · بالعافية', 'done', 'check'] };
+const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' || (o.status === 'accepted' && ['new', 'preparing'].includes(o.prep?.status)));
+// بلا شاشة تحضير يُعلَّم الطلب «مسلَّماً» لحظة قبوله: يبقى «انقبل» لا «انسلّم»
+const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' && String(o.prep.updatedAt) === String(o.decidedAt) ? STATUS.accepted : null)
+  || (o.status === 'accepted' && PREP[o.prep?.status]) || STATUS[o.status] || [o.status, '', 'clock'];
 
 /** شاشة «مو على شبكة المقهى» وباقي الأسباب: مرتبة، بالسبب والخطوات */
 function blockedView(g) {
@@ -144,8 +193,13 @@ export function guestView() {
     <header class="qg-hero">${mark()}<h1>${esc(m.shop.name)}</h1>
       <p class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري — استلمه من الكاشير` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</p>
       <p class="qg-how">اختار من المنيو، أضف للسلة، وأرسل. الدفع عند الكاشير.</p></header>
-    ${g.orders.length ? `<section class="qg-orders">${g.orders.slice(0, 3).map((o) => `<div class="qg-order ${STATUS[o.status]?.[1] ?? ''}"><span class="qg-oi">${icon(STATUS[o.status]?.[2] ?? 'clock', 'sm')}</span><div><b>${STATUS[o.status]?.[0] ?? o.status}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
-      <span>${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`).join('')}</section>` : ''}
+    ${g.orders.length ? `<section class="qg-orders">${g.orders.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
+      <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
+      ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
+        : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
+    ${g.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
+      <h2>طلبك جاهز!</h2><p class="qg-ready-no">Q${g.ready.number}</p><p>${g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه'}</p>
+      <button class="qg-btn" data-action="qg-ready-ok">تمام</button></div></div>` : ''}
     <nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>
     <main class="qg-menu">${cats.map((c) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span></h2>
       <div class="qg-grid">${m.items.filter((i) => i.categoryId === c.id).map(row).join('')}</div></section>`).join('')}
@@ -242,7 +296,15 @@ on({
     if (!g.cart.length) g.review = false;
     render();
   },
+  'qg-notify': async () => {
+    unlockAudio();
+    try { await Notification.requestPermission(); } catch { /* رفض أو غير مدعوم */ }
+    toast(Notification.permission === 'granted' ? 'تمام، راح يوصلك إشعار لما يجهز' : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', Notification.permission === 'granted' ? 'ok' : 'bad');
+    render();
+  },
+  'qg-ready-ok': () => { const g = G(); g.ready = null; if (g.title) { document.title = g.title; g.title = null; } render(); },
   'qg-send': (_el, _e, d) => busy(async () => {
+    unlockAudio();
     const g = G();
     if (g.menu.table.takeaway && String(d.name ?? '').trim().length < 2) { toast('اكتب اسمك حتى نناديك من يجهز طلبك', 'bad'); document.getElementById('qg-name')?.focus(); return; }
     g.clientId ??= uidv();

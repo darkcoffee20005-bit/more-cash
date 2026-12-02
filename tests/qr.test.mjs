@@ -83,6 +83,10 @@ test('الطلب من الطاولة: من الشبكة فقط، قبول للت
   assert.equal(k.ticketName, 'طاولة 1');
   await ok('pos', 'POST', `/api/kds/${k.id}/advance`, { from: 'new', to: 'ready' });
   assert.equal((await guest('/api/qr/status', { g: 'g-ali' })).body[0].status, 'accepted', 'الزبون يرى القبول');
+  const seen = (await guest('/api/qr/status', { g: 'g-ali' })).body[0];
+  assert.equal(seen.prep.status, 'ready', 'الزبون يرى «جاهز» من شاشة التحضير لحظة تعليمه (لإشعار هاتفه)');
+  assert.equal(seen.guestId, undefined, 'بلا معرّف الجهاز');
+  assert.equal(seen.ipKey, undefined, 'بلا عنوان الشبكة');
 
   // الدفع من التذكرة: لا يظهر الطلب في التحضير مرة ثانية
   await ok('pos', 'POST', '/api/shifts/open', { startingCash: 0 });
