@@ -356,6 +356,8 @@ on({
     if (!Number.isSafeInteger(amount) || amount < 250) throw new Error('اكتب مبلغ الشحن');
     const r = await post(`/api/customers/${c.id}/wallet`, { clientId: uid(), amount, method: data.method });
     state.modal.customer = { ...c, wallet: r.wallet };
+    const input = document.getElementById('cf-topup');
+    if (input) input.value = '';
     toast(`شُحن ${money(amount)} · الرصيد ${money(r.wallet)}`, 'ok');
     loadCustomers().catch(() => {});
   }),

@@ -708,6 +708,8 @@ on({
     if (!Number.isSafeInteger(amount) || amount < 250) throw new Error('اكتب مبلغ الشحن');
     const r = await post(`/api/customers/${c.id}/wallet`, { clientId: uid(), amount, method: data.method });
     setCustomer({ ...c, ...r, usual: c.usual });
+    const input = document.getElementById('wallet-amount');
+    if (input) input.value = ''; // الحقل لا يحتفظ بالمبلغ بعد الشحن (منعاً لشحن مكرر بالخطأ)
     toast(`شُحن ${money(amount)} · الرصيد ${money(r.wallet)}`, 'ok');
   }),
   'coupon-apply': (_el, _e, data) => busy(async () => {
