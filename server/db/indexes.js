@@ -22,6 +22,8 @@ export async function ensureIndexes(db) {
 
     ix('qr_links', { tenantId: 1, tableId: 1 }, { unique: true, name: 'uniq_table' }),
     ix('qr_links', { token: 1 }, { name: 'by_token' }),
+    ix('pager_links', { tenantId: 1, receiptId: 1 }, { unique: true, name: 'uniq_receipt' }),
+    ix('pager_links', { createdAt: 1 }, { expireAfterSeconds: 2 * 86400, name: 'ttl' }),
     // ---- بيانات كل مقهى
     ix('receipts', t({ number: 1 }), { unique: true, name: 'uniq_number' }),
     ix('receipts', t({ clientId: 1 }), { unique: true, name: 'uniq_client_id' }),

@@ -1419,6 +1419,39 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-ready-card .qg-btn { width: 100%; margin-top: 12px; }
 @keyframes qg-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* «البيجر»: الرمز على شاشة «تم الدفع» */
+.pager-qr { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; border-radius: var(--r-lg); border: 1.5px dashed #b9c955; background: #f8fbec; text-align: start; }
+.pager-qr svg { flex: none; width: 132px; height: 132px; border-radius: 10px; background: #fff; padding: 6px; }
+.pager-qr > div { display: flex; flex-direction: column; gap: 4px; }
+.pager-qr b { font-family: var(--font-display); color: #3f4d0f; font-size: 1.05rem; }
+.pager-qr span { color: var(--muted); font-size: .88rem; line-height: 1.6; }
+/* صفحة الزبون: «البيجر» */
+.pg { min-height: 100dvh; display: grid; place-items: start center; padding: 24px 16px 40px; background: radial-gradient(500px 260px at 50% -40px, rgb(180 200 61 / 25%), transparent 70%), #f6f3ea; --mark-tile: #0b4a4a; }
+.pg-card { width: min(420px, 100%); background: #fff; border-radius: 28px; padding: 22px 20px; box-shadow: 0 18px 44px rgb(18 48 45 / 10%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.pg-card > .mark { width: 52px; height: 52px; }
+.pg-card h1 { margin: 0; font-family: var(--font-display); color: #073c3c; font-size: 1.35rem; }
+.pg-shop { display: flex; align-items: center; gap: 8px; color: #073c3c; font-family: var(--font-display); }
+.pg-shop .mark { width: 30px; height: 30px; }
+.pg-label { margin: 10px 0 0; color: #6b7a73; font-size: .9rem; }
+.pg-no { margin: 0; font-family: var(--font-display); font-size: 3.2rem; font-weight: 800; color: #073c3c; line-height: 1.1; direction: ltr; }
+.pg-sub { margin: 2px 0 0; color: #55665f; }
+.pg-state { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: 18px; background: #f6f3ea; text-align: start; }
+.pg-state .pg-ic { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #073c3c; }
+.pg-state.ready { background: linear-gradient(100deg, #f1f8dc, #fff); box-shadow: 0 8px 24px rgb(102 121 26 / 18%); }
+.pg-state.ready .pg-ic { background: var(--olive-grad); color: #fff; animation: qg-pulse 1.4s ease-in-out infinite; }
+.pg-state.cancelled .pg-ic { color: #b03a2e; }
+.pg-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; justify-content: space-between; width: 100%; position: relative; }
+.pg-steps::before { content: ""; position: absolute; inset-inline: 14%; top: 10px; height: 2px; background: #e6e1d3; }
+.pg-steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #8a958f; font-size: .85rem; }
+.pg-steps li span { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #d8d1bd; }
+.pg-steps li.past span { background: #2fb36b; border-color: #2fb36b; }
+.pg-steps li.on { color: #073c3c; font-weight: 700; } .pg-steps li.on span { border-color: #b4c83d; background: #b4c83d; animation: qg-pulse 1.4s ease-in-out infinite; }
+.pg-steps li.past { color: #2b7a4b; }
+.pg-arm { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 6px; border: 0; border-radius: 16px; padding: 15px; background: #073c3c; color: #fff; font: 700 1rem var(--font-display); }
+.pg-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #2b7a4b; font-size: .9rem; }
+.pg-foot { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: #8a958f; font-size: .8rem; }
+.pg-foot .mark { width: 16px; height: 16px; }
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -1847,6 +1880,8 @@ async function ensureIndexes(db) {
 
     ix('qr_links', { tenantId: 1, tableId: 1 }, { unique: true, name: 'uniq_table' }),
     ix('qr_links', { token: 1 }, { name: 'by_token' }),
+    ix('pager_links', { tenantId: 1, receiptId: 1 }, { unique: true, name: 'uniq_receipt' }),
+    ix('pager_links', { createdAt: 1 }, { expireAfterSeconds: 2 * 86400, name: 'ttl' }),
     // ---- بيانات كل مقهى
     ix('receipts', t({ number: 1 }), { unique: true, name: 'uniq_number' }),
     ix('receipts', t({ clientId: 1 }), { unique: true, name: 'uniq_client_id' }),
@@ -6730,7 +6765,7 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
   // ---------------------------------------------------------------- حذف مقهى نهائياً
   // للحسابات التجريبية والمهجورة. شروط الأمان: الحظر أولاً، وكتابة اسم المقهى كما هو، ولا يُحذف حساب مزوّد.
   // حذف المقهى الرئيسي يحذف الحساب وكل فروعه؛ حذف فرع يحذف الفرع فقط.
-  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'menu_imports', 'sub_requests'])];
+  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'pager_links', 'menu_imports', 'sub_requests'])];
   async function deleteShop(tenantId, body, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });
@@ -7526,6 +7561,7 @@ const DEVICE_DAYS = 90;
 const MAX_FAILS = 5;
 const LOCK_MS = 5 * 60_000;
 const IP_WINDOW_MS = 10 * 60_000;
+const PAGER_TTL_MS = 12 * 3600_000; // رابط «البيجر» يكفي يوم العمل
 const IP_MAX = 20;
 const MAX_CACHED_APPS = 300;
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
@@ -7764,6 +7800,22 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
       if (key === 'POST /api/account/signup') return await signup(req.body, ip);
       if (key === 'POST /api/account/login') return await login(req.body, ip);
 
+      // «البيجر»: الزبون يمسح رمز طلبه من شاشة الكاشير ويتابعه من أي مكان، بلا تطبيق ولا حساب.
+      // الرابط لا يُخمَّن (24 حرفاً)، يعرض رقم الطلب ومرحلة تحضيره فقط، وينتهي بعد 12 ساعة.
+      if (key === 'GET /api/pager') {
+        const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('pager_links').findOne({ _id: req.query.t }) : null;
+        if (!link || now() - new Date(link.createdAt) > PAGER_TTL_MS) throw new AppError(404, 'PAGER_EXPIRED');
+        if (await isDisabled(link.tenantId)) throw new AppError(404, 'PAGER_EXPIRED');
+        const r = await db.collection('receipts').findOne({ tenantId: link.tenantId, _id: link.receiptId });
+        if (!r) throw new AppError(404, 'PAGER_EXPIRED');
+        const shop = await db.collection('tenants').findOne({ _id: link.tenantId }, { projection: { name: 1 } });
+        const cancelled = r.prep?.status === 'cancelled' || (r.cancelled?.full ?? false);
+        return { status: 200, body: {
+          shop: shop?.name ?? '', number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
+          readyAt: r.prep?.status === 'ready' ? r.prep.updatedAt : null, items: r.lines.reduce((a, l) => a + l.qty, 0),
+        } };
+      }
+
       // «اطلب من الطاولة»: الزبون بلا حساب ولا جهاز مرتبط؛ رمز الطاولة + شبكة المقهى نفسها
       if (req.path.startsWith('/api/qr/')) {
         const q = req.query ?? {};
@@ -7828,6 +7880,26 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
         const acc = await db.collection('accounts').findOne({ _id: device.accountId }, { projection: { email: 1, name: 1, createdAt: 1 } });
         return { status: 200, body: { email: acc?.email ?? null, name: acc?.name ?? null } };
       }
+      // «البيجر»: رابط متابعة لطلب دُفع (من شاشة «تم الدفع»)، مرة واحدة لكل إيصال، مجاني في كل النسخ
+      const pagerM = /^\/api\/pos\/pager\/([A-Za-z0-9_-]{1,64})$/.exec(req.path);
+      if (req.method === 'POST' && pagerM) {
+        const actor = await app.ctx.services.auth.resolve(req.token);
+        if (!actor || !can(actor.role, 'pos.sell')) throw new AppError(403, 'FORBIDDEN', 'pos.sell');
+        const r = await db.collection('receipts').findOne({ tenantId: device.tenantId, _id: pagerM[1], type: 'sale' }, { projection: { _id: 1 } });
+        if (!r) throw new AppError(404, 'RECEIPT_NOT_FOUND');
+        const prev = await db.collection('pager_links').findOne({ tenantId: device.tenantId, receiptId: r._id });
+        if (prev && now() - new Date(prev.createdAt) <= PAGER_TTL_MS) return { status: 200, body: { token: prev._id } };
+        const doc = { _id: randomToken(18), tenantId: device.tenantId, receiptId: r._id, createdAt: now() };
+        try {
+          if (prev) await db.collection('pager_links').deleteOne({ _id: prev._id });
+          await db.collection('pager_links').insertOne(doc);
+        } catch (e) {
+          if (!isDup(e)) throw e;
+          return { status: 200, body: { token: (await db.collection('pager_links').findOne({ tenantId: device.tenantId, receiptId: r._id }))._id } };
+        }
+        return { status: 200, body: { token: doc._id } };
+      }
+
       // رموز QR لطاولات الخريطة (من الإدارة): عرضها للطباعة، وتغيير رمز طاولة
       if (key === 'GET /api/admin/qr-links' || key === 'POST /api/admin/qr-links/rotate') {
         const actor = await app.ctx.services.auth.resolve(req.token);
@@ -8349,6 +8421,7 @@ const ERRORS = {
   OUT_OF_STOCK: 'هذا الصنف غير متوفر حالياً — نفد من المخزون.',
   INSUFFICIENT_STOCK: 'الكمية أكبر من الرصيد الموجود في المخزون.',
   INSUFFICIENT_POINTS: 'رصيد النقاط غير كافٍ.',
+  PAGER_EXPIRED: 'انتهى رابط متابعة الطلب. اسأل الكاشير.',
   COUPON_INVALID: 'رمز الكوبون غير صحيح أو موقوف.',
   COUPON_EXPIRED: 'انتهت صلاحية الكوبون.',
   COUPON_USED_UP: 'استُخدم الكوبون بعدد مراته كاملاً.',
@@ -8659,6 +8732,235 @@ function initOffline() {
 }
 
 return { pendingSales, failedSales, rememberBootstrap, savedBootstrap, rememberSession, savedSession, queueSale, flushSales, discardFailed, retryFailed, initOffline };
+})();
+
+// ---- shared/qrcode.js
+const __m_shared_qrcode_js = await (async () => {
+
+// مولّد رمز QR بلا مكتبات (نمط البايت، تصحيح أخطاء M، الإصدارات 1–40): يرجع مصفوفة مربعات تُرسم SVG.
+// مبني على الخوارزمية المرجعية لـ Project Nayuki (MIT). يُستخدم لرموز طاولات «اطلب من الطاولة».
+
+const ECC_PER_BLOCK_M = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
+const BLOCKS_M = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+const FORMAT_M = 0; // بتات مستوى التصحيح M في معلومات الصيغة
+
+function rawModules(ver) {
+  let r = (16 * ver + 128) * ver + 64;
+  if (ver >= 2) {
+    const n = Math.floor(ver / 7) + 2;
+    r -= (25 * n - 10) * n - 55;
+    if (ver >= 7) r -= 36;
+  }
+  return r;
+}
+const dataCodewords = (ver) => Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK_M[ver] * BLOCKS_M[ver];
+
+// ---- حقل غالوا GF(256) وتصحيح ريد-سولومون
+function rsMul(x, y) {
+  let z = 0;
+  for (let i = 7; i >= 0; i--) {
+    z = (z << 1) ^ ((z >>> 7) * 0x11d);
+    z ^= ((y >>> i) & 1) * x;
+  }
+  return z & 0xff;
+}
+function rsDivisor(degree) {
+  const result = new Array(degree).fill(0);
+  result[degree - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < degree; i++) {
+    for (let j = 0; j < result.length; j++) {
+      result[j] = rsMul(result[j], root);
+      if (j + 1 < result.length) result[j] ^= result[j + 1];
+    }
+    root = rsMul(root, 0x02);
+  }
+  return result;
+}
+function rsRemainder(data, divisor) {
+  const result = divisor.map(() => 0);
+  for (const b of data) {
+    const factor = b ^ result.shift();
+    result.push(0);
+    divisor.forEach((coef, i) => { result[i] ^= rsMul(coef, factor); });
+  }
+  return result;
+}
+
+function utf8(text) {
+  if (typeof TextEncoder !== 'undefined') return [...new TextEncoder().encode(text)];
+  return [...Buffer.from(text, 'utf8')];
+}
+
+/** يرجع { size, modules: boolean[][] } لنص (رابط الطاولة) */
+function qrMatrix(text) {
+  const bytes = utf8(text);
+  let ver = 1;
+  for (; ver <= 40; ver++) {
+    const ccBits = ver <= 9 ? 8 : 16;
+    if (4 + ccBits + bytes.length * 8 <= dataCodewords(ver) * 8) break;
+  }
+  if (ver > 40) throw new Error('QR_TOO_LONG');
+  const ccBits = ver <= 9 ? 8 : 16;
+  const bits = [];
+  const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  put(0x4, 4); // نمط البايت
+  put(bytes.length, ccBits);
+  for (const b of bytes) put(b, 8);
+  const capacity = dataCodewords(ver) * 8;
+  put(0, Math.min(4, capacity - bits.length));
+  put(0, (8 - (bits.length % 8)) % 8);
+  for (let pad = 0xec; bits.length < capacity; pad ^= 0xec ^ 0x11) put(pad, 8);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+
+  // الكتل وتصحيح الأخطاء ثم التشابك
+  const numBlocks = BLOCKS_M[ver];
+  const eccLen = ECC_PER_BLOCK_M[ver];
+  const raw = Math.floor(rawModules(ver) / 8);
+  const shortBlocks = numBlocks - (raw % numBlocks);
+  const shortLen = Math.floor(raw / numBlocks);
+  const divisor = rsDivisor(eccLen);
+  const blocks = [];
+  for (let i = 0, k = 0; i < numBlocks; i++) {
+    const dat = data.slice(k, k + shortLen - eccLen + (i < shortBlocks ? 0 : 1));
+    k += dat.length;
+    const ecc = rsRemainder(dat, divisor);
+    if (i < shortBlocks) dat.push(0);
+    blocks.push(dat.concat(ecc));
+  }
+  const codewords = [];
+  for (let i = 0; i < blocks[0].length; i++) {
+    blocks.forEach((b, j) => { if (i !== shortLen - eccLen || j >= shortBlocks) codewords.push(b[i]); });
+  }
+
+  // رسم الأنماط الثابتة
+  const size = ver * 4 + 17;
+  const mod = Array.from({ length: size }, () => new Array(size).fill(false));
+  const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+  const set = (x, y, dark) => { mod[y][x] = dark; fn[y][x] = true; };
+  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  const finder = (cx, cy) => {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const d = Math.max(Math.abs(dx), Math.abs(dy));
+      const x = cx + dx; const y = cy + dy;
+      if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
+    }
+  };
+  finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+  const align = [];
+  if (ver > 1) {
+    const n = Math.floor(ver / 7) + 2;
+    const step = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (n * 2 - 2)) * 2;
+    align.push(6);
+    for (let pos = size - 7; align.length < n; pos -= step) align.splice(1, 0, pos);
+  }
+  align.forEach((a, i) => align.forEach((b, j) => {
+    if ((i === 0 && j === 0) || (i === 0 && j === align.length - 1) || (i === align.length - 1 && j === 0)) return;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }));
+  const drawFormat = (mask) => {
+    const data5 = (FORMAT_M << 3) | mask;
+    let rem = data5;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const f = ((data5 << 10) | rem) ^ 0x5412;
+    const bit = (i) => ((f >>> i) & 1) !== 0;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+    set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+    set(8, size - 8, true);
+  };
+  drawFormat(0);
+  if (ver >= 7) {
+    let rem = ver;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const v = (ver << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const b = ((v >>> i) & 1) !== 0;
+      const a = size - 11 + (i % 3); const c = Math.floor(i / 3);
+      set(a, c, b); set(c, a, b);
+    }
+  }
+
+  // وضع البيانات بالتعرّج
+  let i = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < size; vert++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j;
+        const upward = ((right + 1) & 2) === 0;
+        const y = upward ? size - 1 - vert : vert;
+        if (!fn[y][x] && i < codewords.length * 8) {
+          mod[y][x] = ((codewords[i >>> 3] >>> (7 - (i & 7))) & 1) !== 0;
+          i++;
+        }
+      }
+    }
+  }
+
+  // اختيار القناع الأقل عقوبة
+  const MASKS = [
+    (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+    (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
+  ];
+  const applyMask = (m) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && MASKS[m](x, y)) mod[y][x] = !mod[y][x]; };
+  const penalty = () => {
+    let p = 0;
+    const runs = (get) => {
+      for (let a = 0; a < size; a++) {
+        let run = 1;
+        for (let b = 1; b <= size; b++) {
+          if (b < size && get(a, b) === get(a, b - 1)) run++;
+          else { if (run >= 5) p += run - 2; run = 1; }
+        }
+      }
+    };
+    runs((y, x) => mod[y][x]); runs((x, y) => mod[y][x]);
+    for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
+      const c = mod[y][x];
+      if (c === mod[y][x + 1] && c === mod[y + 1][x] && c === mod[y + 1][x + 1]) p += 3;
+    }
+    const pat = (get) => {
+      for (let a = 0; a < size; a++) for (let b = 0; b + 10 < size; b++) {
+        const s = Array.from({ length: 11 }, (_, k) => get(a, b + k));
+        const core = s[0] && !s[1] && s[2] && s[3] && s[4] && !s[5] && s[6];
+        if (core && !s[7] && !s[8] && !s[9] && !s[10]) p += 40;
+        const core2 = s[4] && !s[5] && s[6] && s[7] && s[8] && !s[9] && s[10];
+        if (core2 && !s[0] && !s[1] && !s[2] && !s[3]) p += 40;
+      }
+    };
+    pat((y, x) => mod[y][x]); pat((x, y) => mod[y][x]);
+    let dark = 0;
+    for (const row of mod) for (const c of row) if (c) dark++;
+    const total = size * size;
+    p += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+    return p;
+  };
+  let best = 0; let bestP = Infinity;
+  for (let m = 0; m < 8; m++) {
+    applyMask(m); drawFormat(m);
+    const p = penalty();
+    if (p < bestP) { bestP = p; best = m; }
+    applyMask(m);
+  }
+  applyMask(best); drawFormat(best);
+  return { size, modules: mod };
+}
+
+/** رمز QR كصورة SVG (هامش 4 مربعات كما يتطلب المعيار) */
+function qrSvg(text, { px = 220, dark = '#0b2a26', light = '#ffffff' } = {}) {
+  const { size, modules } = qrMatrix(text);
+  const q = 4; const n = size + q * 2;
+  let d = '';
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (modules[y][x]) d += `M${x + q} ${y + q}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="رمز QR"><rect width="${n}" height="${n}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`;
+}
+
+return { qrMatrix, qrSvg };
 })();
 
 // ---- public/js/views/cancel.js
@@ -9178,6 +9480,7 @@ const __m_public_js_views_pos_js = await (async () => {
 const { calculateTicket, unitPrice } = __m_shared_calc_js;
 const { loyaltyOf, nearBirthday, nextTier, tierOf } = __m_shared_loyalty_js;
 const { isBasic } = __m_public_js_plan_js;
+const { qrSvg } = __m_shared_qrcode_js;
 const { esc, money, parseAmount, pct, time } = __m_shared_format_js;
 const { del, get, post, uid } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
@@ -9188,6 +9491,7 @@ const { itemEmoji } = __m_public_js_emoji_js;
 const { floorLegend, floorMap, floorTables, hasFloor } = __m_public_js_floor_js;
 const { discardFailed, failedSales, pendingSales, queueSale, rememberBootstrap, retryFailed, savedBootstrap } = __m_public_js_offline_js;
 // شاشة البيع: الأصناف ← التذكرة ← الدفع. الحساب للعرض بنفس كود الخادم (shared/calc.js).
+
 
 
 
@@ -9715,6 +10019,8 @@ function doneView(m) {
     ${change ? `<div><div class="muted">الباقي للعميل</div><div class="change num">${money(change)}</div></div>` : `<p class="muted">${money(m.receipt.totals.total)}</p>`}
     ${m.receipt.pointsEarned ? `<span class="pill olive">${icon('star', 'sm')} +${m.receipt.pointsEarned} نقطة لـ ${esc(m.receipt.customerName)}</span>` : ''}
     ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
+    ${m.pagerToken ? `<div class="pager-qr">${qrSvg(`${location.origin}/#/p/${m.pagerToken}`, { px: 132 })}
+      <div><b>خلّ تلفونك هو البيجر</b><span>امسح الرمز وتابع طلبك #${m.receipt.number}. يوصلك تنبيه لما يجهز، بلا تطبيق.</span></div></div>` : ''}
     <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button>`}
       <button class="btn primary lg" style="flex:1.4" data-action="pay-new" autofocus>طلب جديد</button></div>
   </div></div>`;
@@ -10085,6 +10391,11 @@ on({
       return;
     }
     state.modal = { type: 'pay', stage: 'done', receipt: r.receipt };
+    // «البيجر»: طلب ينتظر التحضير → رمز يمسحه الزبون من الشاشة ويتابعه على تلفونه
+    if (r.receipt.prep?.status === 'new') {
+      const done = state.modal;
+      post(`/api/pos/pager/${r.receipt.id}`, {}).then((x) => { if (state.modal === done) { done.pagerToken = x.token; render(); } }).catch(() => {});
+    }
     if (cart.ticket) state.ticketsCount = Math.max(0, state.ticketsCount - 1);
     state.pos.cart = emptyCart();
     refreshAvailability();
@@ -10571,235 +10882,6 @@ on({
 });
 
 return { routes, shiftReportText, modals, enter };
-})();
-
-// ---- shared/qrcode.js
-const __m_shared_qrcode_js = await (async () => {
-
-// مولّد رمز QR بلا مكتبات (نمط البايت، تصحيح أخطاء M، الإصدارات 1–40): يرجع مصفوفة مربعات تُرسم SVG.
-// مبني على الخوارزمية المرجعية لـ Project Nayuki (MIT). يُستخدم لرموز طاولات «اطلب من الطاولة».
-
-const ECC_PER_BLOCK_M = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
-const BLOCKS_M = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
-const FORMAT_M = 0; // بتات مستوى التصحيح M في معلومات الصيغة
-
-function rawModules(ver) {
-  let r = (16 * ver + 128) * ver + 64;
-  if (ver >= 2) {
-    const n = Math.floor(ver / 7) + 2;
-    r -= (25 * n - 10) * n - 55;
-    if (ver >= 7) r -= 36;
-  }
-  return r;
-}
-const dataCodewords = (ver) => Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK_M[ver] * BLOCKS_M[ver];
-
-// ---- حقل غالوا GF(256) وتصحيح ريد-سولومون
-function rsMul(x, y) {
-  let z = 0;
-  for (let i = 7; i >= 0; i--) {
-    z = (z << 1) ^ ((z >>> 7) * 0x11d);
-    z ^= ((y >>> i) & 1) * x;
-  }
-  return z & 0xff;
-}
-function rsDivisor(degree) {
-  const result = new Array(degree).fill(0);
-  result[degree - 1] = 1;
-  let root = 1;
-  for (let i = 0; i < degree; i++) {
-    for (let j = 0; j < result.length; j++) {
-      result[j] = rsMul(result[j], root);
-      if (j + 1 < result.length) result[j] ^= result[j + 1];
-    }
-    root = rsMul(root, 0x02);
-  }
-  return result;
-}
-function rsRemainder(data, divisor) {
-  const result = divisor.map(() => 0);
-  for (const b of data) {
-    const factor = b ^ result.shift();
-    result.push(0);
-    divisor.forEach((coef, i) => { result[i] ^= rsMul(coef, factor); });
-  }
-  return result;
-}
-
-function utf8(text) {
-  if (typeof TextEncoder !== 'undefined') return [...new TextEncoder().encode(text)];
-  return [...Buffer.from(text, 'utf8')];
-}
-
-/** يرجع { size, modules: boolean[][] } لنص (رابط الطاولة) */
-function qrMatrix(text) {
-  const bytes = utf8(text);
-  let ver = 1;
-  for (; ver <= 40; ver++) {
-    const ccBits = ver <= 9 ? 8 : 16;
-    if (4 + ccBits + bytes.length * 8 <= dataCodewords(ver) * 8) break;
-  }
-  if (ver > 40) throw new Error('QR_TOO_LONG');
-  const ccBits = ver <= 9 ? 8 : 16;
-  const bits = [];
-  const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
-  put(0x4, 4); // نمط البايت
-  put(bytes.length, ccBits);
-  for (const b of bytes) put(b, 8);
-  const capacity = dataCodewords(ver) * 8;
-  put(0, Math.min(4, capacity - bits.length));
-  put(0, (8 - (bits.length % 8)) % 8);
-  for (let pad = 0xec; bits.length < capacity; pad ^= 0xec ^ 0x11) put(pad, 8);
-  const data = [];
-  for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
-
-  // الكتل وتصحيح الأخطاء ثم التشابك
-  const numBlocks = BLOCKS_M[ver];
-  const eccLen = ECC_PER_BLOCK_M[ver];
-  const raw = Math.floor(rawModules(ver) / 8);
-  const shortBlocks = numBlocks - (raw % numBlocks);
-  const shortLen = Math.floor(raw / numBlocks);
-  const divisor = rsDivisor(eccLen);
-  const blocks = [];
-  for (let i = 0, k = 0; i < numBlocks; i++) {
-    const dat = data.slice(k, k + shortLen - eccLen + (i < shortBlocks ? 0 : 1));
-    k += dat.length;
-    const ecc = rsRemainder(dat, divisor);
-    if (i < shortBlocks) dat.push(0);
-    blocks.push(dat.concat(ecc));
-  }
-  const codewords = [];
-  for (let i = 0; i < blocks[0].length; i++) {
-    blocks.forEach((b, j) => { if (i !== shortLen - eccLen || j >= shortBlocks) codewords.push(b[i]); });
-  }
-
-  // رسم الأنماط الثابتة
-  const size = ver * 4 + 17;
-  const mod = Array.from({ length: size }, () => new Array(size).fill(false));
-  const fn = Array.from({ length: size }, () => new Array(size).fill(false));
-  const set = (x, y, dark) => { mod[y][x] = dark; fn[y][x] = true; };
-  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
-  const finder = (cx, cy) => {
-    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
-      const d = Math.max(Math.abs(dx), Math.abs(dy));
-      const x = cx + dx; const y = cy + dy;
-      if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
-    }
-  };
-  finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
-  const align = [];
-  if (ver > 1) {
-    const n = Math.floor(ver / 7) + 2;
-    const step = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (n * 2 - 2)) * 2;
-    align.push(6);
-    for (let pos = size - 7; align.length < n; pos -= step) align.splice(1, 0, pos);
-  }
-  align.forEach((a, i) => align.forEach((b, j) => {
-    if ((i === 0 && j === 0) || (i === 0 && j === align.length - 1) || (i === align.length - 1 && j === 0)) return;
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
-  }));
-  const drawFormat = (mask) => {
-    const data5 = (FORMAT_M << 3) | mask;
-    let rem = data5;
-    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
-    const f = ((data5 << 10) | rem) ^ 0x5412;
-    const bit = (i) => ((f >>> i) & 1) !== 0;
-    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
-    set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
-    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
-    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
-    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
-    set(8, size - 8, true);
-  };
-  drawFormat(0);
-  if (ver >= 7) {
-    let rem = ver;
-    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
-    const v = (ver << 12) | rem;
-    for (let i = 0; i < 18; i++) {
-      const b = ((v >>> i) & 1) !== 0;
-      const a = size - 11 + (i % 3); const c = Math.floor(i / 3);
-      set(a, c, b); set(c, a, b);
-    }
-  }
-
-  // وضع البيانات بالتعرّج
-  let i = 0;
-  for (let right = size - 1; right >= 1; right -= 2) {
-    if (right === 6) right = 5;
-    for (let vert = 0; vert < size; vert++) {
-      for (let j = 0; j < 2; j++) {
-        const x = right - j;
-        const upward = ((right + 1) & 2) === 0;
-        const y = upward ? size - 1 - vert : vert;
-        if (!fn[y][x] && i < codewords.length * 8) {
-          mod[y][x] = ((codewords[i >>> 3] >>> (7 - (i & 7))) & 1) !== 0;
-          i++;
-        }
-      }
-    }
-  }
-
-  // اختيار القناع الأقل عقوبة
-  const MASKS = [
-    (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
-    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
-    (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
-  ];
-  const applyMask = (m) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && MASKS[m](x, y)) mod[y][x] = !mod[y][x]; };
-  const penalty = () => {
-    let p = 0;
-    const runs = (get) => {
-      for (let a = 0; a < size; a++) {
-        let run = 1;
-        for (let b = 1; b <= size; b++) {
-          if (b < size && get(a, b) === get(a, b - 1)) run++;
-          else { if (run >= 5) p += run - 2; run = 1; }
-        }
-      }
-    };
-    runs((y, x) => mod[y][x]); runs((x, y) => mod[y][x]);
-    for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
-      const c = mod[y][x];
-      if (c === mod[y][x + 1] && c === mod[y + 1][x] && c === mod[y + 1][x + 1]) p += 3;
-    }
-    const pat = (get) => {
-      for (let a = 0; a < size; a++) for (let b = 0; b + 10 < size; b++) {
-        const s = Array.from({ length: 11 }, (_, k) => get(a, b + k));
-        const core = s[0] && !s[1] && s[2] && s[3] && s[4] && !s[5] && s[6];
-        if (core && !s[7] && !s[8] && !s[9] && !s[10]) p += 40;
-        const core2 = s[4] && !s[5] && s[6] && s[7] && s[8] && !s[9] && s[10];
-        if (core2 && !s[0] && !s[1] && !s[2] && !s[3]) p += 40;
-      }
-    };
-    pat((y, x) => mod[y][x]); pat((x, y) => mod[y][x]);
-    let dark = 0;
-    for (const row of mod) for (const c of row) if (c) dark++;
-    const total = size * size;
-    p += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
-    return p;
-  };
-  let best = 0; let bestP = Infinity;
-  for (let m = 0; m < 8; m++) {
-    applyMask(m); drawFormat(m);
-    const p = penalty();
-    if (p < bestP) { bestP = p; best = m; }
-    applyMask(m);
-  }
-  applyMask(best); drawFormat(best);
-  return { size, modules: mod };
-}
-
-/** رمز QR كصورة SVG (هامش 4 مربعات كما يتطلب المعيار) */
-function qrSvg(text, { px = 220, dark = '#0b2a26', light = '#ffffff' } = {}) {
-  const { size, modules } = qrMatrix(text);
-  const q = 4; const n = size + q * 2;
-  let d = '';
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (modules[y][x]) d += `M${x + q} ${y + q}h1v1h-1z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="رمز QR"><rect width="${n}" height="${n}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`;
-}
-
-return { qrMatrix, qrSvg };
 })();
 
 // ---- public/js/views/site.js
@@ -14398,6 +14480,66 @@ on({
 return { loadSubscription, subscriptionBanner, subscriptionView };
 })();
 
+// ---- public/js/notify.js
+const __m_public_js_notify_js = await (async () => {
+const { render, toast } = __m_public_js_ui_js;
+// تنبيه «طلبك جاهز» على هاتف الزبون (طلب الطاولة QR، و«البيجر» لكل طلب):
+// صوت (WebAudio، يُفتح بلمسة من الزبون)، اهتزاز، عنوان التبويب، وإشعار النظام إن سمح الزبون.
+// إشعار النظام عبر عامل الخدمة (أندرويد يمنع new Notification من الصفحة)، واللمس يرجع للصفحة (sw.js notificationclick).
+
+
+let audio = null;
+let savedTitle = null;
+
+const canNotify = () => typeof Notification !== 'undefined' && typeof window !== 'undefined' && window.isSecureContext;
+
+/** يُستدعى داخل لمسة من الزبون (إرسال الطلب، «نبهني»، فتح البيجر) حتى يُسمح بالصوت لاحقاً */
+function unlockAudio() {
+  try { audio ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
+}
+
+function chime() {
+  if (!audio) return;
+  try {
+    const t0 = audio.currentTime;
+    for (const [i, f] of [880, 1175, 1568].entries()) {
+      const o = audio.createOscillator(); const v = audio.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      v.gain.setValueAtTime(0.0001, t0 + i * 0.18); v.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.18 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
+      o.connect(v).connect(audio.destination); o.start(t0 + i * 0.18); o.stop(t0 + i * 0.18 + 0.55);
+    }
+  } catch { /* بلا صوت */ }
+}
+
+function alertReady({ title, body, tag, tabTitle }) {
+  chime();
+  try { navigator.vibrate?.([300, 150, 300, 150, 500]); } catch { /* لا اهتزاز */ }
+  if (savedTitle === null) savedTitle = document.title;
+  document.title = tabTitle ?? title;
+  if (canNotify() && Notification.permission === 'granted') {
+    const opts = { body, tag, icon: '/icon.svg', badge: '/icon.svg', vibrate: [300, 150, 300], data: { url: location.href } };
+    (navigator.serviceWorker?.getRegistration?.() ?? Promise.resolve(null))
+      .then((reg) => (reg ? reg.showNotification(title, opts) : new Notification(title, opts)))
+      .catch(() => { try { new Notification(title, opts); } catch { /* المتصفح لا يدعم */ } });
+  }
+}
+
+function restoreTitle() {
+  if (savedTitle !== null) { document.title = savedTitle; savedTitle = null; }
+}
+
+/** زر «نبهني على التلفون»: طلب الإذن من لمسة الزبون نفسها */
+async function askNotify() {
+  unlockAudio();
+  try { await Notification.requestPermission(); } catch { /* رفض أو غير مدعوم */ }
+  const ok = Notification.permission === 'granted';
+  toast(ok ? 'تمام، راح يوصلك إشعار لما يجهز' : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', ok ? 'ok' : 'bad');
+  render();
+}
+
+return { canNotify, unlockAudio, alertReady, restoreTitle, askNotify };
+})();
+
 // ---- public/js/views/qr-guest.js
 const __m_public_js_views_qr_guest_js = await (async () => {
 const { unitPrice } = __m_shared_calc_js;
@@ -14405,10 +14547,12 @@ const { esc, money } = __m_shared_format_js;
 const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { mark } = __m_public_js_brand_js;
+const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
 const { itemEmoji } = __m_public_js_emoji_js;
 const { busy, on, render, state, toast } = __m_public_js_ui_js;
 // صفحة الزبون «اطلب من الطاولة» (#/q/<رمز الطاولة>): القائمة، اختيار الحجم والإضافات، السلة، الإرسال، وحالة الطلب.
 // بلا حساب: معرّف عشوائي للجهاز في التخزين المحلي (يستخدمه الكاشير للحظر). الخادم يسعّر ويتحقق من شبكة المقهى.
+
 
 
 
@@ -14501,41 +14645,12 @@ async function loadStatus() {
   render();
 }
 
-// ---------------------------------------------------------------- تنبيه «طلبك جاهز»
-// داخل الصفحة: بطاقة كبيرة + صوت + اهتزاز + عنوان التبويب. وإشعار نظام على الهاتف إن سمح الزبون (Notification API).
-// الصوت يحتاج لمسة من الزبون أولاً (إرسال الطلب أو «نبهني») فيُجهَّز مسبقاً.
-let audio = null;
-function unlockAudio() {
-  try { audio ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
-}
-function chime() {
-  if (!audio) return;
-  try {
-    const t0 = audio.currentTime;
-    for (const [i, f] of [880, 1175, 1568].entries()) {
-      const o = audio.createOscillator(); const v = audio.createGain();
-      o.frequency.value = f; o.type = 'sine';
-      v.gain.setValueAtTime(0.0001, t0 + i * 0.18); v.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.18 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
-      o.connect(v).connect(audio.destination); o.start(t0 + i * 0.18); o.stop(t0 + i * 0.18 + 0.55);
-    }
-  } catch { /* بلا صوت */ }
-}
-const canNotify = () => typeof Notification !== 'undefined' && window.isSecureContext;
+// ---------------------------------------------------------------- تنبيه «طلبك جاهز» (public/js/notify.js)
 function notifyReady(o) {
   const g = G();
   const takeaway = g.menu?.table?.takeaway;
   g.ready = { id: o.id, number: o.number, takeaway };
-  chime();
-  try { navigator.vibrate?.([300, 150, 300, 150, 500]); } catch { /* لا اهتزاز */ }
-  if (!g.title) { g.title = document.title; document.title = `☕ طلبك جاهز! Q${o.number}`; }
-  if (canNotify() && Notification.permission === 'granted') {
-    const title = `طلبك جاهز ☕ رقم Q${o.number}`;
-    const opts = { body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, icon: '/icon.svg', badge: '/icon.svg', vibrate: [300, 150, 300], data: { url: location.href } };
-    // أندرويد يمنع new Notification من الصفحة: عبر عامل الخدمة إن وُجد
-    (navigator.serviceWorker?.getRegistration?.() ?? Promise.resolve(null))
-      .then((reg) => (reg ? reg.showNotification(title, opts) : new Notification(title, opts)))
-      .catch(() => { try { new Notification(title, opts); } catch { /* المتصفح لا يدعم */ } });
-  }
+  alertReady({ title: `طلبك جاهز ☕ رقم Q${o.number}`, body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, tabTitle: `☕ طلبك جاهز! Q${o.number}` });
 }
 
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
@@ -14705,13 +14820,8 @@ on({
     if (!g.cart.length) g.review = false;
     render();
   },
-  'qg-notify': async () => {
-    unlockAudio();
-    try { await Notification.requestPermission(); } catch { /* رفض أو غير مدعوم */ }
-    toast(Notification.permission === 'granted' ? 'تمام، راح يوصلك إشعار لما يجهز' : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', Notification.permission === 'granted' ? 'ok' : 'bad');
-    render();
-  },
-  'qg-ready-ok': () => { const g = G(); g.ready = null; if (g.title) { document.title = g.title; g.title = null; } render(); },
+  'qg-notify': () => askNotify(),
+  'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
   'qg-send': (_el, _e, d) => busy(async () => {
     unlockAudio();
     const g = G();
@@ -14732,7 +14842,102 @@ on({
   }),
 });
 
-return { enterGuest, unlockAudio, guestView };
+return { enterGuest, guestView };
+})();
+
+// ---- public/js/views/pager.js
+const __m_public_js_views_pager_js = await (async () => {
+const { esc } = __m_shared_format_js;
+const { get } = __m_public_js_api_js;
+const { icon } = __m_public_js_icons_js;
+const { mark } = __m_public_js_brand_js;
+const { on, render, state } = __m_public_js_ui_js;
+const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
+// «البيجر»: صفحة الزبون بعد ما يمسح رمز طلبه من شاشة الكاشير (#/p/<رمز>). بلا تطبيق ولا حساب، من أي شبكة.
+// تتابع مرحلة التحضير كل 5 ثوانٍ، ولما يصير الطلب «جاهز»: بطاقة كبيرة + صوت + اهتزاز + إشعار الهاتف (public/js/notify.js).
+
+
+
+
+
+
+
+const P = () => state.pager ?? (state.pager = { token: null, data: undefined, error: null, ready: false, armed: false });
+let timer = null;
+
+async function enterPager(token) {
+  const p = P();
+  if (p.token !== token) Object.assign(p, { token, data: undefined, error: null, ready: false });
+  clearInterval(timer);
+  await load();
+  timer = setInterval(() => { if (location.hash.startsWith('#/p/')) load().catch(() => {}); else clearInterval(timer); }, 5_000);
+}
+
+async function load() {
+  const p = P();
+  const before = p.data?.status;
+  try {
+    p.data = await get('/api/pager', { t: p.token });
+    p.error = null;
+  } catch (e) {
+    p.error = e.code === 'PAGER_EXPIRED' ? 'PAGER_EXPIRED' : p.data ? null : 'NETWORK';
+  }
+  // صار جاهزاً منذ آخر تحديث (لا عند فتح الصفحة على طلب جاهز من قبل)
+  if (before && before !== 'ready' && p.data?.status === 'ready') {
+    p.ready = true;
+    alertReady({ title: `طلبك جاهز ☕ رقم ${p.data.number}`, body: `من ${p.data.shop} — تفضل استلمه من الكاشير.`, tag: `pager-${p.token}`, tabTitle: `☕ طلبك جاهز! #${p.data.number}` });
+  }
+  render();
+}
+
+const STEPS = [['new', 'وصل'], ['preparing', 'يتحضّر'], ['ready', 'جاهز']];
+const TEXT = {
+  new: ['طلبك وصل وبالدور', 'نبلّشه بأقرب وقت'],
+  preparing: ['يتحضّر هسه', 'دقايق ويكون جاهز'],
+  ready: ['طلبك جاهز!', 'تفضل استلمه من الكاشير'],
+  served: ['استلمته · بالعافية', 'نشوفك مرة ثانية'],
+  cancelled: ['انلغى الطلب', 'اسأل الكاشير إذا عندك سؤال'],
+};
+
+function pagerView() {
+  const p = P();
+  if (p.data === undefined && !p.error) return `<div class="pg"><div class="pg-card"><p class="pg-sub">جارٍ التحميل…</p></div></div>`;
+  if (p.error) {
+    const [t, sub] = p.error === 'PAGER_EXPIRED' ? ['انتهى رابط الطلب', 'هذا الرابط لطلب قديم. اسأل الكاشير إذا تحتاج شي.'] : ['ما كدرنا نوصل', 'تأكد من الإنترنت، والصفحة تحاول وحدها.'];
+    return `<div class="pg"><div class="pg-card">${mark()}<h1>${t}</h1><p class="pg-sub">${sub}</p></div></div>`;
+  }
+  const d = p.data;
+  const [title, sub] = TEXT[d.status] ?? TEXT.new;
+  const idx = STEPS.findIndex(([k]) => k === d.status);
+  const done = d.status === 'served' || d.status === 'ready';
+  const waiting = d.status === 'new' || d.status === 'preparing';
+  // التنبيه: إشعار الهاتف إن أمكن، وإلا «شغّل الصوت» (آيفون من المتصفح لا يسمح بالإشعارات)
+  const arm = waiting ? (canNotify() && Notification.permission === 'default'
+    ? `<button class="pg-arm" data-action="pg-arm">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
+    : canNotify() && Notification.permission === 'granted' ? `<p class="pg-note">${icon('check', 'sm')} راح يوصلك إشعار لما يجهز</p>`
+      : p.armed ? `<p class="pg-note">${icon('check', 'sm')} التنبيه بالصوت شغّال · خلي الصفحة مفتوحة</p>`
+        : `<button class="pg-arm" data-action="pg-sound">${icon('alert', 'sm')} شغّل التنبيه بالصوت</button>`) : '';
+  return `<div class="pg ${d.status}"><div class="pg-card">
+    <div class="pg-shop">${mark()}<b>${esc(d.shop)}</b></div>
+    <p class="pg-label">رقم طلبك</p>
+    <p class="pg-no">#${d.number}</p>
+    <div class="pg-state ${d.status}"><span class="pg-ic">${icon(d.status === 'ready' ? 'cup' : d.status === 'cancelled' ? 'x' : done ? 'check' : 'clock')}</span><div><h1>${title}</h1><p class="pg-sub">${sub}</p></div></div>
+    ${d.status !== 'cancelled' ? `<ol class="pg-steps">${STEPS.map(([k, t], i) => `<li class="${i < idx || done ? 'past' : i === idx ? 'on' : ''}"><span></span>${t}</li>`).join('')}</ol>` : ''}
+    ${arm}
+    <p class="pg-foot">${mark()} البيجر من مور كاش · بلا تطبيق</p>
+  </div>
+  ${p.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
+    <h2>طلبك جاهز!</h2><p class="qg-ready-no">#${d.number}</p><p>تفضل استلمه من الكاشير</p>
+    <button class="qg-btn" data-action="pg-ok">تمام</button></div></div>` : ''}</div>`;
+}
+
+on({
+  'pg-arm': () => askNotify(),
+  'pg-sound': () => { unlockAudio(); P().armed = true; render(); },
+  'pg-ok': () => { P().ready = false; restoreTitle(); render(); },
+});
+
+return { enterPager, pagerView };
 })();
 
 // ---- public/js/app.js
@@ -14756,8 +14961,10 @@ const kiosk = __m_public_js_views_kiosk_js;
 const subscription = __m_public_js_views_subscription_js;
 const site = __m_public_js_views_site_js;
 const qrGuest = __m_public_js_views_qr_guest_js;
+const pager = __m_public_js_views_pager_js;
 const menuImport = __m_public_js_views_menu_import_js;
 // التشغيل، التوجيه، شاشتا الإعداد والدخول، والهيكل العام.
+
 
 
 
@@ -14807,6 +15014,7 @@ async function navigate() {
   const { route, sub, id } = parseHash();
   if (route === 'platform') { state.modal = null; render(); return platform.enterPlatform(); }
   if (route === 'q') { state.modal = null; render(); return qrGuest.enterGuest(sub); } // زبون يطلب من طاولته (رمز QR)
+  if (route === 'p') { state.modal = null; render(); return pager.enterPager(sub); } // «البيجر»: الزبون يتابع طلبه
   if (route === 'site' || (route === 'book' && state.shop)) { state.modal = null; return render(); } // الموقع وصفحة الحجز من أي جهاز (معاينة من لوحة المزوّد)
   if (!state.employee) { state.authPage = route; state.modal = null; return render(); }
   const name = route || defaultRoute();
@@ -14832,6 +15040,7 @@ const views = {
     if (s.fatal) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
     if (parseHash().route === 'platform') return platform.platformView(s);
     if (parseHash().route === 'q') return qrGuest.guestView(s);
+    if (parseHash().route === 'p') return pager.pagerView(s);
     if (parseHash().route === 'site') return site.siteView(s);
     if (parseHash().route === 'book' && s.shop) return site.bookView(s);
     if (s.shop?.disabled) return account.disabledView(s);
@@ -14983,7 +15192,7 @@ async function boot() {
     state.shop = s.shop;
     state.authPage = parseHash().route;
     state.ready = true;
-    if (['platform', 'q'].includes(parseHash().route)) await navigate();
+    if (['platform', 'q', 'p'].includes(parseHash().route)) await navigate();
     else if (s.employee) await loadSession(s.employee);
     else render();
   } catch (e) {

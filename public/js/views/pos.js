@@ -2,6 +2,7 @@
 import { calculateTicket, unitPrice } from '../../../shared/calc.js';
 import { loyaltyOf, nearBirthday, nextTier, tierOf } from '../../../shared/loyalty.js';
 import { isBasic } from '../plan.js';
+import { qrSvg } from '../../../shared/qrcode.js';
 import { esc, money, parseAmount, pct, time } from '../../../shared/format.js';
 import { del, get, post, uid } from '../api.js';
 import { icon } from '../icons.js';
@@ -526,6 +527,8 @@ function doneView(m) {
     ${change ? `<div><div class="muted">الباقي للعميل</div><div class="change num">${money(change)}</div></div>` : `<p class="muted">${money(m.receipt.totals.total)}</p>`}
     ${m.receipt.pointsEarned ? `<span class="pill olive">${icon('star', 'sm')} +${m.receipt.pointsEarned} نقطة لـ ${esc(m.receipt.customerName)}</span>` : ''}
     ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
+    ${m.pagerToken ? `<div class="pager-qr">${qrSvg(`${location.origin}/#/p/${m.pagerToken}`, { px: 132 })}
+      <div><b>خلّ تلفونك هو البيجر</b><span>امسح الرمز وتابع طلبك #${m.receipt.number}. يوصلك تنبيه لما يجهز، بلا تطبيق.</span></div></div>` : ''}
     <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button>`}
       <button class="btn primary lg" style="flex:1.4" data-action="pay-new" autofocus>طلب جديد</button></div>
   </div></div>`;
@@ -896,6 +899,11 @@ on({
       return;
     }
     state.modal = { type: 'pay', stage: 'done', receipt: r.receipt };
+    // «البيجر»: طلب ينتظر التحضير → رمز يمسحه الزبون من الشاشة ويتابعه على تلفونه
+    if (r.receipt.prep?.status === 'new') {
+      const done = state.modal;
+      post(`/api/pos/pager/${r.receipt.id}`, {}).then((x) => { if (state.modal === done) { done.pagerToken = x.token; render(); } }).catch(() => {});
+    }
     if (cart.ticket) state.ticketsCount = Math.max(0, state.ticketsCount - 1);
     state.pos.cart = emptyCart();
     refreshAvailability();

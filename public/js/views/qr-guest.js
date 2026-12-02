@@ -5,6 +5,7 @@ import { esc, money } from '../../../shared/format.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark } from '../brand.js';
+import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
 import { itemEmoji } from '../emoji.js';
 import { busy, on, render, state, toast } from '../ui.js';
 
@@ -92,41 +93,12 @@ async function loadStatus() {
   render();
 }
 
-// ---------------------------------------------------------------- تنبيه «طلبك جاهز»
-// داخل الصفحة: بطاقة كبيرة + صوت + اهتزاز + عنوان التبويب. وإشعار نظام على الهاتف إن سمح الزبون (Notification API).
-// الصوت يحتاج لمسة من الزبون أولاً (إرسال الطلب أو «نبهني») فيُجهَّز مسبقاً.
-let audio = null;
-export function unlockAudio() {
-  try { audio ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
-}
-function chime() {
-  if (!audio) return;
-  try {
-    const t0 = audio.currentTime;
-    for (const [i, f] of [880, 1175, 1568].entries()) {
-      const o = audio.createOscillator(); const v = audio.createGain();
-      o.frequency.value = f; o.type = 'sine';
-      v.gain.setValueAtTime(0.0001, t0 + i * 0.18); v.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.18 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
-      o.connect(v).connect(audio.destination); o.start(t0 + i * 0.18); o.stop(t0 + i * 0.18 + 0.55);
-    }
-  } catch { /* بلا صوت */ }
-}
-const canNotify = () => typeof Notification !== 'undefined' && window.isSecureContext;
+// ---------------------------------------------------------------- تنبيه «طلبك جاهز» (public/js/notify.js)
 function notifyReady(o) {
   const g = G();
   const takeaway = g.menu?.table?.takeaway;
   g.ready = { id: o.id, number: o.number, takeaway };
-  chime();
-  try { navigator.vibrate?.([300, 150, 300, 150, 500]); } catch { /* لا اهتزاز */ }
-  if (!g.title) { g.title = document.title; document.title = `☕ طلبك جاهز! Q${o.number}`; }
-  if (canNotify() && Notification.permission === 'granted') {
-    const title = `طلبك جاهز ☕ رقم Q${o.number}`;
-    const opts = { body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, icon: '/icon.svg', badge: '/icon.svg', vibrate: [300, 150, 300], data: { url: location.href } };
-    // أندرويد يمنع new Notification من الصفحة: عبر عامل الخدمة إن وُجد
-    (navigator.serviceWorker?.getRegistration?.() ?? Promise.resolve(null))
-      .then((reg) => (reg ? reg.showNotification(title, opts) : new Notification(title, opts)))
-      .catch(() => { try { new Notification(title, opts); } catch { /* المتصفح لا يدعم */ } });
-  }
+  alertReady({ title: `طلبك جاهز ☕ رقم Q${o.number}`, body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, tabTitle: `☕ طلبك جاهز! Q${o.number}` });
 }
 
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
@@ -296,13 +268,8 @@ on({
     if (!g.cart.length) g.review = false;
     render();
   },
-  'qg-notify': async () => {
-    unlockAudio();
-    try { await Notification.requestPermission(); } catch { /* رفض أو غير مدعوم */ }
-    toast(Notification.permission === 'granted' ? 'تمام، راح يوصلك إشعار لما يجهز' : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', Notification.permission === 'granted' ? 'ok' : 'bad');
-    render();
-  },
-  'qg-ready-ok': () => { const g = G(); g.ready = null; if (g.title) { document.title = g.title; g.title = null; } render(); },
+  'qg-notify': () => askNotify(),
+  'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
   'qg-send': (_el, _e, d) => busy(async () => {
     unlockAudio();
     const g = G();

@@ -149,7 +149,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
   // ---------------------------------------------------------------- حذف مقهى نهائياً
   // للحسابات التجريبية والمهجورة. شروط الأمان: الحظر أولاً، وكتابة اسم المقهى كما هو، ولا يُحذف حساب مزوّد.
   // حذف المقهى الرئيسي يحذف الحساب وكل فروعه؛ حذف فرع يحذف الفرع فقط.
-  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'menu_imports', 'sub_requests'])];
+  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'pager_links', 'menu_imports', 'sub_requests'])];
   async function deleteShop(tenantId, body, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });

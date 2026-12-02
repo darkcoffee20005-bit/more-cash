@@ -15,6 +15,7 @@ import * as kiosk from './views/kiosk.js';
 import * as subscription from './views/subscription.js';
 import * as site from './views/site.js';
 import * as qrGuest from './views/qr-guest.js';
+import * as pager from './views/pager.js';
 import * as menuImport from './views/menu-import.js';
 import { lockTag, lockedView, locked } from './plan.js';
 import { mark } from './brand.js';
@@ -48,6 +49,7 @@ export async function navigate() {
   const { route, sub, id } = parseHash();
   if (route === 'platform') { state.modal = null; render(); return platform.enterPlatform(); }
   if (route === 'q') { state.modal = null; render(); return qrGuest.enterGuest(sub); } // زبون يطلب من طاولته (رمز QR)
+  if (route === 'p') { state.modal = null; render(); return pager.enterPager(sub); } // «البيجر»: الزبون يتابع طلبه
   if (route === 'site' || (route === 'book' && state.shop)) { state.modal = null; return render(); } // الموقع وصفحة الحجز من أي جهاز (معاينة من لوحة المزوّد)
   if (!state.employee) { state.authPage = route; state.modal = null; return render(); }
   const name = route || defaultRoute();
@@ -73,6 +75,7 @@ export const views = {
     if (s.fatal) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
     if (parseHash().route === 'platform') return platform.platformView(s);
     if (parseHash().route === 'q') return qrGuest.guestView(s);
+    if (parseHash().route === 'p') return pager.pagerView(s);
     if (parseHash().route === 'site') return site.siteView(s);
     if (parseHash().route === 'book' && s.shop) return site.bookView(s);
     if (s.shop?.disabled) return account.disabledView(s);
@@ -224,7 +227,7 @@ export async function boot() {
     state.shop = s.shop;
     state.authPage = parseHash().route;
     state.ready = true;
-    if (['platform', 'q'].includes(parseHash().route)) await navigate();
+    if (['platform', 'q', 'p'].includes(parseHash().route)) await navigate();
     else if (s.employee) await loadSession(s.employee);
     else render();
   } catch (e) {

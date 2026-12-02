@@ -1415,3 +1415,36 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-ready-card p { margin: 0; color: #55665f; }
 .qg-ready-card .qg-btn { width: 100%; margin-top: 12px; }
 @keyframes qg-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* «البيجر»: الرمز على شاشة «تم الدفع» */
+.pager-qr { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; border-radius: var(--r-lg); border: 1.5px dashed #b9c955; background: #f8fbec; text-align: start; }
+.pager-qr svg { flex: none; width: 132px; height: 132px; border-radius: 10px; background: #fff; padding: 6px; }
+.pager-qr > div { display: flex; flex-direction: column; gap: 4px; }
+.pager-qr b { font-family: var(--font-display); color: #3f4d0f; font-size: 1.05rem; }
+.pager-qr span { color: var(--muted); font-size: .88rem; line-height: 1.6; }
+/* صفحة الزبون: «البيجر» */
+.pg { min-height: 100dvh; display: grid; place-items: start center; padding: 24px 16px 40px; background: radial-gradient(500px 260px at 50% -40px, rgb(180 200 61 / 25%), transparent 70%), #f6f3ea; --mark-tile: #0b4a4a; }
+.pg-card { width: min(420px, 100%); background: #fff; border-radius: 28px; padding: 22px 20px; box-shadow: 0 18px 44px rgb(18 48 45 / 10%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.pg-card > .mark { width: 52px; height: 52px; }
+.pg-card h1 { margin: 0; font-family: var(--font-display); color: #073c3c; font-size: 1.35rem; }
+.pg-shop { display: flex; align-items: center; gap: 8px; color: #073c3c; font-family: var(--font-display); }
+.pg-shop .mark { width: 30px; height: 30px; }
+.pg-label { margin: 10px 0 0; color: #6b7a73; font-size: .9rem; }
+.pg-no { margin: 0; font-family: var(--font-display); font-size: 3.2rem; font-weight: 800; color: #073c3c; line-height: 1.1; direction: ltr; }
+.pg-sub { margin: 2px 0 0; color: #55665f; }
+.pg-state { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: 18px; background: #f6f3ea; text-align: start; }
+.pg-state .pg-ic { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #073c3c; }
+.pg-state.ready { background: linear-gradient(100deg, #f1f8dc, #fff); box-shadow: 0 8px 24px rgb(102 121 26 / 18%); }
+.pg-state.ready .pg-ic { background: var(--olive-grad); color: #fff; animation: qg-pulse 1.4s ease-in-out infinite; }
+.pg-state.cancelled .pg-ic { color: #b03a2e; }
+.pg-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; justify-content: space-between; width: 100%; position: relative; }
+.pg-steps::before { content: ""; position: absolute; inset-inline: 14%; top: 10px; height: 2px; background: #e6e1d3; }
+.pg-steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #8a958f; font-size: .85rem; }
+.pg-steps li span { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #d8d1bd; }
+.pg-steps li.past span { background: #2fb36b; border-color: #2fb36b; }
+.pg-steps li.on { color: #073c3c; font-weight: 700; } .pg-steps li.on span { border-color: #b4c83d; background: #b4c83d; animation: qg-pulse 1.4s ease-in-out infinite; }
+.pg-steps li.past { color: #2b7a4b; }
+.pg-arm { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 6px; border: 0; border-radius: 16px; padding: 15px; background: #073c3c; color: #fff; font: 700 1rem var(--font-display); }
+.pg-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #2b7a4b; font-size: .9rem; }
+.pg-foot { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: #8a958f; font-size: .8rem; }
+.pg-foot .mark { width: 16px; height: 16px; }

@@ -19,6 +19,7 @@ const DEVICE_DAYS = 90;
 const MAX_FAILS = 5;
 const LOCK_MS = 5 * 60_000;
 const IP_WINDOW_MS = 10 * 60_000;
+const PAGER_TTL_MS = 12 * 3600_000; // رابط «البيجر» يكفي يوم العمل
 const IP_MAX = 20;
 const MAX_CACHED_APPS = 300;
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
@@ -257,6 +258,22 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       if (key === 'POST /api/account/signup') return await signup(req.body, ip);
       if (key === 'POST /api/account/login') return await login(req.body, ip);
 
+      // «البيجر»: الزبون يمسح رمز طلبه من شاشة الكاشير ويتابعه من أي مكان، بلا تطبيق ولا حساب.
+      // الرابط لا يُخمَّن (24 حرفاً)، يعرض رقم الطلب ومرحلة تحضيره فقط، وينتهي بعد 12 ساعة.
+      if (key === 'GET /api/pager') {
+        const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('pager_links').findOne({ _id: req.query.t }) : null;
+        if (!link || now() - new Date(link.createdAt) > PAGER_TTL_MS) throw new AppError(404, 'PAGER_EXPIRED');
+        if (await isDisabled(link.tenantId)) throw new AppError(404, 'PAGER_EXPIRED');
+        const r = await db.collection('receipts').findOne({ tenantId: link.tenantId, _id: link.receiptId });
+        if (!r) throw new AppError(404, 'PAGER_EXPIRED');
+        const shop = await db.collection('tenants').findOne({ _id: link.tenantId }, { projection: { name: 1 } });
+        const cancelled = r.prep?.status === 'cancelled' || (r.cancelled?.full ?? false);
+        return { status: 200, body: {
+          shop: shop?.name ?? '', number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
+          readyAt: r.prep?.status === 'ready' ? r.prep.updatedAt : null, items: r.lines.reduce((a, l) => a + l.qty, 0),
+        } };
+      }
+
       // «اطلب من الطاولة»: الزبون بلا حساب ولا جهاز مرتبط؛ رمز الطاولة + شبكة المقهى نفسها
       if (req.path.startsWith('/api/qr/')) {
         const q = req.query ?? {};
@@ -321,6 +338,26 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         const acc = await db.collection('accounts').findOne({ _id: device.accountId }, { projection: { email: 1, name: 1, createdAt: 1 } });
         return { status: 200, body: { email: acc?.email ?? null, name: acc?.name ?? null } };
       }
+      // «البيجر»: رابط متابعة لطلب دُفع (من شاشة «تم الدفع»)، مرة واحدة لكل إيصال، مجاني في كل النسخ
+      const pagerM = /^\/api\/pos\/pager\/([A-Za-z0-9_-]{1,64})$/.exec(req.path);
+      if (req.method === 'POST' && pagerM) {
+        const actor = await app.ctx.services.auth.resolve(req.token);
+        if (!actor || !can(actor.role, 'pos.sell')) throw new AppError(403, 'FORBIDDEN', 'pos.sell');
+        const r = await db.collection('receipts').findOne({ tenantId: device.tenantId, _id: pagerM[1], type: 'sale' }, { projection: { _id: 1 } });
+        if (!r) throw new AppError(404, 'RECEIPT_NOT_FOUND');
+        const prev = await db.collection('pager_links').findOne({ tenantId: device.tenantId, receiptId: r._id });
+        if (prev && now() - new Date(prev.createdAt) <= PAGER_TTL_MS) return { status: 200, body: { token: prev._id } };
+        const doc = { _id: randomToken(18), tenantId: device.tenantId, receiptId: r._id, createdAt: now() };
+        try {
+          if (prev) await db.collection('pager_links').deleteOne({ _id: prev._id });
+          await db.collection('pager_links').insertOne(doc);
+        } catch (e) {
+          if (!isDup(e)) throw e;
+          return { status: 200, body: { token: (await db.collection('pager_links').findOne({ tenantId: device.tenantId, receiptId: r._id }))._id } };
+        }
+        return { status: 200, body: { token: doc._id } };
+      }
+
       // رموز QR لطاولات الخريطة (من الإدارة): عرضها للطباعة، وتغيير رمز طاولة
       if (key === 'GET /api/admin/qr-links' || key === 'POST /api/admin/qr-links/rotate') {
         const actor = await app.ctx.services.auth.resolve(req.token);
