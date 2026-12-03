@@ -219,12 +219,12 @@ export const modals = {
       </div>
       ${field('هدية عيد الميلاد (نقاط)', `<input name="bdayPts" id="lo-bday" inputmode="numeric" value="${L.birthdayPoints || ''}" placeholder="0" style="max-width:200px">`, 'تنضاف مرة بالسنة إذا زار خلال 3 أيام من عيد ميلاده')}
       <h3 style="margin:4px 0 0">المستويات</h3>
-      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل ما صعد مستواه تزيد نقاطه وخصمه على كل فاتورة (الخصم ينحسب وحده عند الكاشير). «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
+      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وأنت تختار ميزة كل مستوى: زيادة بالنقاط أو خصم على كل فاتورة (الخصم ينحسب وحده عند الكاشير). «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
       ${tiers.map((t, i) => `<div class="grid-4">
         ${field(`المستوى ${i + 2}`, `<input name="tier_name_${i}" id="lo-tier-n-${i}" maxlength="20" value="${esc(t?.name ?? '')}" placeholder="${['فضي', 'ذهبي', 'ماسي'][i]}">`)}
         ${field('من صرف (د.ع)', `<input name="tier_min_${i}" id="lo-tier-m-${i}" inputmode="numeric" value="${t?.minSpent ?? ''}" placeholder="${[150000, 500000, 1500000][i]}">`)}
-        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}
-        ${field('خصم الفاتورة %', `<input name="tier_disc_${i}" id="lo-tier-d-${i}" inputmode="decimal" value="${t ? (t.discountBp ?? 0) / 100 : ''}" placeholder="${[3, 5, 10][i]}">`)}</div>`).join('')}
+        ${field('الميزة', `<select name="tier_kind_${i}" id="lo-tier-k-${i}"><option value="points">زيادة بالنقاط</option><option value="discount" ${t?.discountBp > 0 ? 'selected' : ''}>خصم على الفاتورة</option></select>`)}
+        ${field('النسبة %', `<input name="tier_val_${i}" id="lo-tier-v-${i}" inputmode="decimal" value="${t ? (t.discountBp > 0 ? t.discountBp : t.bonusBp) / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}</div>`).join('')}
       <h3 style="margin:4px 0 0">مشروب مجاني بالنقاط</h3>
       ${field('الصنف', `<select name="reward" id="lo-reward"><option value="">بلا (لا يظهر للزبون)</option>${(s.catalog?.items ?? []).filter((it) => it.forSale !== false).flatMap((it) => it.variants.filter((v) => v.price > 0).map((v) => `<option value="${v.id}" ${L.reward?.variantId === v.id ? 'selected' : ''}>${esc(it.name)}${v.name ? ` ${esc(v.name)}` : ''} · ${money(v.price, { symbol: false })} نقطة</option>`)).join('')}</select>`, 'إذا اخترته، الزبون يشوف ببطاقته «باقي X نقطة وتاخذه مجاناً». يُستبدل بسعره نقاطاً عند الكاشير.')}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
@@ -382,8 +382,11 @@ on({
       welcomePoints: wholeNum(d.welcome || '0', 'نقاط الترحيب'), awayDays: wholeNum(d.away || '30', 'أيام الغياب'), birthdayPoints: wholeNum(d.bdayPts || '0', 'هدية عيد الميلاد'),
       tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
         id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
-        minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
-        discountBp: percentBp(d[`tier_disc_${i}`] || '0', 'خصم المستوى'),
+        minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`),
+        // ميزة واحدة يختارها صاحب المقهى: زيادة نقاط أو خصم فاتورة
+        ...(d[`tier_kind_${i}`] === 'discount'
+          ? { bonusBp: 0, discountBp: percentBp(d[`tier_val_${i}`] || '0', 'خصم المستوى') }
+          : { bonusBp: percentBp(d[`tier_val_${i}`] || '0', 'زيادة النقاط'), discountBp: 0 }),
       })),
       reward: d.reward ? { variantId: d.reward } : null,
     };

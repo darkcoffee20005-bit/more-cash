@@ -153,9 +153,9 @@ test('شاشة الرمز ثم الكاشير: طلب بإضافات وخصم و
 
   await runAction('pos-charge');
   html = screen(); clean(html, 'الدفع');
-  // علي حسن «فضي»: خصم المستوى (3% افتراضياً) ينحسب وحده بعد اختياره
-  assert.match(text(screen()), /خصم فضي/);
-  assert.equal(state.modal.total, 14355);
+  // المستويات الافتراضية زيادة نقاط فقط: لا خصم مستوى إلا إذا اختاره صاحب المقهى
+  assert.doesNotMatch(text(screen()), /خصم فضي/);
+  assert.equal(state.modal.total, 14850);
   await runAction('pay-type', el({ id: 'qi' }));
   await runAction('pay-amount', el({}, { value: '4850' }));
   await runAction('pay-add');
@@ -163,7 +163,7 @@ test('شاشة الرمز ثم الكاشير: طلب بإضافات وخصم و
   await runAction('pay-type', el({ id: 'cash' }));
   assert.doesNotMatch(screen(), /المستلم من العميل|data-action="pay-bill"/, 'لا قسم للمستلم: التأكيد مباشرة');
   html = screen(); clean(html, 'الدفع المقسّم');
-  assert.match(text(html), /المتبقي 9,505 د\.ع/);
+  assert.match(text(html), /المتبقي 10,000 د\.ع/);
   await runAction('pay-confirm');
   assert.equal(state.modal.stage, 'done');
   html = screen(); clean(html, 'تم الدفع');
@@ -338,12 +338,13 @@ test('المدير: استرجاع جزئي، إغلاق وردية، ولوحة
   assert.match(text(screen()), /إعدادات الولاء/);
   await runAction('loyalty-edit');
   clean(screen(), 'نافذة الولاء');
-  await runAction('loyalty-save', el(), {}, { enabled: true, rate: '5', welcome: '100', away: '21', tier_name_0: 'فضي', tier_min_0: '150,000', tier_bonus_0: '25' });
+  await runAction('loyalty-save', el(), {}, { enabled: true, rate: '5', welcome: '100', away: '21', tier_name_0: 'فضي', tier_min_0: '150,000', tier_kind_0: 'points', tier_val_0: '25', tier_name_1: 'ذهبي', tier_min_1: '500,000', tier_kind_1: 'discount', tier_val_1: '5' });
   assert.equal(state.modal, null);
   assert.equal(state.settings.loyalty.rateBp, 500);
   assert.equal(state.settings.loyalty.welcomePoints, 100);
   assert.equal(state.settings.loyalty.awayDays, 21);
-  assert.deepEqual(state.settings.loyalty.tiers.map((t) => [t.name, t.minSpent, t.bonusBp]), [['فضي', 150000, 2500]]);
+  // صاحب المقهى يختار ميزة كل مستوى: الفضي زيادة نقاط، والذهبي خصم فاتورة
+  assert.deepEqual(state.settings.loyalty.tiers.map((t) => [t.name, t.minSpent, t.bonusBp, t.discountBp]), [['فضي', 150000, 2500, 0], ['ذهبي', 500000, 0, 500]]);
   assert.match(text(screen()), /برنامج النقاط مفعّل/);
 
   // إغلاق الوردية

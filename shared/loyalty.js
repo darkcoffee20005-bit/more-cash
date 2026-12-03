@@ -5,8 +5,9 @@ import { pointsEarned } from './calc.js';
 
 export const BASE_TIER = { id: 'bronze', name: 'برونزي', minSpent: 0, bonusBp: 0, discountBp: 0 };
 export const DEFAULT_TIERS = [
-  { id: 'silver', name: 'فضي', minSpent: 150_000, bonusBp: 2500, discountBp: 300 },
-  { id: 'gold', name: 'ذهبي', minSpent: 500_000, bonusBp: 5000, discountBp: 500 },
+  // الميزة يختارها صاحب المقهى لكل مستوى: زيادة نقاط (bonusBp) أو خصم على الفاتورة (discountBp). الافتراضي زيادة نقاط فقط
+  { id: 'silver', name: 'فضي', minSpent: 150_000, bonusBp: 2500, discountBp: 0 },
+  { id: 'gold', name: 'ذهبي', minSpent: 500_000, bonusBp: 5000, discountBp: 0 },
 ];
 export const DEFAULT_AWAY_DAYS = 30;
 
