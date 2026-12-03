@@ -92,7 +92,14 @@ export function createInventory(ctx) {
     if (type === 'receive') {
       const qty = int(input.qty, { field: 'qty', min: 1, max: 10_000_000 });
       delta = qty;
-      if (input.cost !== undefined && input.cost !== '') { unitCostMilli = parseMilli(input.cost); costMilli = weightedCost(v.stock, v.costMilli, qty, unitCostMilli); }
+      if (input.cost !== undefined && input.cost !== '') {
+        unitCostMilli = parseMilli(input.cost);
+        costMilli = weightedCost(v.stock, v.costMilli, qty, unitCostMilli);
+        if (input.confirmCost !== true && unitCostMilli > 0) {
+          const issue = await priceCheck([{ variantId: v._id, costMilli }]);
+          if (issue) throw new AppError(409, 'COST_ABOVE_PRICE', JSON.stringify(issue));
+        }
+      }
     } else if (type === 'loss') {
       delta = -int(input.qty, { field: 'qty', min: 1, max: 10_000_000 });
       if (!note) throw bad('REQUIRED', 'note');
@@ -156,6 +163,30 @@ export function createInventory(ctx) {
   }
 
   /** استلام مشتريات دفعة واحدة (يدوياً أو بعد مراجعة الفاتورة). كل سطر حركة مستقلة بمفتاح ثابت → آمن لإعادة المحاولة */
+  /**
+   * فحص الكلفة قبل الاستلام: بالسعر الجديد هل تصير كلفة صنف للبيع أكبر من سعره؟ (غالباً كمية بالكيلو ووحدة المادة غرام)
+   * changes = [{variantId, costMilli}] الكلفة بعد الاستلام. يرجع أول صنف يخسر مع سببه، أو null.
+   */
+  async function priceCheck(changes) {
+    const next = new Map(changes.map((c) => [c.variantId, c.costMilli]));
+    const all = await variants().find({ active: { $ne: false } }).toArray();
+    const byId = new Map(all.map((c) => [c._id, c]));
+    const sale = all.filter((v) => next.has(v._id) || (v.recipe ?? []).some((r) => next.has(r.variantId)));
+    const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set(all.map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    const costOfV = (id) => next.get(id) ?? byId.get(id)?.costMilli ?? 0;
+    for (const v of sale) {
+      const item = items.get(v.itemId);
+      if (!item?.forSale || item.active === false || !(v.price > 0)) continue;
+      const cost = v.recipe?.length ? v.recipe.reduce((a, r) => a + costOf(r.qty, costOfV(r.variantId)), 0) : costOf(1, costOfV(v._id));
+      if (cost <= v.price) continue;
+      const r = (v.recipe ?? []).find((x) => next.has(x.variantId));
+      const ing = r ? byId.get(r.variantId) : v;
+      const ingItem = items.get(ing.itemId);
+      return { item: v.name ? `${item.name} — ${v.name}` : item.name, price: v.price, cost, ingredient: ingItem?.name ?? '', unit: ingItem?.unit ?? 'قطعة', unitCost: formatMilli(next.get(ing._id)), recipeQty: r?.qty ?? 1 };
+    }
+    return null;
+  }
+
   async function receiveBatch(actor, input = {}) {
     requirePerm(actor, 'admin.inventory');
     if (!Array.isArray(input.lines) || input.lines.length === 0 || input.lines.length > 60) throw bad('INVALID_LIST', 'lines');
@@ -173,6 +204,18 @@ export function createInventory(ctx) {
     const found = await variants().find({ _id: { $in: [...new Set(lines.map((l) => l.variantId))] } }).toArray();
     const tracked = new Set(found.filter((v) => v.trackStock && v.active !== false).map((v) => v._id));
     if (lines.some((l) => !tracked.has(l.variantId))) throw notFound('VARIANT_NOT_TRACKED');
+    // سعر غلط بالاستلام (كيلو بدل غرام…) يخلّي الربح الإجمالي بالسالب: نسأل قبل ما نكتب (detail = JSON للواجهة)
+    if (input.confirmCost !== true) {
+      const stock = new Map(found.map((v) => [v._id, v]));
+      const after = new Map();
+      for (const l of lines.filter((x) => x.total !== null && x.total > 0)) {
+        const v = stock.get(l.variantId);
+        const prev = after.get(v._id) ?? { stock: v.stock, cost: v.costMilli ?? 0 };
+        after.set(v._id, { stock: prev.stock + l.qty, cost: weightedCost(Math.max(0, prev.stock), prev.cost, l.qty, Math.round((l.total * 1000) / l.qty)) });
+      }
+      const issue = after.size ? await priceCheck([...after].map(([variantId, x]) => ({ variantId, costMilli: x.cost }))) : null;
+      if (issue) throw new AppError(409, 'COST_ABOVE_PRICE', JSON.stringify(issue));
+    }
     // الدفع نقداً من درج الوردية المفتوحة: سحب واحد بمجموع الأسطر قبل أي إضافة للمخزون (نقد غير كافٍ = لا شيء يُكتب).
     // المفتاح مشتق من معرّفات الأسطر: إعادة إرسال نفس الدفعة لا تسحب مرتين، وتعديل أي سطر يغيّره
     let paidFromDrawer = 0;
@@ -188,7 +231,7 @@ export function createInventory(ctx) {
     for (const l of lines) {
       // التكلفة لكل وحدة (بالدينار، حتى 3 منازل) = مبلغ السطر ÷ الكمية؛ تدخل متوسط التكلفة الموزون
       const cost = l.total === null ? undefined : formatMilli(Math.round((l.total * 1000) / l.qty));
-      const r = await adjust(actor, { clientId: `rcv-${l.id}`.slice(0, 64), type: 'receive', variantId: l.variantId, qty: l.qty, cost, note, amount: l.total, fromDrawer: paidFromDrawer > 0 });
+      const r = await adjust(actor, { clientId: `rcv-${l.id}`.slice(0, 64), type: 'receive', variantId: l.variantId, qty: l.qty, cost, note, amount: l.total, confirmCost: true, fromDrawer: paidFromDrawer > 0 });
       results.push({ variantId: l.variantId, ...r });
     }
     return { received: results.filter((r) => r.applied).length, lines: results, paidFromDrawer };
@@ -287,5 +330,5 @@ export function createInventory(ctx) {
     return { variantId: v._id, lowStock, low: v.stock <= lowStock };
   }
 
-  return { applyMove, list, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
+  return { applyMove, priceCheck, list, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
 }

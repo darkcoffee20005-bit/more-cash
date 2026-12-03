@@ -16,6 +16,30 @@ export async function stockLossBetween(db, fromDate, toDate) {
 export function createReports(ctx) {
   const { db, now } = ctx;
 
+  /**
+   * ليش الربح بالسالب؟ الأصناف اللي كلفتها (وقت البيع) أكبر من صافي مبيعاتها، مع المادة الأغلى بوصفتها الآن وسعرها لكل وحدة.
+   * الأشيع: استلام بالكيلو والمادة وحدتها غرام فيصير سعر الغرام ×1000.
+   */
+  async function costIssues(byItem) {
+    const losers = byItem.filter((x) => x.qty - x.refundedQty > 0 && x.cogs > x.net && x.cogs > 0).sort((a, b) => (b.cogs - b.net) - (a.cogs - a.net)).slice(0, 6);
+    if (!losers.length) return [];
+    const vids = losers.map((x) => x.key.split(':')[1]);
+    const vs = await db.collection('variants').find({ _id: { $in: vids } }).toArray();
+    const comps = await db.collection('variants').find({ _id: { $in: [...new Set(vs.flatMap((v) => (v.recipe ?? []).map((r) => r.variantId)))] } }).toArray();
+    const all = new Map([...vs, ...comps].map((v) => [v._id, v]));
+    const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set([...all.values()].map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    return losers.map((x) => {
+      const v = all.get(x.key.split(':')[1]);
+      const sold = x.qty - x.refundedQty;
+      let cause = null;
+      if (v?.recipe?.length) {
+        const top = v.recipe.map((r) => ({ r, c: all.get(r.variantId) })).filter((y) => y.c).sort((a, b) => costOf(b.r.qty, b.c.costMilli ?? 0) - costOf(a.r.qty, a.c.costMilli ?? 0))[0];
+        if (top) cause = { name: items.get(top.c.itemId)?.name ?? '', unit: items.get(top.c.itemId)?.unit ?? '', unitCostMilli: top.c.costMilli ?? 0, qty: top.r.qty, variantId: top.c._id };
+      } else if (v) cause = { name: x.label, unit: items.get(v.itemId)?.unit ?? 'قطعة', unitCostMilli: v.costMilli ?? 0, qty: 1, variantId: v._id };
+      return { label: x.label, sold, net: x.net, cogs: x.cogs, unitPrice: Math.round(x.net / sold), unitCost: Math.round(x.cogs / sold), cause, nowCost: v?.recipe?.length ? v.recipe.reduce((a, r) => a + costOf(r.qty, all.get(r.variantId)?.costMilli ?? 0), 0) : costOf(1, v?.costMilli ?? 0) };
+    });
+  }
+
   async function range(from, to) {
     const settings = await getSettings(db);
     if (!DATE.test(from ?? '') || !DATE.test(to ?? '')) throw bad('INVALID_RANGE');
@@ -44,6 +68,7 @@ export function createReports(ctx) {
     const exp = await ctx.expenses.totalBetween(r.fromDay, to);
     // صافي الربح = الربح الإجمالي − المصروفات − نقص المخزون (هدر وفروقات جرد)
     withNetProfit(rep, { expenses: exp.total, stockLoss: await stockLossBetween(db, r.from, r.to) });
+    rep.summary.costIssues = await costIssues(rep.byItem);
     return { from: r.fromDay, to, ...(r.limitedFrom ? { limitedFrom: r.limitedFrom } : {}), ...rep };
   }
 
@@ -84,7 +109,7 @@ export function createReports(ctx) {
     return {
       from, to,
       cash: { operating, byCategory, salaries, advances, purchases, purchasesFromDrawer, purchasesNoCost: noCost, total: operating + salaries + purchases },
-      costs: { cogs: S.cogs, waste: S.wasteCost ?? 0, stockLoss, discounts: S.discounts, noCost: noCostItems(rep.byItem) },
+      costs: { cogs: S.cogs, waste: S.wasteCost ?? 0, stockLoss, discounts: S.discounts, noCost: noCostItems(rep.byItem), issues: await costIssues(rep.byItem) },
       hr: { bonuses: sum(adj.filter((a) => a.type === 'bonus')), fines: sum(adj.filter((a) => a.type === 'fine')) },
       // من صافي المبيعات إلى صافي الربح: كلفة المبيعات + الضريبة المشمولة + المصروفات (تشغيل/رواتب) + نقص المخزون
       profit: { net: S.net, cogs: S.cogs, taxIncluded: S.net - S.cogs - S.profit, profit: S.profit, expenses: expensesTotal, operating, salaries: expensesTotal - operating,
@@ -120,6 +145,7 @@ export function createReports(ctx) {
       .sort((a, b) => Number(b.ingredient) - Number(a.ingredient) || b.cost - a.cost || a.name.localeCompare(b.name, 'ar'));
     const exp = await ctx.expenses.totalBetween(date, date);
     withNetProfit(rep, { expenses: exp.total, stockLoss: await stockLossBetween(db, r.from, r.to) });
+    rep.summary.costIssues = await costIssues(rep.byItem);
     const cancelled = (await db.collection('receipts').find({ type: 'refund', cancel: true, createdAt: { $gte: r.from, $lt: r.to } }).sort({ createdAt: 1 }).toArray())
       .map((x) => ({ number: x.number, saleNumber: x.refundOfNumber, at: x.createdAt, total: x.totals.total, wasteCost: x.wasteCost ?? 0, reason: x.reason, by: x.employeeName,
         items: x.lines.map((l) => `${l.qty}× ${l.itemName}${l.variantName ? ` ${l.variantName}` : ''}`).join('، ') }));
@@ -172,6 +198,7 @@ export function createReports(ctx) {
     const yesterdayRep = buildReport(yesterdayR, opts);
     // صافي ربح اليوم (المتابعة): بعد كلفة المبيعات ومصروفات اليوم ونقصه
     withNetProfit(todayRep, { expenses: (await ctx.expenses.totalBetween(today, today)).total, stockLoss: await stockLossBetween(db, t.from, t.to) });
+    todayRep.summary.costIssues = await costIssues(todayRep.byItem);
     const fortnight = fillDays(weekRep.byDay, twoWeeksAgo, 14);
     const tracked = await db.collection('variants').find({ active: true, trackStock: true }).project({ stock: 1, lowStock: 1 }).toArray();
     return {

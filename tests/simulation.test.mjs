@@ -353,7 +353,7 @@ async function simulate(seed, steps) {
   async function restock() {
     const inv = await ok('owner', 'GET', '/api/admin/inventory');
     for (const row of inv.rows.filter((x) => x.stock < 200)) {
-      await ok('owner', 'POST', '/api/admin/inventory/adjust', { clientId: randomUUID(), variantId: row.variantId, type: 'receive', qty: row.unit === 'قطعة' ? 40 : 3000, cost: `${R.int(1, 30)}.${R.int(0, 999)}` });
+      await ok('owner', 'POST', '/api/admin/inventory/adjust', { clientId: randomUUID(), variantId: row.variantId, type: 'receive', qty: row.unit === 'قطعة' ? 40 : 3000, cost: `${R.int(1, 30)}.${R.int(0, 999)}`, confirmCost: true });
     }
     stats.receive += 1;
   }
@@ -365,7 +365,7 @@ async function simulate(seed, steps) {
     if (kind === 'receive' && shift && R.chance(0.35)) {
       // استلام بقائمة مدفوع نقداً من الدرج: سحب واحد بمجموع الأسطر، والإعادة لا تسحب مرتين
       const lines = [{ id: randomUUID(), variantId: row.variantId, qty: R.int(1, 500), total: R.int(1, 40) * 500 }];
-      const body = { supplier: 'مورد', lines, fromDrawer: true };
+      const body = { supplier: 'مورد', lines, fromDrawer: true, confirmCost: true };
       const r = await call(R.pick(['owner', 'mgr']), 'POST', '/api/admin/inventory/receive', body);
       if (r.status !== 200) { reject(r.body.error); return; }
       assert.equal(r.body.paidFromDrawer, lines[0].total);
@@ -374,7 +374,7 @@ async function simulate(seed, steps) {
       stats.receive += 1;
       return;
     }
-    const body = { clientId: randomUUID(), variantId: row.variantId, type: kind, qty: kind === 'count' ? R.int(0, 3000) : R.int(1, 500), note: kind === 'loss' ? 'انسكب' : null };
+    const body = { clientId: randomUUID(), variantId: row.variantId, type: kind, qty: kind === 'count' ? R.int(0, 3000) : R.int(1, 500), note: kind === 'loss' ? 'انسكب' : null, confirmCost: true };
     if (kind === 'receive' && R.chance(0.7)) body.cost = `${R.int(0, 40)}.${R.int(0, 999)}`;
     const r = await call('owner', 'POST', '/api/admin/inventory/adjust', body);
     if (r.status !== 200) { reject(r.body.error); return; }

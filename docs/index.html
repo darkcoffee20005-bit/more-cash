@@ -1696,14 +1696,19 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .ring-k { font-size: 11px; fill: var(--muted, #6b7773); }
 .ring-v { font-size: 19px; font-weight: 800; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .ring-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ring-legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 36px; white-space: nowrap; gap: 8px; align-items: center; font-size: .92rem; }
-.ring-legend li > span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+.ring-legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: .92rem; }
 .ring-legend i { width: 12px; height: 12px; border-radius: 3px; }
-.ring-legend .small { text-align: end; }
+.ring-legend .small { text-align: end; min-width: 30px; }
+.ring-legend b { white-space: nowrap; }
 .ring-note { grid-column: 1 / -1; margin: 0; }
 .r-line.sub { border-top: 1px solid var(--line, #e3e8e6); padding-top: 6px; }
 .r-line.total { border-top: 2px solid var(--ink); padding-top: 8px; font-size: 1.05rem; }
 @media (max-width: 600px) { .ring-wrap { grid-template-columns: 1fr; justify-items: center; } .ring-legend { width: 100%; } }
+/* تنبيه الكلفة أكبر من السعر (الربح بالسالب / الاستلام بسعر غلط) */
+.cost-alert { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--bad) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); color: var(--ink); font-size: .92rem; line-height: 1.6; }
+.cost-alert > b { color: var(--bad); display: flex; align-items: center; gap: 6px; }
+.cost-alert ul { margin: 0; padding-inline-start: 18px; }
+.cost-alert .btn { align-self: flex-start; }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -3903,7 +3908,14 @@ function createInventory(ctx) {
     if (type === 'receive') {
       const qty = int(input.qty, { field: 'qty', min: 1, max: 10_000_000 });
       delta = qty;
-      if (input.cost !== undefined && input.cost !== '') { unitCostMilli = parseMilli(input.cost); costMilli = weightedCost(v.stock, v.costMilli, qty, unitCostMilli); }
+      if (input.cost !== undefined && input.cost !== '') {
+        unitCostMilli = parseMilli(input.cost);
+        costMilli = weightedCost(v.stock, v.costMilli, qty, unitCostMilli);
+        if (input.confirmCost !== true && unitCostMilli > 0) {
+          const issue = await priceCheck([{ variantId: v._id, costMilli }]);
+          if (issue) throw new AppError(409, 'COST_ABOVE_PRICE', JSON.stringify(issue));
+        }
+      }
     } else if (type === 'loss') {
       delta = -int(input.qty, { field: 'qty', min: 1, max: 10_000_000 });
       if (!note) throw bad('REQUIRED', 'note');
@@ -3967,6 +3979,30 @@ function createInventory(ctx) {
   }
 
   /** استلام مشتريات دفعة واحدة (يدوياً أو بعد مراجعة الفاتورة). كل سطر حركة مستقلة بمفتاح ثابت → آمن لإعادة المحاولة */
+  /**
+   * فحص الكلفة قبل الاستلام: بالسعر الجديد هل تصير كلفة صنف للبيع أكبر من سعره؟ (غالباً كمية بالكيلو ووحدة المادة غرام)
+   * changes = [{variantId, costMilli}] الكلفة بعد الاستلام. يرجع أول صنف يخسر مع سببه، أو null.
+   */
+  async function priceCheck(changes) {
+    const next = new Map(changes.map((c) => [c.variantId, c.costMilli]));
+    const all = await variants().find({ active: { $ne: false } }).toArray();
+    const byId = new Map(all.map((c) => [c._id, c]));
+    const sale = all.filter((v) => next.has(v._id) || (v.recipe ?? []).some((r) => next.has(r.variantId)));
+    const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set(all.map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    const costOfV = (id) => next.get(id) ?? byId.get(id)?.costMilli ?? 0;
+    for (const v of sale) {
+      const item = items.get(v.itemId);
+      if (!item?.forSale || item.active === false || !(v.price > 0)) continue;
+      const cost = v.recipe?.length ? v.recipe.reduce((a, r) => a + costOf(r.qty, costOfV(r.variantId)), 0) : costOf(1, costOfV(v._id));
+      if (cost <= v.price) continue;
+      const r = (v.recipe ?? []).find((x) => next.has(x.variantId));
+      const ing = r ? byId.get(r.variantId) : v;
+      const ingItem = items.get(ing.itemId);
+      return { item: v.name ? `${item.name} — ${v.name}` : item.name, price: v.price, cost, ingredient: ingItem?.name ?? '', unit: ingItem?.unit ?? 'قطعة', unitCost: formatMilli(next.get(ing._id)), recipeQty: r?.qty ?? 1 };
+    }
+    return null;
+  }
+
   async function receiveBatch(actor, input = {}) {
     requirePerm(actor, 'admin.inventory');
     if (!Array.isArray(input.lines) || input.lines.length === 0 || input.lines.length > 60) throw bad('INVALID_LIST', 'lines');
@@ -3984,6 +4020,18 @@ function createInventory(ctx) {
     const found = await variants().find({ _id: { $in: [...new Set(lines.map((l) => l.variantId))] } }).toArray();
     const tracked = new Set(found.filter((v) => v.trackStock && v.active !== false).map((v) => v._id));
     if (lines.some((l) => !tracked.has(l.variantId))) throw notFound('VARIANT_NOT_TRACKED');
+    // سعر غلط بالاستلام (كيلو بدل غرام…) يخلّي الربح الإجمالي بالسالب: نسأل قبل ما نكتب (detail = JSON للواجهة)
+    if (input.confirmCost !== true) {
+      const stock = new Map(found.map((v) => [v._id, v]));
+      const after = new Map();
+      for (const l of lines.filter((x) => x.total !== null && x.total > 0)) {
+        const v = stock.get(l.variantId);
+        const prev = after.get(v._id) ?? { stock: v.stock, cost: v.costMilli ?? 0 };
+        after.set(v._id, { stock: prev.stock + l.qty, cost: weightedCost(Math.max(0, prev.stock), prev.cost, l.qty, Math.round((l.total * 1000) / l.qty)) });
+      }
+      const issue = after.size ? await priceCheck([...after].map(([variantId, x]) => ({ variantId, costMilli: x.cost }))) : null;
+      if (issue) throw new AppError(409, 'COST_ABOVE_PRICE', JSON.stringify(issue));
+    }
     // الدفع نقداً من درج الوردية المفتوحة: سحب واحد بمجموع الأسطر قبل أي إضافة للمخزون (نقد غير كافٍ = لا شيء يُكتب).
     // المفتاح مشتق من معرّفات الأسطر: إعادة إرسال نفس الدفعة لا تسحب مرتين، وتعديل أي سطر يغيّره
     let paidFromDrawer = 0;
@@ -3999,7 +4047,7 @@ function createInventory(ctx) {
     for (const l of lines) {
       // التكلفة لكل وحدة (بالدينار، حتى 3 منازل) = مبلغ السطر ÷ الكمية؛ تدخل متوسط التكلفة الموزون
       const cost = l.total === null ? undefined : formatMilli(Math.round((l.total * 1000) / l.qty));
-      const r = await adjust(actor, { clientId: `rcv-${l.id}`.slice(0, 64), type: 'receive', variantId: l.variantId, qty: l.qty, cost, note, amount: l.total, fromDrawer: paidFromDrawer > 0 });
+      const r = await adjust(actor, { clientId: `rcv-${l.id}`.slice(0, 64), type: 'receive', variantId: l.variantId, qty: l.qty, cost, note, amount: l.total, confirmCost: true, fromDrawer: paidFromDrawer > 0 });
       results.push({ variantId: l.variantId, ...r });
     }
     return { received: results.filter((r) => r.applied).length, lines: results, paidFromDrawer };
@@ -4098,7 +4146,7 @@ function createInventory(ctx) {
     return { variantId: v._id, lowStock, low: v.stock <= lowStock };
   }
 
-  return { applyMove, list, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
+  return { applyMove, priceCheck, list, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
 }
 
 return { MOVE_REASON, createInventory };
@@ -4339,6 +4387,30 @@ async function stockLossBetween(db, fromDate, toDate) {
 function createReports(ctx) {
   const { db, now } = ctx;
 
+  /**
+   * ليش الربح بالسالب؟ الأصناف اللي كلفتها (وقت البيع) أكبر من صافي مبيعاتها، مع المادة الأغلى بوصفتها الآن وسعرها لكل وحدة.
+   * الأشيع: استلام بالكيلو والمادة وحدتها غرام فيصير سعر الغرام ×1000.
+   */
+  async function costIssues(byItem) {
+    const losers = byItem.filter((x) => x.qty - x.refundedQty > 0 && x.cogs > x.net && x.cogs > 0).sort((a, b) => (b.cogs - b.net) - (a.cogs - a.net)).slice(0, 6);
+    if (!losers.length) return [];
+    const vids = losers.map((x) => x.key.split(':')[1]);
+    const vs = await db.collection('variants').find({ _id: { $in: vids } }).toArray();
+    const comps = await db.collection('variants').find({ _id: { $in: [...new Set(vs.flatMap((v) => (v.recipe ?? []).map((r) => r.variantId)))] } }).toArray();
+    const all = new Map([...vs, ...comps].map((v) => [v._id, v]));
+    const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set([...all.values()].map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    return losers.map((x) => {
+      const v = all.get(x.key.split(':')[1]);
+      const sold = x.qty - x.refundedQty;
+      let cause = null;
+      if (v?.recipe?.length) {
+        const top = v.recipe.map((r) => ({ r, c: all.get(r.variantId) })).filter((y) => y.c).sort((a, b) => costOf(b.r.qty, b.c.costMilli ?? 0) - costOf(a.r.qty, a.c.costMilli ?? 0))[0];
+        if (top) cause = { name: items.get(top.c.itemId)?.name ?? '', unit: items.get(top.c.itemId)?.unit ?? '', unitCostMilli: top.c.costMilli ?? 0, qty: top.r.qty, variantId: top.c._id };
+      } else if (v) cause = { name: x.label, unit: items.get(v.itemId)?.unit ?? 'قطعة', unitCostMilli: v.costMilli ?? 0, qty: 1, variantId: v._id };
+      return { label: x.label, sold, net: x.net, cogs: x.cogs, unitPrice: Math.round(x.net / sold), unitCost: Math.round(x.cogs / sold), cause, nowCost: v?.recipe?.length ? v.recipe.reduce((a, r) => a + costOf(r.qty, all.get(r.variantId)?.costMilli ?? 0), 0) : costOf(1, v?.costMilli ?? 0) };
+    });
+  }
+
   async function range(from, to) {
     const settings = await getSettings(db);
     if (!DATE.test(from ?? '') || !DATE.test(to ?? '')) throw bad('INVALID_RANGE');
@@ -4367,6 +4439,7 @@ function createReports(ctx) {
     const exp = await ctx.expenses.totalBetween(r.fromDay, to);
     // صافي الربح = الربح الإجمالي − المصروفات − نقص المخزون (هدر وفروقات جرد)
     withNetProfit(rep, { expenses: exp.total, stockLoss: await stockLossBetween(db, r.from, r.to) });
+    rep.summary.costIssues = await costIssues(rep.byItem);
     return { from: r.fromDay, to, ...(r.limitedFrom ? { limitedFrom: r.limitedFrom } : {}), ...rep };
   }
 
@@ -4407,7 +4480,7 @@ function createReports(ctx) {
     return {
       from, to,
       cash: { operating, byCategory, salaries, advances, purchases, purchasesFromDrawer, purchasesNoCost: noCost, total: operating + salaries + purchases },
-      costs: { cogs: S.cogs, waste: S.wasteCost ?? 0, stockLoss, discounts: S.discounts, noCost: noCostItems(rep.byItem) },
+      costs: { cogs: S.cogs, waste: S.wasteCost ?? 0, stockLoss, discounts: S.discounts, noCost: noCostItems(rep.byItem), issues: await costIssues(rep.byItem) },
       hr: { bonuses: sum(adj.filter((a) => a.type === 'bonus')), fines: sum(adj.filter((a) => a.type === 'fine')) },
       // من صافي المبيعات إلى صافي الربح: كلفة المبيعات + الضريبة المشمولة + المصروفات (تشغيل/رواتب) + نقص المخزون
       profit: { net: S.net, cogs: S.cogs, taxIncluded: S.net - S.cogs - S.profit, profit: S.profit, expenses: expensesTotal, operating, salaries: expensesTotal - operating,
@@ -4443,6 +4516,7 @@ function createReports(ctx) {
       .sort((a, b) => Number(b.ingredient) - Number(a.ingredient) || b.cost - a.cost || a.name.localeCompare(b.name, 'ar'));
     const exp = await ctx.expenses.totalBetween(date, date);
     withNetProfit(rep, { expenses: exp.total, stockLoss: await stockLossBetween(db, r.from, r.to) });
+    rep.summary.costIssues = await costIssues(rep.byItem);
     const cancelled = (await db.collection('receipts').find({ type: 'refund', cancel: true, createdAt: { $gte: r.from, $lt: r.to } }).sort({ createdAt: 1 }).toArray())
       .map((x) => ({ number: x.number, saleNumber: x.refundOfNumber, at: x.createdAt, total: x.totals.total, wasteCost: x.wasteCost ?? 0, reason: x.reason, by: x.employeeName,
         items: x.lines.map((l) => `${l.qty}× ${l.itemName}${l.variantName ? ` ${l.variantName}` : ''}`).join('، ') }));
@@ -4495,6 +4569,7 @@ function createReports(ctx) {
     const yesterdayRep = buildReport(yesterdayR, opts);
     // صافي ربح اليوم (المتابعة): بعد كلفة المبيعات ومصروفات اليوم ونقصه
     withNetProfit(todayRep, { expenses: (await ctx.expenses.totalBetween(today, today)).total, stockLoss: await stockLossBetween(db, t.from, t.to) });
+    todayRep.summary.costIssues = await costIssues(todayRep.byItem);
     const fortnight = fillDays(weekRep.byDay, twoWeeksAgo, 14);
     const tracked = await db.collection('variants').find({ active: true, trackStock: true }).project({ stock: 1, lowStock: 1 }).toArray();
     return {
@@ -8935,6 +9010,7 @@ const ERRORS = {
   COUPON_INVALID: 'رمز الكوبون غير صحيح أو موقوف.',
   COUPON_EXPIRED: 'انتهت صلاحية الكوبون.',
   COUPON_USED_UP: 'استُخدم الكوبون بعدد مراته كاملاً.',
+  COST_ABOVE_PRICE: 'بهالسعر كلفة صنف تصير أكبر من سعر بيعه — تأكد من الكمية ووحدة المادة (كيلو = 1000 غرام).',
   TIER_NOT_REACHED: 'مستوى الزبون تغيّر — أعد اختيار العميل وحاول مرة ثانية.',
   COUPON_MIN_TOTAL: 'الكوبون لفاتورة أكبر.',
   COUPON_NEEDS_CUSTOMER: 'هذا الكوبون مرة لكل زبون: اربط الزبون بالطلب أولاً.',
@@ -13342,7 +13418,7 @@ const PAGES = {
         ${kpi('المصروفات', money(sm.expenses), d.expenses.length ? d.expenses.map((x) => esc(EXPENSE_NAMES[x.category] ?? x.category)).join('، ') : 'لا مصروفات')}
         ${kpi('صافي الربح', `<span style="color:${sm.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sm.netProfit)}</span>`, sm.stockLoss ? `بعد المصروفات ونقص المخزون ${money(sm.stockLoss)}` : 'بعد المصروفات')}
       </div>
-      ${noCostNote(sm.noCost)}
+      ${costIssueNote(sm.costIssues)}${noCostNote(sm.noCost)}
       <div class="grid-2" style="align-items:start">
         <section class="card pad stack"><h2>طرق الدفع</h2>
           ${d.byPayment.length ? d.byPayment.map((p) => `<div class="r-line"><span>${esc(p.label)} <span class="muted small">${p.count} عملية</span></span><span class="num">${money(p.net)}</span></div>`).join('') : '<p class="muted">لا مدفوعات</p>'}
@@ -13385,6 +13461,7 @@ const PAGES = {
         ${d.openTickets ? `<span class="pill petrol">${d.openTickets} تذكرة مفتوحة</span>` : ''}
         ${d.lowStock ? `<a class="pill warn" href="#/admin/inventory">${icon('alert', 'sm')} ${d.lowStock} مادة تحت حد المخزون</a>` : ''}
         ${t.refundsCount ? `<span class="pill bad">${t.refundsCount} استرجاع · ${money(t.refunds)}</span>` : ''}
+        ${t.costIssues?.length ? `<a class="pill bad" href="#/admin/expenses">${icon('alert', 'sm')} ${t.costIssues.length} صنف كلفته أكبر من سعره — شوف السبب</a>` : ''}
       </div>
       ${dashChart(d, a)}
       <div class="split-view">
@@ -13417,7 +13494,7 @@ const PAGES = {
       <tr><td><b>الربح الإجمالي</b></td><td class="num"><b>${money(sm.profit)}</b></td><td>هامش الربح</td><td class="num">${sm.net ? `${Math.round((sm.profit / sm.net) * 100)}%` : '—'}</td></tr>
       <tr><td>المصروفات</td><td class="num">${neg(sm.expenses ?? 0)}</td><td>نقص المخزون (هدر وجرد)</td><td class="num">${neg(sm.stockLoss ?? 0)}</td></tr>
       <tr><td><b>صافي الربح</b></td><td class="num"><b style="color:${sm.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sm.netProfit ?? sm.profit)}</b></td><td></td><td></td></tr>
-    </tbody></table></div>${noCostNote(sm.noCost)}`;
+    </tbody></table></div>${costIssueNote(sm.costIssues)}${noCostNote(sm.noCost)}`;
     const table = reportTable(tab, r);
     return `${head}${trendChart(r, a)}${summary}
       <div class="seg" style="overflow-x:auto;max-width:100%">${Object.entries(TABS).map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-action="report-tab" data-k="${k}">${l}</button>`).join('')}</div>
@@ -13632,7 +13709,7 @@ function spendingPanel(sp) {
       ${line('الرواتب', sp.profit.salaries, { href: '#/admin/hr', neg: true })}
       ${line('نقص المخزون', sp.costs.stockLoss, { href: '#/admin/inventory', neg: true, note: 'هدر وفروقات جرد بتكلفتها' })}
       <div class="r-line total"><b>صافي الربح</b><b class="num" style="color:${sp.profit.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sp.profit.netProfit)}</b></div>
-      ${noCostNote(sp.costs.noCost)}
+      ${costIssueNote(sp.costs.issues)}${noCostNote(sp.costs.noCost)}
       <p class="muted small" style="margin:0">ومن غير نقد: خصومات للزبائن ${money(sp.costs.discounts)} (مطروحة من المبيعات)، هدر الطلبات الملغاة ${money(sp.costs.waste)} (ضمن التكلفة)، حوافز مسجّلة ${money(sp.hr.bonuses)} وغرامات ${money(sp.hr.fines)} (تدخل الرواتب عند الصرف). المشتريات لا تُطرح من الربح مرة ثانية: الربح يحسب تكلفة المكونات التي بيعت فعلاً.</p></section>
     <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">خرج من المقهى</h2><b class="num">${money(c.total)}</b></div>
       ${line('مصروفات التشغيل', c.operating, { note: Object.entries(c.byCategory).map(([k, v]) => `${EXPENSE_NAMES[k] ?? k} ${money(v)}`).join('، ') })}
@@ -13666,10 +13743,27 @@ function profitRing(p) {
   return `<div class="ring-wrap"><svg class="ring" viewBox="0 0 140 140" role="img" aria-label="وين راحت فلوس المبيعات">${arcs}
       <text x="70" y="64" text-anchor="middle" class="ring-k">${loss ? 'خسارة' : 'صافي الربح'}</text>
       <text x="70" y="84" text-anchor="middle" class="ring-v" style="${loss ? 'fill:var(--bad)' : ''}">${loss ? money(-p.netProfit, { symbol: false }) : pct(p.netProfit)}</text></svg>
-    <ul class="ring-legend">${parts.map((x) => `<li><i style="background:${x.color}"></i><span>${x.label}</span><b class="num">${money(x.v)}</b><span class="muted small num">${pct(x.v)}</span></li>`).join('')}</ul>
-    <p class="muted small ring-note">من كل 100 دينار مبيعات: وين راحت؟ (النسب من صافي المبيعات)</p></div>`;
+    <ul class="ring-legend">${parts.map((x) => `<li><i style="background:${x.color}"></i><span>${x.label}</span><b class="num">${money(x.v)}</b><span class="muted small num">${loss ? '' : pct(x.v)}</span></li>`).join('')}</ul>
+    <p class="muted small ring-note">${loss ? `التكاليف (${money(total)}) أكثر من صافي المبيعات (${money(p.net)})` : 'من كل 100 دينار مبيعات: وين راحت؟ (النسب من صافي المبيعات)'}</p></div>`;
 }
-/** أصناف انباعت بلا كلفة: ربحها محسوب كامل سعرها، فصافي الربح يطلع أكبر من الحقيقة */
+const milli = (x) => Number(x).toLocaleString('en-US', { maximumFractionDigits: 3 });
+const parseIssue = (d) => { try { return JSON.parse(d); } catch { return { item: d ?? '', price: 0, cost: 0, ingredient: '', unit: '', unitCost: '0', recipeQty: 1 }; } };
+/** تنبيه الاستلام: بهالسعر كلفة صنف تصير أكبر من سعر بيعه */
+function costIssueBox(x) {
+  if (!x) return '';
+  return `<div class="cost-alert" role="alert"><b>${icon('alert', 'sm')} انتبه: بهالسعر «${esc(x.item)}» يصير كلفته ${money(x.cost)} وهو ينباع بـ ${money(x.price)}</b>
+    <span>${x.ingredient ? `السبب: ${esc(x.ingredient)} صار ${milli(x.unitCost)} د.ع لكل ${esc(x.unit)}${x.recipeQty > 1 ? ` (والوصفة تاخذ ${x.recipeQty.toLocaleString('en-US')} ${esc(x.unit)})` : ''}. ` : ''}غالباً الكمية انكتبت بالكيلو أو الكرتونة ووحدة المادة <b>${esc(x.unit || 'غرام')}</b>: اكتب الكمية بالـ${esc(x.unit || 'غرام')} (كيلو = 1000) أو صحّح المبلغ.</span>
+    <span class="muted small">إذا الأرقام صحيحة فعلاً اضغط التأكيد مرة ثانية.</span></div>`;
+}
+/** ليش الربح الإجمالي بالسالب: أصناف كلفتها أكبر من سعرها، مع المادة المسببة */
+function costIssueNote(list = []) {
+  if (!list?.length) return '';
+  return `<div class="cost-alert" role="alert"><b>${icon('alert', 'sm')} الربح بالسالب لأن كلفة ${list.length === 1 ? 'صنف' : `${list.length} أصناف`} أكبر من سعر بيعه:</b>
+    <ul>${list.map((x) => `<li><b>${esc(x.label)}</b>: ينباع بـ ${money(x.unitPrice)} وانحسبت كلفته ${money(x.unitCost)}${x.cause ? ` — السبب: <b>${esc(x.cause.name)}</b> بسعر ${milli(x.cause.unitCostMilli / 1000)} د.ع لكل ${esc(x.cause.unit)}${x.cause.qty > 1 ? ` × ${x.cause.qty.toLocaleString('en-US')} ${esc(x.cause.unit)} بالوصفة` : ''}` : ''}${x.nowCost <= x.unitPrice ? ' <span class="pill ok">انصلحت كلفته هسه</span>' : ''}</li>`).join('')}</ul>
+    <span>الأشيع: استلام بالكيلو والمادة وحدتها غرام، فيصير سعر الغرام أغلى 1000 مرة. صحّحه من «مراجعة الاستلام» بالمخزون (الكلفة تنعدل للمبيعات الجاية؛ القديمة تبقى بكلفتها وقت البيع).</span>
+    <a class="btn sm" href="#/admin/inventory">${icon('box', 'sm')} المخزون ومراجعة الاستلام</a></div>`;
+}
+/** أصناف انباعت بلا كلفة: ربحها محسوب كامل سعرها، فصافي الربح يطلع أكبر من الحقيقي */
 function noCostNote(list = []) {
   if (!list.length) return '';
   return `<div class="plan-note" style="margin:0"><span class="bn-ic">${icon('alert', 'sm')}</span><span>صافي الربح أكبر من الحقيقي: ${list.length} صنف انباع بلا كلفة (${list.slice(0, 4).map((x) => esc(x.label)).join('، ')}${list.length > 4 ? '…' : ''}). حدد كلفته أو وصفته من «الأصناف» حتى تنحسب كلفة المبيعات صح.</span><a class="btn sm" href="#/admin/items">الأصناف</a></div>`;
@@ -13871,10 +13965,11 @@ const modals = {
         ${field(`حد التنبيه (${esc(r.unit)})`, `<input class="amount-input" name="lowStock" id="adj-low" inputmode="numeric" required autofocus autocomplete="off" value="${r.lowStock}">`, 'عند وصول الرصيد لهذا الحد أو أقل يظهر تنبيه على شاشة البيع والمخزون. 0 = بلا تنبيه')}
         <button class="btn primary" type="submit" ${s.busy ? 'disabled' : ''}>حفظ الحد</button></form>` : `
       <form class="stack" data-form="inv-adjust-submit">
-        ${field(type === 'count' ? `الكمية المعدودة فعلياً (${esc(r.unit)})` : `الكمية (${esc(r.unit)})`, '<input class="amount-input" name="qty" id="adj-qty" inputmode="numeric" required autofocus autocomplete="off">')}
-        ${type === 'receive' ? field(`تكلفة الوحدة (د.ع لكل ${esc(r.unit)})`, '<input name="cost" id="adj-cost" inputmode="decimal" placeholder="اتركه فارغاً للإبقاء على التكلفة">', 'تُحدَّث التكلفة بالمتوسط المرجح') : ''}
+        ${field(type === 'count' ? `الكمية المعدودة فعلياً (${esc(r.unit)})` : `الكمية (${esc(r.unit)})`, `<input class="amount-input" name="qty" id="adj-qty" inputmode="numeric" required autofocus autocomplete="off" value="${esc(m.draft?.qty ?? '')}">`)}
+        ${type === 'receive' ? field(`تكلفة الوحدة (د.ع لكل ${esc(r.unit)})`, `<input name="cost" id="adj-cost" inputmode="decimal" placeholder="اتركه فارغاً للإبقاء على التكلفة" value="${esc(m.draft?.cost ?? '')}">`, `سعر ${esc(r.unit)} واحد، مو سعر الكيس أو الكرتونة. تُحدَّث التكلفة بالمتوسط المرجح`) : ''}
+        ${type === 'receive' ? costIssueBox(m.costIssue) : ''}
         ${field('ملاحظة', `<input name="note" id="adj-note" maxlength="120" ${type === 'loss' ? 'required' : ''} placeholder="${type === 'loss' ? 'منتهي الصلاحية، انسكب…' : 'المورد، رقم الفاتورة…'}">`)}
-        <button class="btn primary" type="submit" ${s.busy ? 'disabled' : ''}>تسجيل</button></form>`}` });
+        <button class="btn primary" type="submit" ${s.busy ? 'disabled' : ''}>${m.costIssue ? 'متأكد، سجّل بهالسعر' : 'تسجيل'}</button></form>`}` });
   },
 
   'mat-new'(s) {
@@ -13963,9 +14058,10 @@ const modals = {
       ${s.shift && can('shift.cash') ? `<label class="check"><input type="checkbox" id="rcv-drawer" data-change="rcv-drawer" ${m.fromDrawer ? 'checked' : ''}> دُفعت نقداً من درج الوردية الحالية (يُسجَّل سحباً من الدرج بمجموع الأسطر)</label>` : ''}
       <div class="stack" style="gap:10px">${rows || '<p class="muted">لا أسطر بعد. أضف سطراً لكل مادة مستلمة.</p>'}</div>
       <button type="button" class="btn sm" data-action="rcv-add">${icon('plus', 'sm')} سطر</button>
+      ${costIssueBox(m.costIssue)}
       ${items.length ? '' : '<p class="muted small">لا توجد مواد مخزون بعد. أضفها من الأصناف بنوع «مكوّن» أولاً.</p>'}`;
     const foot = `<div class="muted small" style="align-self:center;flex:none">${m.lines.length ? `المجموع ${money(sum)}${m.invoiceTotal && sum !== m.invoiceTotal ? ` <span class="pill warn">يختلف عن الفاتورة</span>` : ''}` : ''}</div>
-      <button class="btn primary" data-action="rcv-submit" ${ready.length && !invalid && !s.busy ? '' : 'disabled'}>${invalid ? `أكمل ${invalid} ${invalid === 1 ? 'سطر' : 'أسطر'}` : `${icon('check', 'sm')} تأكيد وإضافة للمخزون (${ready.length})${m.fromDrawer ? ' ودفع من الدرج' : ''}`}</button>`;
+      <button class="btn primary" data-action="rcv-submit" ${ready.length && !invalid && !s.busy ? '' : 'disabled'}>${invalid ? `أكمل ${invalid} ${invalid === 1 ? 'سطر' : 'أسطر'}` : m.costIssue ? 'متأكد، استلم بهالسعر' : `${icon('check', 'sm')} تأكيد وإضافة للمخزون (${ready.length})${m.fromDrawer ? ' ودفع من الدرج' : ''}`}</button>`;
     return modalFrame({ title: 'استلام مشتريات', cls: 'wide', body, foot });
   },
 
@@ -14432,14 +14528,19 @@ on({
   'rcv-supplier': (el) => { state.modal.supplier = el.value; },
   'rcv-drawer': (el) => { state.modal.fromDrawer = el.checked; render(); },
   // سطر عُدّل = عملية جديدة (مفتاح جديد)؛ إعادة إرسال سطر لم يتغير لا تكرره
-  'rcv-field': (el) => { const l = state.modal.lines[Number(el.dataset.i)]; l[el.dataset.k] = el.value; l.id = uid(); render(); },
+  'rcv-field': (el) => { const l = state.modal.lines[Number(el.dataset.i)]; l[el.dataset.k] = el.value; l.id = uid(); state.modal.costIssue = null; render(); },
   'rcv-add': () => { state.modal.lines.push(blankLine()); render(); },
-  'rcv-remove': (el) => { state.modal.lines.splice(Number(el.dataset.i), 1); render(); },
+  'rcv-remove': (el) => { state.modal.lines.splice(Number(el.dataset.i), 1); state.modal.costIssue = null; render(); },
   'rcv-submit': () => busy(async () => {
     const m = state.modal;
     const lines = m.lines.map((l) => ({ id: l.id, variantId: l.variantId, qty: num(String(l.qty), 'الكمية'), total: l.total === '' || l.total === null ? null : num(String(l.total), 'المبلغ') }));
     if (m.fromDrawer && lines.some((l) => l.total === null)) throw new Error('للدفع من الدرج أدخل مبلغ كل سطر');
-    const r = await post('/api/admin/inventory/receive', { supplier: m.supplier || null, lines, fromDrawer: m.fromDrawer === true });
+    let r;
+    try { r = await post('/api/admin/inventory/receive', { supplier: m.supplier || null, lines, fromDrawer: m.fromDrawer === true, ...(m.costIssue ? { confirmCost: true } : {}) }); } catch (e) {
+      // السعر يخلّي كلفة صنف أكبر من سعر بيعه: نوضّح ونطلب تأكيد (أو تصحيح الكمية/الوحدة)
+      if (e.code === 'COST_ABOVE_PRICE') { m.costIssue = parseIssue(e.detail); render(); return; }
+      throw e;
+    }
     state.modal = null;
     toast(`أُضيفت ${r.received} ${r.received === 1 ? 'مادة' : 'مواد'} إلى المخزون${r.paidFromDrawer ? ` · سُحب ${money(r.paidFromDrawer)} من الدرج` : ''}`, 'ok');
     state.catalog = null;
@@ -14458,7 +14559,13 @@ on({
   'adj-type': (el) => { state.modal.adjType = el.dataset.k; state.modal.clientId = uid(); render(); },
   'inv-adjust-submit': (_el, _e, d) => busy(async () => {
     const m = state.modal;
-    const r = await post('/api/admin/inventory/adjust', { clientId: m.clientId, variantId: m.variantId, type: m.adjType, qty: num(d.qty, 'الكمية'), cost: d.cost ?? undefined, note: d.note || null });
+    // التأكيد يخص نفس الأرقام اللي انعرض عليها التنبيه؛ تغييرها = فحص جديد
+    const same = m.costIssue && m.draft && m.draft.qty === d.qty && m.draft.cost === d.cost;
+    let r;
+    try { r = await post('/api/admin/inventory/adjust', { clientId: m.clientId, variantId: m.variantId, type: m.adjType, qty: num(d.qty, 'الكمية'), cost: d.cost ?? undefined, note: d.note || null, ...(same ? { confirmCost: true } : {}) }); } catch (e) {
+      if (e.code === 'COST_ABOVE_PRICE') { m.costIssue = parseIssue(e.detail); m.draft = { qty: d.qty, cost: d.cost }; render(); return; }
+      throw e;
+    }
     state.modal = null;
     toast(`الرصيد الآن ${r.stock.toLocaleString('en-US')}`, 'ok');
     state.catalog = null;
