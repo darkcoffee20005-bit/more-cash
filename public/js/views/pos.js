@@ -296,7 +296,7 @@ function ticketPane(s) {
       <div class="ticket-title">
         <h2>${cart.ticket ? esc(cart.ticket.name) : 'طلب جديد'}</h2>
         <span class="spacer"></span>
-        ${s.settings.features.qr ? `<button class="btn sm ${s.qrPending?.length ? 'qr-alert' : ''}" data-action="qr-inbox">${icon('table', 'sm')} طلبات الطاولات${s.qrPending?.length ? ` (${s.qrPending.length})` : ''}</button>` : ''}
+        ${s.settings.features.qr ? (() => { const n = qrWaiting(s).length; return `<button class="btn sm ${n ? 'qr-alert' : ''}" data-action="qr-inbox">${icon('table', 'sm')} طلبات الطاولات${n ? ` (${n})` : ''}</button>`; })() : ''}
         ${s.settings.features.openTickets && can('pos.tickets') ? `<button class="btn sm" data-action="pos-tickets">${icon('ticket', 'sm')} التذاكر${s.ticketsCount ? ` (${s.ticketsCount})` : ''}</button>` : ''}
         <button class="icon-btn" data-action="pos-clear" title="مسح الطلب" ${cart.lines.length ? '' : 'disabled'}>${icon('trash', 'sm')}</button>
         <button class="icon-btn" data-action="ticket-toggle" title="إخفاء نافذة الطلب" aria-label="إخفاء نافذة الطلب">${icon('arrow', 'sm')}</button>
@@ -338,16 +338,19 @@ function tierInfo(s, c) {
 
 export const modals = {
   'qr-inbox'(s) {
-    const list = s.qrPending ?? [];
+    const list = qrWaiting(s);
+    const gone = (s.qrPending ?? []).filter((o) => o.status === 'cancelled');
     const tz = s.settings?.tzOffsetMin ?? 180;
-    return modalFrame({ title: 'طلبات الطاولات', sub: 'من رمز QR على الطاولة. القبول يضيف الطلب لتذكرة الطاولة ويرسله للتحضير.', cls: 'wide', body: list.length ? list.map((o) => `
-      <article class="qr-card"><header><b>${icon('table', 'sm')} ${esc(o.tableName)}</b>${o.guestName ? `<span>${icon('user', 'sm')} ${esc(o.guestName)}</span>` : ''}<span class="muted small">${time(o.createdAt, tz)}</span><span class="spacer"></span><b class="num">${money(o.total)}</b></header>
+    const cancelled = gone.length ? `<div class="qr-gone">${gone.map((o) => `<p>${icon('x', 'sm')} <b>${esc(o.tableName)}</b>${o.guestName ? ` · ${esc(o.guestName)}` : ''}: الزبون ألغى طلبه (${money(o.total)}) <span class="muted small">${time(o.cancelledAt, tz)}</span></p>`).join('')}</div>` : '';
+    return modalFrame({ title: 'طلبات الطاولات', sub: 'من رمز QR على الطاولة. القبول يضيف الطلب لتذكرة الطاولة ويرسله للتحضير. الزبون يگدر يعدّل طلبه أو يلغيه خلال أول دقيقة.', cls: 'wide', body: cancelled + (list.length ? list.map((o) => `
+      <article class="qr-card ${o.rev > 1 ? 'edited' : ''}">${o.rev > 1 ? `<div class="qr-edited">${icon('edit', 'sm')} الزبون عدّل هذا الطلب ${time(o.editedAt, tz)} — هذا هو الطلب الجديد</div>` : ''}<header><b>${icon('table', 'sm')} ${esc(o.tableName)}</b>${o.guestName ? `<span>${icon('user', 'sm')} ${esc(o.guestName)}</span>` : ''}<span class="muted small">${time(o.createdAt, tz)}</span><span class="spacer"></span><b class="num">${money(o.total)}</b></header>
         <ul>${o.lines.map((l) => `<li><b class="num">${l.qty}×</b> ${esc(l.itemName)}${l.variantName ? ` <span class="muted">${esc(l.variantName)}</span>` : ''}${l.modifiers.length ? `<div class="muted small">${l.modifiers.map(esc).join(' · ')}</div>` : ''}${l.note ? `<div class="small" style="color:var(--warn)">✎ ${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
         ${o.note ? `<p class="small" style="margin:0">ملاحظة: ${esc(o.note)}</p>` : ''}
-        <div class="row wrap"><button class="btn primary" data-action="qr-accept" data-id="${o.id}">${icon('check', 'sm')} قبول وإرسال للتحضير</button>
+        ${o.editLeftMs > 0 ? `<p class="small muted" style="margin:0">${icon('clock', 'sm')} أُرسل هسه: الزبون بعده يگدر يعدّله أو يلغيه لدقيقة</p>` : ''}
+        <div class="row wrap"><button class="btn primary" data-action="qr-accept" data-id="${o.id}" data-rev="${o.rev ?? 1}">${icon('check', 'sm')} قبول وإرسال للتحضير</button>
           <button class="btn" data-action="qr-reject" data-id="${o.id}">رفض</button><span class="spacer"></span>
           <button class="btn sm danger" data-action="qr-block" data-id="${o.id}">${icon('lock', 'sm')} حظر هذا الزبون</button></div></article>`).join('')
-      : `<div class="empty">${icon('table')}<p>لا طلبات تنتظر. تصل هنا كل 10 ثوانٍ.</p></div>` });
+      : `<div class="empty">${icon('table')}<p>لا طلبات تنتظر. تصل هنا كل 10 ثوانٍ.</p></div>`) });
   },
 
   item(s) {
@@ -761,7 +764,12 @@ on({
   // ---- التذاكر المفتوحة
   'qr-inbox': () => { openModal({ type: 'qr-inbox' }); loadQr().catch(() => {}); },
   'qr-accept': (el) => busy(async () => {
-    const o = await post(`/api/pos/qr/${el.dataset.id}/accept`, {});
+    let o;
+    try { o = await post(`/api/pos/qr/${el.dataset.id}/accept`, { rev: Number(el.dataset.rev) || 1 }); } catch (e) {
+      // الزبون عدّله أو ألغاه بعد ما شافه الكاشير: نعرض الجديد ونبلّغ
+      if (['QR_CHANGED', 'QR_CANCELLED'].includes(e.code)) { await loadQr(); }
+      throw e;
+    }
     toast(`قُبل طلب ${o.tableName} وأُرسل للتحضير`, 'ok');
     state.ticketsCount = (await get('/api/tickets')).length;
     await loadQr();
@@ -988,11 +996,22 @@ export async function enter() {
 
 // ---------------------------------------------------------------- طلبات الطاولات (QR): تصل للكاشير وينتظر قراره
 let qrTimer = null;
+const qrWaiting = (s) => (s.qrPending ?? []).filter((o) => o.status !== 'cancelled');
 async function loadQr() {
   if (!state.settings?.features?.qr || !can('pos.sell') || state.online === false) { state.qrPending = []; return; }
-  const before = new Set((state.qrPending ?? []).map((o) => o.id));
+  const first = state.qrPending == null;
+  const before = new Map((state.qrPending ?? []).map((o) => [o.id, o]));
   state.qrPending = await get('/api/pos/qr');
-  if (state.qrPending.some((o) => !before.has(o.id))) toast(`طلب جديد من ${state.qrPending.find((o) => !before.has(o.id)).tableName}`, 'ok');
+  // تبليغ الكاشير: طلب جديد، أو زبون عدّل/ألغى طلبه
+  const msgs = [];
+  for (const o of state.qrPending) {
+    const was = before.get(o.id);
+    if (o.status === 'cancelled') { if (!first && was?.status === 'pending') msgs.push([`${o.tableName}: الزبون ألغى طلبه`, 'bad']); }
+    else if (!was) { if (!first) msgs.push([`طلب جديد من ${o.tableName}`, 'ok']); }
+    else if ((o.rev ?? 1) > (was.rev ?? 1)) msgs.push([`${o.tableName}: الزبون عدّل طلبه`, 'bad']);
+  }
+  if (first && qrWaiting(state).length) msgs.push([`طلب جديد من ${qrWaiting(state)[0].tableName}`, 'ok']);
+  if (msgs.length) toast(msgs.map((m) => m[0]).join(' · '), msgs.some((m) => m[1] === 'bad') ? 'bad' : 'ok');
   render();
 }
 function startQrPolling() {

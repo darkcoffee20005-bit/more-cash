@@ -306,6 +306,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (key === 'GET /api/qr/menu') return { status: 200, body: await svc.menu(link.tableId) };
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
         if (key === 'POST /api/qr/order') return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key }) };
+        if (key === 'POST /api/qr/edit') return { status: 200, body: await svc.edit(link.tableId, req.body) };
         if (key === 'GET /api/qr/status') return { status: 200, body: await svc.guestOrders(link.tableId, q.g) };
         if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g) } }; }
         return { status: 404, body: { error: 'NOT_FOUND' } };

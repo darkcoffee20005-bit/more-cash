@@ -73,7 +73,7 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['GET', '/api/kds', async (actor) => [...(await sales.kdsList(actor)), ...(await qr.kitchen())]],
     // طلبات الطاولات (QR): قرار الكاشير
     ['GET', '/api/pos/qr', (actor) => qr.pending(actor)],
-    ['POST', '/api/pos/qr/:id/accept', (actor, req, p) => qr.decide(actor, p.id, true)],
+    ['POST', '/api/pos/qr/:id/accept', (actor, req, p) => qr.decide(actor, p.id, true, null, req.body?.rev)],
     ['POST', '/api/pos/qr/:id/reject', (actor, req, p) => qr.decide(actor, p.id, false, req.body?.reason)],
     ['POST', '/api/pos/qr/:id/block', (actor, req, p) => qr.block(actor, p.id)],
     ['GET', '/api/pos/qr-blocks', (actor) => qr.blocks(actor)],

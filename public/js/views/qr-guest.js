@@ -88,8 +88,12 @@ async function loadStatus() {
   const before = new Map((g.orders ?? []).map((o) => [o.id, o.prep?.status]));
   // بطاقة الولاء (بعد أول طلب مقبول يصير الجهاز عميلاً): مع كل تحديث، وفشلها لا يوقف الطلبات
   const [orders, me] = await Promise.all([get('/api/qr/status', { t: g.token, g: guestId() }), get('/api/qr/me', { t: g.token, g: guestId() }).catch(() => null)]);
-  g.orders = orders;
+  // مهلة التعديل حسب ساعة الخادم: نحوّلها لوقت على ساعة هذا التلفون
+  const at = Date.now();
+  g.orders = orders.map((o) => ({ ...o, until: o.editLeftMs > 0 ? at + o.editLeftMs : 0 }));
+  if (g.editing && !g.orders.some((o) => o.id === g.editing.id && o.status === 'pending')) stopEditing('ما عاد تگدر تعدّل: الكاشير استلم طلبك');
   if (me) g.card = me.card;
+  tick();
   // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
   for (const o of g.orders) {
     if (o.status === 'accepted' && o.prep?.status === 'ready' && before.has(o.id) && before.get(o.id) !== 'ready') notifyReady(o);
@@ -115,7 +119,7 @@ const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.q
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
-const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
+const STATUS = { cancelled: ['ألغيت هذا الطلب', 'bad', 'x'], pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 // الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم
 const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['سُلّم · بالعافية', 'done', 'check'] };
 const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' || (o.status === 'accepted' && ['new', 'preparing'].includes(o.prep?.status)));
@@ -187,7 +191,8 @@ export function guestView() {
     ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
       <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
     ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
-      <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
+      <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}${o.rev > 1 && o.status === 'pending' ? ' · معدّل' : ''}</span>
+      ${editable(o) ? `<div class="qg-edit-row"><button data-action="qg-edit" data-id="${o.id}">${icon('edit', 'sm')} عدّل الطلب</button><button class="ghost" data-action="qg-cancel" data-id="${o.id}">${g.confirmCancel === o.id ? 'اضغط مرة ثانية للإلغاء' : 'إلغاء'}</button><span class="qg-left" data-until="${o.until}">${leftText(o.until)}</span></div>` : ''}</div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
     ${g.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
@@ -199,7 +204,7 @@ export function guestView() {
     <main class="qg-menu">${shown.length ? shown.map(({ c, items }) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span><small>${items.length}</small></h2>
       <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
-    ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> عرض السلة <b>${money(cartTotal())}</b></button></div>` : ''}
+    ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> ${g.editing ? 'ارجع لتعديل طلبك' : 'عرض السلة'} <b>${money(cartTotal())}</b></button></div>` : ''}
     ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}
   </div>`;
 }
@@ -224,20 +229,85 @@ function itemSheet(g) {
       <button class="qg-btn" data-action="qg-add">أضف للسلة · ${money(total)}</button></footer></section>`;
 }
 
+function cartList(g) {
+  return `<ul class="qg-cart">${g.cart.map((l, i) => `<li><div><b>${esc(l.itemName)}</b>${l.variantName ? ` <small>${esc(l.variantName)}</small>` : ''}
+      ${l.options.length ? `<div class="muted small">${l.options.map((o) => esc(o.name)).join(' · ')}</div>` : ''}${l.note ? `<div class="small">✎ ${esc(l.note)}</div>` : ''}</div>
+      <div class="qg-step sm"><button data-action="qg-line" data-i="${i}" data-d="-1" aria-label="أقل" ${g.editing && g.cart.length === 1 && l.qty === 1 ? 'disabled' : ''}>${icon(l.qty > 1 ? 'minus' : 'trash', 'sm')}</button><b>${l.qty}</b><button data-action="qg-line" data-i="${i}" data-d="1" aria-label="أكثر">${icon('plus', 'sm')}</button></div>
+      <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>`;
+}
+
 function reviewSheet(g) {
+  if (g.editing) return editSheet(g);
   return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="سلتك">
     <header><b>سلتك</b><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
-    <ul class="qg-cart">${g.cart.map((l, i) => `<li><div><b>${esc(l.itemName)}</b>${l.variantName ? ` <small>${esc(l.variantName)}</small>` : ''}
-      ${l.options.length ? `<div class="muted small">${l.options.map((o) => esc(o.name)).join(' · ')}</div>` : ''}${l.note ? `<div class="small">✎ ${esc(l.note)}</div>` : ''}</div>
-      <div class="qg-step sm"><button data-action="qg-line" data-i="${i}" data-d="-1" aria-label="أقل">${icon(l.qty > 1 ? 'minus' : 'trash', 'sm')}</button><b>${l.qty}</b><button data-action="qg-line" data-i="${i}" data-d="1" aria-label="أكثر">${icon('plus', 'sm')}</button></div>
-      <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>
+    ${cartList(g)}
     <form data-form="qg-send" class="qg-form" data-keep>
       <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" value="${esc(me().name)}" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
       <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
-      <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'}</p></form></section>`;
+      <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
 }
+
+/** تعديل طلب مرسَل: نفس السلة، والكاشير يتبلّغ بالتعديل. «أضف من المنيو» يسكّر النافذة والسلة تبقى */
+function editSheet(g) {
+  const o = g.orders.find((x) => x.id === g.editing.id);
+  return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="عدّل طلبك">
+    <header><b>عدّل طلبك</b><span class="qg-left" data-until="${o?.until ?? 0}">${leftText(o?.until ?? 0)}</span><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
+    ${cartList(g)}
+    <button class="qg-more" data-action="qg-close">${icon('plus', 'sm')} أضف من المنيو</button>
+    <form data-form="qg-send" class="qg-form" data-keep>
+      <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)" value="${esc(g.editing.note ?? '')}">
+      <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>احفظ التعديل · ${money(cartTotal())}</button>
+      <button class="qg-link" type="button" data-action="qg-edit-stop">تراجع بدون تعديل</button>
+      <p class="muted small">الكاشير يشوف إنك عدّلت الطلب. بعد الدقيقة أو من يقبله الكاشير ما يتعدّل.</p></form></section>`;
+}
+
+// ---------------------------------------------------------------- تعديل الطلب خلال أول دقيقة
+const editable = (o) => o.status === 'pending' && o.until > Date.now();
+function leftText(until) {
+  const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  return `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+let ticker = null;
+/** العدّاد يتحدّث كل ثانية بلا إعادة رسم (حتى ما ينقطع الكتابة)، ومن تخلص المهلة نعيد الرسم مرة */
+function tick() {
+  clearInterval(ticker);
+  if (!G().orders.some(editable)) return;
+  ticker = setInterval(() => {
+    if (!location.hash.startsWith('#/q/')) { clearInterval(ticker); return; }
+    for (const el of document.querySelectorAll('.qg-left[data-until]')) el.textContent = leftText(Number(el.dataset.until));
+    if (!G().orders.some(editable)) {
+      clearInterval(ticker);
+      if (G().editing) stopEditing('خلصت دقيقة التعديل — إذا تريد تغيّر شي كلّم الكاشير');
+      render();
+    }
+  }, 1000);
+}
+function stopEditing(msg) {
+  const g = G();
+  if (!g.editing) return;
+  g.cart = g.editing.savedCart ?? [];
+  g.editing = null;
+  g.review = false;
+  if (msg) toast(msg, 'bad');
+}
+// المنيو → سطر السلة (السعر والإضافات من المنيو الحالي؛ الخادم يعيد التسعير على أي حال)
+function cartLineOf(l) {
+  const item = G().menu.items.find((i) => i.variants.some((v) => v.id === l.variantId));
+  const v = item?.variants.find((x) => x.id === l.variantId);
+  if (!v) return null;
+  const options = (G().menu.modifiers ?? []).flatMap((m) => m.options).filter((o) => l.modifierOptionIds.includes(o.id));
+  return { variantId: v.id, itemName: item.name, variantName: v.name, price: v.price, options, qty: l.qty, note: l.note ?? null };
+}
+function editFailed(e) {
+  if (e.code === 'QR_EDIT_CLOSED') stopEditing('خلصت دقيقة التعديل — إذا تريد تغيّر شي كلّم الكاشير');
+  else if (e.code === 'QR_ALREADY_DECIDED') stopEditing('الكاشير استلم طلبك قبل التعديل — إذا تريد تغيّر شي كلّمه');
+  else if (e.code === 'QR_EXPIRED') stopEditing('انتهت مهلة هذا الطلب');
+  else throw e;
+  render();
+}
+const linesOut = (cart) => cart.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.options.map((o) => o.id), note: l.note }));
 
 on({
   'qg-retry': () => { G().menu = undefined; render(); loadMenu(); },
@@ -296,17 +366,49 @@ on({
     if (!g.cart.length) g.review = false;
     render();
   },
+  'qg-edit': (el) => {
+    const g = G();
+    const o = g.orders.find((x) => x.id === el.dataset.id);
+    if (!o || !editable(o)) return;
+    const cart = o.lines.map(cartLineOf).filter(Boolean);
+    if (!cart.length) { toast('أصناف هذا الطلب ما عادت بالمنيو — كلّم الكاشير', 'bad'); return; }
+    g.editing = { id: o.id, note: o.note, clientId: uidv(), savedCart: g.editing ? g.editing.savedCart : g.cart };
+    g.cart = cart;
+    g.review = true;
+    render();
+  },
+  'qg-edit-stop': () => { stopEditing(); render(); },
+  'qg-cancel': (el) => busy(async () => {
+    const g = G();
+    if (g.confirmCancel !== el.dataset.id) { g.confirmCancel = el.dataset.id; render(); return; }
+    g.confirmCancel = null;
+    try {
+      await post('/api/qr/edit', { t: g.token, guestId: guestId(), orderId: el.dataset.id, clientId: uidv(), cancel: true });
+      if (g.editing?.id === el.dataset.id) stopEditing();
+      toast('انلغى طلبك، والكاشير تبلّغ', 'ok');
+    } catch (e) { editFailed(e); }
+    await loadStatus();
+  }),
   'qg-notify': () => askNotify(),
   'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
   'qg-send': (_el, _e, d) => busy(async () => {
     unlockAudio();
     const g = G();
     if (g.menu.table.takeaway && String(d.name ?? '').trim().length < 2) { toast('اكتب اسمك حتى نناديك من يجهز طلبك', 'bad'); document.getElementById('qg-name')?.focus(); return; }
+    if (g.editing) {
+      try {
+        await post('/api/qr/edit', { t: g.token, guestId: guestId(), orderId: g.editing.id, clientId: g.editing.clientId, note: d.note || null, lines: linesOut(g.cart) });
+        stopEditing();
+        toast('انحفظ التعديل، والكاشير تبلّغ', 'ok');
+      } catch (e) { editFailed(e); }
+      await loadStatus();
+      return;
+    }
     g.clientId ??= uidv();
     try {
       await post('/api/qr/order', {
         t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, note: d.note || null,
-        lines: g.cart.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.options.map((o) => o.id), note: l.note })),
+        lines: linesOut(g.cart),
       });
     } catch (e) {
       if (ERR[e.code]) { g.menu = null; g.error = e.code; render(); return; }

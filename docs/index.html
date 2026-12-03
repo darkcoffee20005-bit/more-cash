@@ -1673,6 +1673,18 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-where.off { background: #e9efe0; color: #3f4d0f; }
 .qg-order.closed { background: #f0f5e4; }
 .qg-order.closed .qg-oi { background: #b4c83d; color: #0a2c27; }
+/* تعديل طلب الطاولة خلال أول دقيقة */
+.qg-edit-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.qg-edit-row button { border: 1px solid #c9d3cf; background: #fff; color: #0a2c27; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.qg-edit-row button.ghost { background: transparent; color: #a3341f; border-color: #e6c4bd; }
+.qg-left { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: #8a5a00; margin-inline-start: auto; }
+.qg-sheet header .qg-left { margin-inline-start: auto; margin-inline-end: 8px; }
+.qg-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 4px 0 10px; padding: 10px; border: 1px dashed #9fb3ad; border-radius: 12px; background: transparent; color: #0a5c50; font: inherit; font-weight: 700; cursor: pointer; }
+.qg-link { background: none; border: 0; color: #5d6b67; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 6px; }
+.qr-card.edited { border-color: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 30%, transparent); }
+.qr-edited { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-weight: 700; font-size: 13px; padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.qr-gone { margin-bottom: 10px; }
+.qr-gone p { margin: 0 0 6px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bad, #c0392b) 10%, transparent); color: var(--bad, #c0392b); font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -6405,7 +6417,10 @@ const MAX_PENDING_PER_GUEST = 3;
 const MAX_PENDING_PER_TABLE = 8;
 // طلب لم يقرر فيه الكاشير خلال 3 ساعات ينتهي: يخرج من صندوق الكاشير ومن حدود الطاولة والزبون
 const PENDING_TTL_MS = 3 * 3600_000;
-const QR_STATUS = ['pending', 'accepted', 'rejected'];
+const QR_STATUS = ['pending', 'accepted', 'rejected', 'cancelled'];
+// الزبون يعدّل أو يلغي طلبه خلال أول دقيقة (ما دام الكاشير ما قرر بعد)، مع سماح بسيط لتأخر الشبكة
+const EDIT_WINDOW_MS = 60_000;
+const EDIT_GRACE_MS = 5_000;
 
 function createQr(ctx) {
   const { db, now, newId, catalog, sales } = ctx;
@@ -6457,12 +6472,33 @@ function createQr(ctx) {
     if (await C('qr_blocks').findOne({ guestId })) throw new AppError(403, 'QR_BLOCKED');
     if (await C('qr_orders').countDocuments({ guestId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
     if (await C('qr_orders').countDocuments({ tableId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
-    if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > MAX_LINES) throw bad('INVALID_LIST', 'lines');
+    const lines = await priceLines(body.lines);
+    // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
+    const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
+    // رقم الزبون (اختياري): يربط طلباته بعميل واحد ويجمع نقاطه
+    let guestPhone = str(body.phone, { field: 'phone', max: 20, optional: true });
+    if (guestPhone) {
+      guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
+    }
+    const doc = {
+      _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
+      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
+      lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null,
+    };
+    try { await C('qr_orders').insertOne(doc); } catch (e) {
+      if (isDup(e)) return view(await C('qr_orders').findOne({ clientId }));
+      throw e;
+    }
+    return view(doc);
+  }
 
+  async function priceLines(input) {
+    if (!Array.isArray(input) || !input.length || input.length > MAX_LINES) throw bad('INVALID_LIST', 'lines');
     const cat = await catalog.posCatalog();
     const variants = new Map(cat.items.flatMap((i) => i.variants.map((v) => [v.id, { v, item: i }])));
     const mods = new Map(cat.modifiers.map((m) => [m.id, m]));
-    const lines = body.lines.map((l, i) => {
+    return input.map((l, i) => {
       const no = String(i + 1);
       const found = variants.get(checkId(l.variantId, 'variantId'));
       if (!found) throw bad('UNKNOWN_ITEM', no);
@@ -6484,29 +6520,34 @@ function createQr(ctx) {
       return { variantId: v.id, itemName: item.name, variantName: v.name, qty, modifierOptionIds: chosen.map((c) => c.id), modifiers: chosen.map((c) => c.name),
         note: str(l.note, { field: 'note', max: 120, optional: true }), unitPrice: price, total: price * qty };
     });
-    // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
-    const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
-    // رقم الزبون (اختياري): يربط طلباته بعميل واحد ويجمع نقاطه
-    let guestPhone = str(body.phone, { field: 'phone', max: 20, optional: true });
-    if (guestPhone) {
-      guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
-      if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
-    }
-    const doc = {
-      _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
-      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
-      lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', createdAt: now(), ipKey: ipKey ?? null,
-    };
-    try { await C('qr_orders').insertOne(doc); } catch (e) {
-      if (isDup(e)) return view(await C('qr_orders').findOne({ clientId }));
-      throw e;
-    }
-    return view(doc);
   }
+
+  /** الزبون يعدّل طلبه (أو يلغيه بـ cancel) خلال أول دقيقة وقبل قرار الكاشير؛ الكاشير يُبلَّغ (rev يزيد) */
+  async function edit(tableId, body = {}) {
+    await context(tableId);
+    const clientId = checkId(body.clientId, 'clientId');
+    const o = await C('qr_orders').findOne({ _id: checkId(body.orderId, 'orderId'), tableId, guestId: checkId(body.guestId, 'guestId') });
+    if (!o) throw new AppError(404, 'NOT_FOUND');
+    if (o.lastEditId === clientId) return view(o);
+    if (o.status !== 'pending') throw conflict('QR_ALREADY_DECIDED');
+    if (isStale(o)) throw conflict('QR_EXPIRED');
+    if (now().getTime() - new Date(o.createdAt).getTime() > EDIT_WINDOW_MS + EDIT_GRACE_MS) throw conflict('QR_EDIT_CLOSED');
+    const rev = o.rev ?? 1;
+    const set = body.cancel === true
+      ? { status: 'cancelled', cancelledAt: now() }
+      : await (async () => { const lines = await priceLines(body.lines); return { lines, total: lines.reduce((a, l) => a + l.total, 0), note: str(body.note, { field: 'note', max: 200, optional: true }) }; })();
+    // الشرط على الحالة والنسخة: كاشير قبل بنفس اللحظة = الطلب ما يتغير بعد القبول
+    const r = await C('qr_orders').updateOne({ _id: o._id, status: 'pending', rev: o.rev ?? null }, { $set: { ...set, rev: rev + 1, editedAt: now(), lastEditId: clientId } });
+    if (!r.matchedCount) throw conflict('QR_ALREADY_DECIDED');
+    return view(await C('qr_orders').findOne({ _id: o._id }));
+  }
+
 
   const freshSince = () => new Date(now().getTime() - PENDING_TTL_MS);
   const isStale = (o) => o.status === 'pending' && new Date(o.createdAt).getTime() < freshSince().getTime();
-  const view = ({ ipKey, guestId, ...o }) => out(isStale(o) ? { ...o, status: 'expired' } : o);
+  // editLeftMs: كم باقي للزبون يعدّل طلبه (بالملي ثانية حسب ساعة الخادم، لا ساعة التلفون)
+  const editLeft = (o) => (o.status === 'pending' ? Math.max(0, new Date(o.createdAt).getTime() + EDIT_WINDOW_MS - now().getTime()) : 0);
+  const view = ({ ipKey, guestId, lastEditId, ...o }) => out(isStale(o) ? { ...o, status: 'expired', editLeftMs: 0 } : { ...o, rev: o.rev ?? 1, editLeftMs: editLeft(o) });
 
   /** حالة طلبات الزبون على هذه الطاولة اليوم (ليعرف هل قُبل طلبه) */
   /** بطاقة ولاء الزبون على صفحة الطلب: إن كان جهازه مربوطاً بعميل (بعد أول طلب مقبول) */
@@ -6535,10 +6576,12 @@ function createQr(ctx) {
   async function pending(actor) {
     requirePerm(actor, 'pos.sell');
     const rows = await C('qr_orders').find({ status: 'pending', createdAt: { $gte: freshSince() } }).sort({ createdAt: 1 }).limit(50).toArray();
-    return rows.map((o) => ({ ...view(o), guest: o.guestId.slice(0, 6) }));
+    // طلبات ألغاها الزبون بآخر 10 دقائق: حتى يتبلّغ الكاشير (تظهر مشطوبة، لا تُقبل)
+    const gone = await C('qr_orders').find({ status: 'cancelled', cancelledAt: { $gte: new Date(now().getTime() - 10 * 60_000) } }).sort({ cancelledAt: -1 }).limit(20).toArray();
+    return [...rows, ...gone].map((o) => ({ ...view(o), guest: o.guestId.slice(0, 6) }));
   }
 
-  async function decide(actor, orderId, accept, reason) {
+  async function decide(actor, orderId, accept, reason, rev) {
     requirePerm(actor, 'pos.sell');
     const id = checkId(orderId);
     const settings = await getSettings(db);
@@ -6547,9 +6590,13 @@ function createQr(ctx) {
         prep: { status: settings.features?.kds ? 'new' : 'served', updatedAt: now() } }
       : { status: 'rejected', decidedAt: now(), decidedBy: actor.name, reason: str(reason, { field: 'reason', max: 120, optional: true }) };
     // القرار مرة واحدة: كاشيران يضغطان معاً لا يقبلان الطلب مرتين
-    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending', createdAt: { $gte: freshSince() } }, { $set: set });
+    // rev: نسخة الطلب اللي شافها الكاشير؛ الزبون عدّله بعدها = يراجعه أولاً (QR_CHANGED)
+    const seen = rev == null ? {} : { $or: [{ rev: int(rev, { field: 'rev', min: 1 }) }, ...(Number(rev) === 1 ? [{ rev: null }] : [])] };
+    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending', createdAt: { $gte: freshSince() }, ...seen }, { $set: set });
     if (!r.matchedCount) {
       const cur = await C('qr_orders').findOne({ _id: id });
+      if (cur?.status === 'cancelled') throw conflict('QR_CANCELLED');
+      if (cur?.status === 'pending' && !isStale(cur) && rev != null) throw conflict('QR_CHANGED');
       throw conflict(cur && isStale(cur) ? 'QR_EXPIRED' : 'QR_ALREADY_DECIDED');
     }
     let o = await C('qr_orders').findOne({ _id: id });
@@ -6655,10 +6702,10 @@ function createQr(ctx) {
     }));
   }
 
-  return { info, menu, submit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
+  return { info, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
 }
 
-return { QR_STATUS, createQr };
+return { QR_STATUS, EDIT_WINDOW_MS, createQr };
 })();
 
 // ---- server/app/index.js
@@ -6752,7 +6799,7 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
     ['GET', '/api/kds', async (actor) => [...(await sales.kdsList(actor)), ...(await qr.kitchen())]],
     // طلبات الطاولات (QR): قرار الكاشير
     ['GET', '/api/pos/qr', (actor) => qr.pending(actor)],
-    ['POST', '/api/pos/qr/:id/accept', (actor, req, p) => qr.decide(actor, p.id, true)],
+    ['POST', '/api/pos/qr/:id/accept', (actor, req, p) => qr.decide(actor, p.id, true, null, req.body?.rev)],
     ['POST', '/api/pos/qr/:id/reject', (actor, req, p) => qr.decide(actor, p.id, false, req.body?.reason)],
     ['POST', '/api/pos/qr/:id/block', (actor, req, p) => qr.block(actor, p.id)],
     ['GET', '/api/pos/qr-blocks', (actor) => qr.blocks(actor)],
@@ -8230,6 +8277,7 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
         if (key === 'GET /api/qr/menu') return { status: 200, body: await svc.menu(link.tableId) };
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
         if (key === 'POST /api/qr/order') return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key }) };
+        if (key === 'POST /api/qr/edit') return { status: 200, body: await svc.edit(link.tableId, req.body) };
         if (key === 'GET /api/qr/status') return { status: 200, body: await svc.guestOrders(link.tableId, q.g) };
         if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g) } }; }
         return { status: 404, body: { error: 'NOT_FOUND' } };
@@ -8801,6 +8849,9 @@ const ERRORS = {
   PROTECTED_ACCOUNT: 'هذا حساب المزوّد ولا يُحذف.',
   QR_ALREADY_DECIDED: 'قرّر كاشير آخر في هذا الطلب مسبقاً.',
   QR_EXPIRED: 'انتهت مهلة هذا الطلب (أكثر من 3 ساعات).',
+  QR_EDIT_CLOSED: 'خلصت دقيقة التعديل. إذا تريد تغيّر شي كلّم الكاشير.',
+  QR_CHANGED: 'الزبون عدّل هذا الطلب هسه — راجعه وبعدين اقبله.',
+  QR_CANCELLED: 'الزبون ألغى هذا الطلب.',
   QR_TOO_MANY: 'طلبات معلّقة كثيرة. انتظر موافقة الكاشير.',
   NETWORK: 'تعذر الاتصال بالخادم. تحقق من الشبكة.',
   SCAN_NOT_CONFIGURED: 'قراءة صور الفواتير غير مفعّلة بعد (يلزم ANTHROPIC_API_KEY في إعدادات الخادم). يمكنك إدخال المشتريات يدوياً.',
@@ -10377,7 +10428,7 @@ function ticketPane(s) {
       <div class="ticket-title">
         <h2>${cart.ticket ? esc(cart.ticket.name) : 'طلب جديد'}</h2>
         <span class="spacer"></span>
-        ${s.settings.features.qr ? `<button class="btn sm ${s.qrPending?.length ? 'qr-alert' : ''}" data-action="qr-inbox">${icon('table', 'sm')} طلبات الطاولات${s.qrPending?.length ? ` (${s.qrPending.length})` : ''}</button>` : ''}
+        ${s.settings.features.qr ? (() => { const n = qrWaiting(s).length; return `<button class="btn sm ${n ? 'qr-alert' : ''}" data-action="qr-inbox">${icon('table', 'sm')} طلبات الطاولات${n ? ` (${n})` : ''}</button>`; })() : ''}
         ${s.settings.features.openTickets && can('pos.tickets') ? `<button class="btn sm" data-action="pos-tickets">${icon('ticket', 'sm')} التذاكر${s.ticketsCount ? ` (${s.ticketsCount})` : ''}</button>` : ''}
         <button class="icon-btn" data-action="pos-clear" title="مسح الطلب" ${cart.lines.length ? '' : 'disabled'}>${icon('trash', 'sm')}</button>
         <button class="icon-btn" data-action="ticket-toggle" title="إخفاء نافذة الطلب" aria-label="إخفاء نافذة الطلب">${icon('arrow', 'sm')}</button>
@@ -10419,16 +10470,19 @@ function tierInfo(s, c) {
 
 const modals = {
   'qr-inbox'(s) {
-    const list = s.qrPending ?? [];
+    const list = qrWaiting(s);
+    const gone = (s.qrPending ?? []).filter((o) => o.status === 'cancelled');
     const tz = s.settings?.tzOffsetMin ?? 180;
-    return modalFrame({ title: 'طلبات الطاولات', sub: 'من رمز QR على الطاولة. القبول يضيف الطلب لتذكرة الطاولة ويرسله للتحضير.', cls: 'wide', body: list.length ? list.map((o) => `
-      <article class="qr-card"><header><b>${icon('table', 'sm')} ${esc(o.tableName)}</b>${o.guestName ? `<span>${icon('user', 'sm')} ${esc(o.guestName)}</span>` : ''}<span class="muted small">${time(o.createdAt, tz)}</span><span class="spacer"></span><b class="num">${money(o.total)}</b></header>
+    const cancelled = gone.length ? `<div class="qr-gone">${gone.map((o) => `<p>${icon('x', 'sm')} <b>${esc(o.tableName)}</b>${o.guestName ? ` · ${esc(o.guestName)}` : ''}: الزبون ألغى طلبه (${money(o.total)}) <span class="muted small">${time(o.cancelledAt, tz)}</span></p>`).join('')}</div>` : '';
+    return modalFrame({ title: 'طلبات الطاولات', sub: 'من رمز QR على الطاولة. القبول يضيف الطلب لتذكرة الطاولة ويرسله للتحضير. الزبون يگدر يعدّل طلبه أو يلغيه خلال أول دقيقة.', cls: 'wide', body: cancelled + (list.length ? list.map((o) => `
+      <article class="qr-card ${o.rev > 1 ? 'edited' : ''}">${o.rev > 1 ? `<div class="qr-edited">${icon('edit', 'sm')} الزبون عدّل هذا الطلب ${time(o.editedAt, tz)} — هذا هو الطلب الجديد</div>` : ''}<header><b>${icon('table', 'sm')} ${esc(o.tableName)}</b>${o.guestName ? `<span>${icon('user', 'sm')} ${esc(o.guestName)}</span>` : ''}<span class="muted small">${time(o.createdAt, tz)}</span><span class="spacer"></span><b class="num">${money(o.total)}</b></header>
         <ul>${o.lines.map((l) => `<li><b class="num">${l.qty}×</b> ${esc(l.itemName)}${l.variantName ? ` <span class="muted">${esc(l.variantName)}</span>` : ''}${l.modifiers.length ? `<div class="muted small">${l.modifiers.map(esc).join(' · ')}</div>` : ''}${l.note ? `<div class="small" style="color:var(--warn)">✎ ${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
         ${o.note ? `<p class="small" style="margin:0">ملاحظة: ${esc(o.note)}</p>` : ''}
-        <div class="row wrap"><button class="btn primary" data-action="qr-accept" data-id="${o.id}">${icon('check', 'sm')} قبول وإرسال للتحضير</button>
+        ${o.editLeftMs > 0 ? `<p class="small muted" style="margin:0">${icon('clock', 'sm')} أُرسل هسه: الزبون بعده يگدر يعدّله أو يلغيه لدقيقة</p>` : ''}
+        <div class="row wrap"><button class="btn primary" data-action="qr-accept" data-id="${o.id}" data-rev="${o.rev ?? 1}">${icon('check', 'sm')} قبول وإرسال للتحضير</button>
           <button class="btn" data-action="qr-reject" data-id="${o.id}">رفض</button><span class="spacer"></span>
           <button class="btn sm danger" data-action="qr-block" data-id="${o.id}">${icon('lock', 'sm')} حظر هذا الزبون</button></div></article>`).join('')
-      : `<div class="empty">${icon('table')}<p>لا طلبات تنتظر. تصل هنا كل 10 ثوانٍ.</p></div>` });
+      : `<div class="empty">${icon('table')}<p>لا طلبات تنتظر. تصل هنا كل 10 ثوانٍ.</p></div>`) });
   },
 
   item(s) {
@@ -10842,7 +10896,12 @@ on({
   // ---- التذاكر المفتوحة
   'qr-inbox': () => { openModal({ type: 'qr-inbox' }); loadQr().catch(() => {}); },
   'qr-accept': (el) => busy(async () => {
-    const o = await post(`/api/pos/qr/${el.dataset.id}/accept`, {});
+    let o;
+    try { o = await post(`/api/pos/qr/${el.dataset.id}/accept`, { rev: Number(el.dataset.rev) || 1 }); } catch (e) {
+      // الزبون عدّله أو ألغاه بعد ما شافه الكاشير: نعرض الجديد ونبلّغ
+      if (['QR_CHANGED', 'QR_CANCELLED'].includes(e.code)) { await loadQr(); }
+      throw e;
+    }
     toast(`قُبل طلب ${o.tableName} وأُرسل للتحضير`, 'ok');
     state.ticketsCount = (await get('/api/tickets')).length;
     await loadQr();
@@ -11069,11 +11128,22 @@ async function enter() {
 
 // ---------------------------------------------------------------- طلبات الطاولات (QR): تصل للكاشير وينتظر قراره
 let qrTimer = null;
+const qrWaiting = (s) => (s.qrPending ?? []).filter((o) => o.status !== 'cancelled');
 async function loadQr() {
   if (!state.settings?.features?.qr || !can('pos.sell') || state.online === false) { state.qrPending = []; return; }
-  const before = new Set((state.qrPending ?? []).map((o) => o.id));
+  const first = state.qrPending == null;
+  const before = new Map((state.qrPending ?? []).map((o) => [o.id, o]));
   state.qrPending = await get('/api/pos/qr');
-  if (state.qrPending.some((o) => !before.has(o.id))) toast(`طلب جديد من ${state.qrPending.find((o) => !before.has(o.id)).tableName}`, 'ok');
+  // تبليغ الكاشير: طلب جديد، أو زبون عدّل/ألغى طلبه
+  const msgs = [];
+  for (const o of state.qrPending) {
+    const was = before.get(o.id);
+    if (o.status === 'cancelled') { if (!first && was?.status === 'pending') msgs.push([`${o.tableName}: الزبون ألغى طلبه`, 'bad']); }
+    else if (!was) { if (!first) msgs.push([`طلب جديد من ${o.tableName}`, 'ok']); }
+    else if ((o.rev ?? 1) > (was.rev ?? 1)) msgs.push([`${o.tableName}: الزبون عدّل طلبه`, 'bad']);
+  }
+  if (first && qrWaiting(state).length) msgs.push([`طلب جديد من ${qrWaiting(state)[0].tableName}`, 'ok']);
+  if (msgs.length) toast(msgs.map((m) => m[0]).join(' · '), msgs.some((m) => m[1] === 'bad') ? 'bad' : 'ok');
   render();
 }
 function startQrPolling() {
@@ -15399,8 +15469,12 @@ async function loadStatus() {
   const before = new Map((g.orders ?? []).map((o) => [o.id, o.prep?.status]));
   // بطاقة الولاء (بعد أول طلب مقبول يصير الجهاز عميلاً): مع كل تحديث، وفشلها لا يوقف الطلبات
   const [orders, me] = await Promise.all([get('/api/qr/status', { t: g.token, g: guestId() }), get('/api/qr/me', { t: g.token, g: guestId() }).catch(() => null)]);
-  g.orders = orders;
+  // مهلة التعديل حسب ساعة الخادم: نحوّلها لوقت على ساعة هذا التلفون
+  const at = Date.now();
+  g.orders = orders.map((o) => ({ ...o, until: o.editLeftMs > 0 ? at + o.editLeftMs : 0 }));
+  if (g.editing && !g.orders.some((o) => o.id === g.editing.id && o.status === 'pending')) stopEditing('ما عاد تگدر تعدّل: الكاشير استلم طلبك');
   if (me) g.card = me.card;
+  tick();
   // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
   for (const o of g.orders) {
     if (o.status === 'accepted' && o.prep?.status === 'ready' && before.has(o.id) && before.get(o.id) !== 'ready') notifyReady(o);
@@ -15426,7 +15500,7 @@ const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.q
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
-const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
+const STATUS = { cancelled: ['ألغيت هذا الطلب', 'bad', 'x'], pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 // الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم
 const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['سُلّم · بالعافية', 'done', 'check'] };
 const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' || (o.status === 'accepted' && ['new', 'preparing'].includes(o.prep?.status)));
@@ -15498,7 +15572,8 @@ function guestView() {
     ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
       <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
     ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
-      <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
+      <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}${o.rev > 1 && o.status === 'pending' ? ' · معدّل' : ''}</span>
+      ${editable(o) ? `<div class="qg-edit-row"><button data-action="qg-edit" data-id="${o.id}">${icon('edit', 'sm')} عدّل الطلب</button><button class="ghost" data-action="qg-cancel" data-id="${o.id}">${g.confirmCancel === o.id ? 'اضغط مرة ثانية للإلغاء' : 'إلغاء'}</button><span class="qg-left" data-until="${o.until}">${leftText(o.until)}</span></div>` : ''}</div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
     ${g.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
@@ -15510,7 +15585,7 @@ function guestView() {
     <main class="qg-menu">${shown.length ? shown.map(({ c, items }) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span><small>${items.length}</small></h2>
       <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
-    ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> عرض السلة <b>${money(cartTotal())}</b></button></div>` : ''}
+    ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> ${g.editing ? 'ارجع لتعديل طلبك' : 'عرض السلة'} <b>${money(cartTotal())}</b></button></div>` : ''}
     ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}
   </div>`;
 }
@@ -15535,20 +15610,85 @@ function itemSheet(g) {
       <button class="qg-btn" data-action="qg-add">أضف للسلة · ${money(total)}</button></footer></section>`;
 }
 
+function cartList(g) {
+  return `<ul class="qg-cart">${g.cart.map((l, i) => `<li><div><b>${esc(l.itemName)}</b>${l.variantName ? ` <small>${esc(l.variantName)}</small>` : ''}
+      ${l.options.length ? `<div class="muted small">${l.options.map((o) => esc(o.name)).join(' · ')}</div>` : ''}${l.note ? `<div class="small">✎ ${esc(l.note)}</div>` : ''}</div>
+      <div class="qg-step sm"><button data-action="qg-line" data-i="${i}" data-d="-1" aria-label="أقل" ${g.editing && g.cart.length === 1 && l.qty === 1 ? 'disabled' : ''}>${icon(l.qty > 1 ? 'minus' : 'trash', 'sm')}</button><b>${l.qty}</b><button data-action="qg-line" data-i="${i}" data-d="1" aria-label="أكثر">${icon('plus', 'sm')}</button></div>
+      <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>`;
+}
+
 function reviewSheet(g) {
+  if (g.editing) return editSheet(g);
   return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="سلتك">
     <header><b>سلتك</b><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
-    <ul class="qg-cart">${g.cart.map((l, i) => `<li><div><b>${esc(l.itemName)}</b>${l.variantName ? ` <small>${esc(l.variantName)}</small>` : ''}
-      ${l.options.length ? `<div class="muted small">${l.options.map((o) => esc(o.name)).join(' · ')}</div>` : ''}${l.note ? `<div class="small">✎ ${esc(l.note)}</div>` : ''}</div>
-      <div class="qg-step sm"><button data-action="qg-line" data-i="${i}" data-d="-1" aria-label="أقل">${icon(l.qty > 1 ? 'minus' : 'trash', 'sm')}</button><b>${l.qty}</b><button data-action="qg-line" data-i="${i}" data-d="1" aria-label="أكثر">${icon('plus', 'sm')}</button></div>
-      <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>
+    ${cartList(g)}
     <form data-form="qg-send" class="qg-form" data-keep>
       <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" value="${esc(me().name)}" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
       <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
-      <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'}</p></form></section>`;
+      <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
 }
+
+/** تعديل طلب مرسَل: نفس السلة، والكاشير يتبلّغ بالتعديل. «أضف من المنيو» يسكّر النافذة والسلة تبقى */
+function editSheet(g) {
+  const o = g.orders.find((x) => x.id === g.editing.id);
+  return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="عدّل طلبك">
+    <header><b>عدّل طلبك</b><span class="qg-left" data-until="${o?.until ?? 0}">${leftText(o?.until ?? 0)}</span><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
+    ${cartList(g)}
+    <button class="qg-more" data-action="qg-close">${icon('plus', 'sm')} أضف من المنيو</button>
+    <form data-form="qg-send" class="qg-form" data-keep>
+      <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)" value="${esc(g.editing.note ?? '')}">
+      <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>احفظ التعديل · ${money(cartTotal())}</button>
+      <button class="qg-link" type="button" data-action="qg-edit-stop">تراجع بدون تعديل</button>
+      <p class="muted small">الكاشير يشوف إنك عدّلت الطلب. بعد الدقيقة أو من يقبله الكاشير ما يتعدّل.</p></form></section>`;
+}
+
+// ---------------------------------------------------------------- تعديل الطلب خلال أول دقيقة
+const editable = (o) => o.status === 'pending' && o.until > Date.now();
+function leftText(until) {
+  const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  return `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+let ticker = null;
+/** العدّاد يتحدّث كل ثانية بلا إعادة رسم (حتى ما ينقطع الكتابة)، ومن تخلص المهلة نعيد الرسم مرة */
+function tick() {
+  clearInterval(ticker);
+  if (!G().orders.some(editable)) return;
+  ticker = setInterval(() => {
+    if (!location.hash.startsWith('#/q/')) { clearInterval(ticker); return; }
+    for (const el of document.querySelectorAll('.qg-left[data-until]')) el.textContent = leftText(Number(el.dataset.until));
+    if (!G().orders.some(editable)) {
+      clearInterval(ticker);
+      if (G().editing) stopEditing('خلصت دقيقة التعديل — إذا تريد تغيّر شي كلّم الكاشير');
+      render();
+    }
+  }, 1000);
+}
+function stopEditing(msg) {
+  const g = G();
+  if (!g.editing) return;
+  g.cart = g.editing.savedCart ?? [];
+  g.editing = null;
+  g.review = false;
+  if (msg) toast(msg, 'bad');
+}
+// المنيو → سطر السلة (السعر والإضافات من المنيو الحالي؛ الخادم يعيد التسعير على أي حال)
+function cartLineOf(l) {
+  const item = G().menu.items.find((i) => i.variants.some((v) => v.id === l.variantId));
+  const v = item?.variants.find((x) => x.id === l.variantId);
+  if (!v) return null;
+  const options = (G().menu.modifiers ?? []).flatMap((m) => m.options).filter((o) => l.modifierOptionIds.includes(o.id));
+  return { variantId: v.id, itemName: item.name, variantName: v.name, price: v.price, options, qty: l.qty, note: l.note ?? null };
+}
+function editFailed(e) {
+  if (e.code === 'QR_EDIT_CLOSED') stopEditing('خلصت دقيقة التعديل — إذا تريد تغيّر شي كلّم الكاشير');
+  else if (e.code === 'QR_ALREADY_DECIDED') stopEditing('الكاشير استلم طلبك قبل التعديل — إذا تريد تغيّر شي كلّمه');
+  else if (e.code === 'QR_EXPIRED') stopEditing('انتهت مهلة هذا الطلب');
+  else throw e;
+  render();
+}
+const linesOut = (cart) => cart.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.options.map((o) => o.id), note: l.note }));
 
 on({
   'qg-retry': () => { G().menu = undefined; render(); loadMenu(); },
@@ -15607,17 +15747,49 @@ on({
     if (!g.cart.length) g.review = false;
     render();
   },
+  'qg-edit': (el) => {
+    const g = G();
+    const o = g.orders.find((x) => x.id === el.dataset.id);
+    if (!o || !editable(o)) return;
+    const cart = o.lines.map(cartLineOf).filter(Boolean);
+    if (!cart.length) { toast('أصناف هذا الطلب ما عادت بالمنيو — كلّم الكاشير', 'bad'); return; }
+    g.editing = { id: o.id, note: o.note, clientId: uidv(), savedCart: g.editing ? g.editing.savedCart : g.cart };
+    g.cart = cart;
+    g.review = true;
+    render();
+  },
+  'qg-edit-stop': () => { stopEditing(); render(); },
+  'qg-cancel': (el) => busy(async () => {
+    const g = G();
+    if (g.confirmCancel !== el.dataset.id) { g.confirmCancel = el.dataset.id; render(); return; }
+    g.confirmCancel = null;
+    try {
+      await post('/api/qr/edit', { t: g.token, guestId: guestId(), orderId: el.dataset.id, clientId: uidv(), cancel: true });
+      if (g.editing?.id === el.dataset.id) stopEditing();
+      toast('انلغى طلبك، والكاشير تبلّغ', 'ok');
+    } catch (e) { editFailed(e); }
+    await loadStatus();
+  }),
   'qg-notify': () => askNotify(),
   'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
   'qg-send': (_el, _e, d) => busy(async () => {
     unlockAudio();
     const g = G();
     if (g.menu.table.takeaway && String(d.name ?? '').trim().length < 2) { toast('اكتب اسمك حتى نناديك من يجهز طلبك', 'bad'); document.getElementById('qg-name')?.focus(); return; }
+    if (g.editing) {
+      try {
+        await post('/api/qr/edit', { t: g.token, guestId: guestId(), orderId: g.editing.id, clientId: g.editing.clientId, note: d.note || null, lines: linesOut(g.cart) });
+        stopEditing();
+        toast('انحفظ التعديل، والكاشير تبلّغ', 'ok');
+      } catch (e) { editFailed(e); }
+      await loadStatus();
+      return;
+    }
     g.clientId ??= uidv();
     try {
       await post('/api/qr/order', {
         t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, note: d.note || null,
-        lines: g.cart.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.options.map((o) => o.id), note: l.note })),
+        lines: linesOut(g.cart),
       });
     } catch (e) {
       if (ERR[e.code]) { g.menu = null; g.error = e.code; render(); return; }

@@ -11,7 +11,10 @@ const MAX_PENDING_PER_GUEST = 3;
 const MAX_PENDING_PER_TABLE = 8;
 // طلب لم يقرر فيه الكاشير خلال 3 ساعات ينتهي: يخرج من صندوق الكاشير ومن حدود الطاولة والزبون
 const PENDING_TTL_MS = 3 * 3600_000;
-export const QR_STATUS = ['pending', 'accepted', 'rejected'];
+export const QR_STATUS = ['pending', 'accepted', 'rejected', 'cancelled'];
+// الزبون يعدّل أو يلغي طلبه خلال أول دقيقة (ما دام الكاشير ما قرر بعد)، مع سماح بسيط لتأخر الشبكة
+export const EDIT_WINDOW_MS = 60_000;
+const EDIT_GRACE_MS = 5_000;
 
 export function createQr(ctx) {
   const { db, now, newId, catalog, sales } = ctx;
@@ -63,12 +66,33 @@ export function createQr(ctx) {
     if (await C('qr_blocks').findOne({ guestId })) throw new AppError(403, 'QR_BLOCKED');
     if (await C('qr_orders').countDocuments({ guestId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
     if (await C('qr_orders').countDocuments({ tableId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
-    if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > MAX_LINES) throw bad('INVALID_LIST', 'lines');
+    const lines = await priceLines(body.lines);
+    // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
+    const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
+    // رقم الزبون (اختياري): يربط طلباته بعميل واحد ويجمع نقاطه
+    let guestPhone = str(body.phone, { field: 'phone', max: 20, optional: true });
+    if (guestPhone) {
+      guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
+    }
+    const doc = {
+      _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
+      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
+      lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null,
+    };
+    try { await C('qr_orders').insertOne(doc); } catch (e) {
+      if (isDup(e)) return view(await C('qr_orders').findOne({ clientId }));
+      throw e;
+    }
+    return view(doc);
+  }
 
+  async function priceLines(input) {
+    if (!Array.isArray(input) || !input.length || input.length > MAX_LINES) throw bad('INVALID_LIST', 'lines');
     const cat = await catalog.posCatalog();
     const variants = new Map(cat.items.flatMap((i) => i.variants.map((v) => [v.id, { v, item: i }])));
     const mods = new Map(cat.modifiers.map((m) => [m.id, m]));
-    const lines = body.lines.map((l, i) => {
+    return input.map((l, i) => {
       const no = String(i + 1);
       const found = variants.get(checkId(l.variantId, 'variantId'));
       if (!found) throw bad('UNKNOWN_ITEM', no);
@@ -90,29 +114,34 @@ export function createQr(ctx) {
       return { variantId: v.id, itemName: item.name, variantName: v.name, qty, modifierOptionIds: chosen.map((c) => c.id), modifiers: chosen.map((c) => c.name),
         note: str(l.note, { field: 'note', max: 120, optional: true }), unitPrice: price, total: price * qty };
     });
-    // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
-    const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
-    // رقم الزبون (اختياري): يربط طلباته بعميل واحد ويجمع نقاطه
-    let guestPhone = str(body.phone, { field: 'phone', max: 20, optional: true });
-    if (guestPhone) {
-      guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
-      if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
-    }
-    const doc = {
-      _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
-      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
-      lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', createdAt: now(), ipKey: ipKey ?? null,
-    };
-    try { await C('qr_orders').insertOne(doc); } catch (e) {
-      if (isDup(e)) return view(await C('qr_orders').findOne({ clientId }));
-      throw e;
-    }
-    return view(doc);
   }
+
+  /** الزبون يعدّل طلبه (أو يلغيه بـ cancel) خلال أول دقيقة وقبل قرار الكاشير؛ الكاشير يُبلَّغ (rev يزيد) */
+  async function edit(tableId, body = {}) {
+    await context(tableId);
+    const clientId = checkId(body.clientId, 'clientId');
+    const o = await C('qr_orders').findOne({ _id: checkId(body.orderId, 'orderId'), tableId, guestId: checkId(body.guestId, 'guestId') });
+    if (!o) throw new AppError(404, 'NOT_FOUND');
+    if (o.lastEditId === clientId) return view(o);
+    if (o.status !== 'pending') throw conflict('QR_ALREADY_DECIDED');
+    if (isStale(o)) throw conflict('QR_EXPIRED');
+    if (now().getTime() - new Date(o.createdAt).getTime() > EDIT_WINDOW_MS + EDIT_GRACE_MS) throw conflict('QR_EDIT_CLOSED');
+    const rev = o.rev ?? 1;
+    const set = body.cancel === true
+      ? { status: 'cancelled', cancelledAt: now() }
+      : await (async () => { const lines = await priceLines(body.lines); return { lines, total: lines.reduce((a, l) => a + l.total, 0), note: str(body.note, { field: 'note', max: 200, optional: true }) }; })();
+    // الشرط على الحالة والنسخة: كاشير قبل بنفس اللحظة = الطلب ما يتغير بعد القبول
+    const r = await C('qr_orders').updateOne({ _id: o._id, status: 'pending', rev: o.rev ?? null }, { $set: { ...set, rev: rev + 1, editedAt: now(), lastEditId: clientId } });
+    if (!r.matchedCount) throw conflict('QR_ALREADY_DECIDED');
+    return view(await C('qr_orders').findOne({ _id: o._id }));
+  }
+
 
   const freshSince = () => new Date(now().getTime() - PENDING_TTL_MS);
   const isStale = (o) => o.status === 'pending' && new Date(o.createdAt).getTime() < freshSince().getTime();
-  const view = ({ ipKey, guestId, ...o }) => out(isStale(o) ? { ...o, status: 'expired' } : o);
+  // editLeftMs: كم باقي للزبون يعدّل طلبه (بالملي ثانية حسب ساعة الخادم، لا ساعة التلفون)
+  const editLeft = (o) => (o.status === 'pending' ? Math.max(0, new Date(o.createdAt).getTime() + EDIT_WINDOW_MS - now().getTime()) : 0);
+  const view = ({ ipKey, guestId, lastEditId, ...o }) => out(isStale(o) ? { ...o, status: 'expired', editLeftMs: 0 } : { ...o, rev: o.rev ?? 1, editLeftMs: editLeft(o) });
 
   /** حالة طلبات الزبون على هذه الطاولة اليوم (ليعرف هل قُبل طلبه) */
   /** بطاقة ولاء الزبون على صفحة الطلب: إن كان جهازه مربوطاً بعميل (بعد أول طلب مقبول) */
@@ -141,10 +170,12 @@ export function createQr(ctx) {
   async function pending(actor) {
     requirePerm(actor, 'pos.sell');
     const rows = await C('qr_orders').find({ status: 'pending', createdAt: { $gte: freshSince() } }).sort({ createdAt: 1 }).limit(50).toArray();
-    return rows.map((o) => ({ ...view(o), guest: o.guestId.slice(0, 6) }));
+    // طلبات ألغاها الزبون بآخر 10 دقائق: حتى يتبلّغ الكاشير (تظهر مشطوبة، لا تُقبل)
+    const gone = await C('qr_orders').find({ status: 'cancelled', cancelledAt: { $gte: new Date(now().getTime() - 10 * 60_000) } }).sort({ cancelledAt: -1 }).limit(20).toArray();
+    return [...rows, ...gone].map((o) => ({ ...view(o), guest: o.guestId.slice(0, 6) }));
   }
 
-  async function decide(actor, orderId, accept, reason) {
+  async function decide(actor, orderId, accept, reason, rev) {
     requirePerm(actor, 'pos.sell');
     const id = checkId(orderId);
     const settings = await getSettings(db);
@@ -153,9 +184,13 @@ export function createQr(ctx) {
         prep: { status: settings.features?.kds ? 'new' : 'served', updatedAt: now() } }
       : { status: 'rejected', decidedAt: now(), decidedBy: actor.name, reason: str(reason, { field: 'reason', max: 120, optional: true }) };
     // القرار مرة واحدة: كاشيران يضغطان معاً لا يقبلان الطلب مرتين
-    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending', createdAt: { $gte: freshSince() } }, { $set: set });
+    // rev: نسخة الطلب اللي شافها الكاشير؛ الزبون عدّله بعدها = يراجعه أولاً (QR_CHANGED)
+    const seen = rev == null ? {} : { $or: [{ rev: int(rev, { field: 'rev', min: 1 }) }, ...(Number(rev) === 1 ? [{ rev: null }] : [])] };
+    const r = await C('qr_orders').updateOne({ _id: id, status: 'pending', createdAt: { $gte: freshSince() }, ...seen }, { $set: set });
     if (!r.matchedCount) {
       const cur = await C('qr_orders').findOne({ _id: id });
+      if (cur?.status === 'cancelled') throw conflict('QR_CANCELLED');
+      if (cur?.status === 'pending' && !isStale(cur) && rev != null) throw conflict('QR_CHANGED');
       throw conflict(cur && isStale(cur) ? 'QR_EXPIRED' : 'QR_ALREADY_DECIDED');
     }
     let o = await C('qr_orders').findOne({ _id: id });
@@ -261,5 +296,5 @@ export function createQr(ctx) {
     }));
   }
 
-  return { info, menu, submit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
+  return { info, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
 }

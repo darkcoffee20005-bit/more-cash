@@ -172,6 +172,54 @@ test('الطلب المعلّق ينتهي بعد 3 ساعات: يخرج من ص
   assert.equal((await ok('pos', 'GET', '/api/pos/qr')).length, 1);
 });
 
+test('الزبون يعدّل أو يلغي طلبه خلال أول دقيقة فقط وقبل القبول، والكاشير يتبلّغ ولا يقبل نسخة قديمة', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const items = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items;
+  const water = items.find((i) => i.name === 'ماء').variants[0];
+  const send = (g = 'g-1') => call('g', 'POST', '/api/qr/order', { t: t1, guestId: g, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }] });
+  const edit = (body, g = 'g-1') => call('g', 'POST', '/api/qr/edit', { t: t1, guestId: g, clientId: crypto.randomUUID(), ...body });
+
+  const o = (await send()).body;
+  assert.equal(o.rev, 1);
+  assert.ok(o.editLeftMs > 55_000 && o.editLeftMs <= 60_000, `مهلة التعديل ${o.editLeftMs}`);
+  assert.equal(o.lastEditId, undefined);
+  assert.equal((await edit({ orderId: o.id, lines: [{ variantId: water.id, qty: 2 }] }, 'g-other')).body.error, 'NOT_FOUND', 'جهاز ثاني ما يعدّل طلب غيره');
+  const cid = crypto.randomUUID();
+  const e1 = await call('g', 'POST', '/api/qr/edit', { t: t1, guestId: 'g-1', clientId: cid, orderId: o.id, note: 'بارد', lines: [{ variantId: water.id, qty: 3 }] });
+  assert.equal(e1.status, 200, JSON.stringify(e1.body));
+  assert.equal(e1.body.total, water.price * 3, 'يُسعَّر من الخادم');
+  assert.equal(e1.body.rev, 2);
+  assert.equal(e1.body.note, 'بارد');
+  const again = await call('g', 'POST', '/api/qr/edit', { t: t1, guestId: 'g-1', clientId: cid, orderId: o.id, lines: [{ variantId: water.id, qty: 9 }] });
+  assert.equal(again.body.rev, 2, 'نفس clientId ما يتكرر');
+
+  // الكاشير شاف النسخة القديمة: ما يقبلها
+  const inbox = await ok('pos', 'GET', '/api/pos/qr');
+  assert.equal(inbox[0].rev, 2, 'الكاشير يشوف إنه معدّل');
+  assert.equal((await call('pos', 'POST', `/api/pos/qr/${o.id}/accept`, { rev: 1 })).body.error, 'QR_CHANGED');
+  await ok('pos', 'POST', `/api/pos/qr/${o.id}/accept`, { rev: 2 });
+  const ticket = (await ok('pos', 'GET', '/api/tickets')).find((t) => t.tableId === 't1');
+  assert.equal(ticket.lines[0].qty, 3, 'التذكرة بالطلب المعدّل');
+  assert.equal((await edit({ orderId: o.id, lines: [{ variantId: water.id, qty: 1 }] })).body.error, 'QR_ALREADY_DECIDED', 'بعد القبول ما يتعدّل');
+
+  // بعد الدقيقة: لا تعديل ولا إلغاء
+  const o2 = (await send()).body;
+  await db.collection('qr_orders').updateOne({ _id: o2.id }, { $set: { createdAt: new Date(Date.now() - 70_000) } });
+  assert.equal((await edit({ orderId: o2.id, cancel: true })).body.error, 'QR_EDIT_CLOSED');
+  assert.equal((await call('g', 'GET', '/api/qr/status', null, { t: t1, g: 'g-1' })).body.find((x) => x.id === o2.id).editLeftMs, 0);
+
+  // الإلغاء: يطلع من الانتظار، الكاشير يشوفه ملغى ولا يقبله، والحدود تتحرر
+  const o3 = (await send()).body;
+  assert.equal((await edit({ orderId: o3.id, cancel: true })).body.status, 'cancelled');
+  const box = await ok('pos', 'GET', '/api/pos/qr');
+  assert.equal(box.find((x) => x.id === o3.id).status, 'cancelled', 'الكاشير يتبلّغ بالإلغاء');
+  assert.equal(box.filter((x) => x.status === 'pending').length, 1);
+  assert.equal((await call('pos', 'POST', `/api/pos/qr/${o3.id}/accept`, { rev: 1 })).body.error, 'QR_CANCELLED');
+  assert.equal((await call('g', 'GET', '/api/qr/status', null, { t: t1, g: 'g-1' })).body.find((x) => x.id === o3.id).status, 'cancelled');
+});
+
 test('كل من يطلب من تلفونه يصير عميلاً: بالرقم أو بجهازه، بلا تكرار، والتذكرة والنقاط له، والمرفوض لا يُحفظ', async () => {
   const { db, call, ok } = await setup();
   await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true }, loyalty: { enabled: true, rateBp: 1000, welcomePoints: 500 } });
