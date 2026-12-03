@@ -115,6 +115,13 @@ export function createQr(ctx) {
   const view = ({ ipKey, guestId, ...o }) => out(isStale(o) ? { ...o, status: 'expired' } : o);
 
   /** حالة طلبات الزبون على هذه الطاولة اليوم (ليعرف هل قُبل طلبه) */
+  /** بطاقة ولاء الزبون على صفحة الطلب: إن كان جهازه مربوطاً بعميل (بعد أول طلب مقبول) */
+  async function guestCard(tableId, guestId) {
+    await context(tableId);
+    const c = await C('customers').findOne({ guestKey: checkId(guestId, 'guestId') }, { projection: { _id: 1 } });
+    return c ? sales.customerCard(c._id) : null;
+  }
+
   async function guestOrders(tableId, guestId) {
     await context(tableId);
     const since = new Date(now().getTime() - 12 * 3600_000);
@@ -243,5 +250,5 @@ export function createQr(ctx) {
     }));
   }
 
-  return { info, menu, submit, guestOrders, pending, decide, block, blocks, unblock, kitchen };
+  return { info, menu, submit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
 }

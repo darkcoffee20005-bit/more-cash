@@ -1,7 +1,7 @@
 // الوضع الليلي: اختيار الموظف على هذا الجهاز (localStorage)، والافتراضي فاتح.
 // الموقع وصفحات الزبون (طلب الطاولة #/q والبيجر #/p) فاتحة دائماً.
 const KEY = 'mc_theme';
-const PUBLIC = new Set(['q', 'p', 'site', 'book']);
+const PUBLIC = new Set(['q', 'p', 'c', 'site', 'book']);
 
 export function userTheme() {
   try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }

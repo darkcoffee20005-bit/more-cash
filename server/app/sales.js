@@ -7,7 +7,7 @@
 //    حتى تكتمل؛ أي إيصال بقي معلقاً (انقطاع كهرباء) يُستكمل عند تشغيل الخادم.
 import { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } from '../../shared/calc.js';
 import { MoneyError } from '../../shared/money.js';
-import { earnPoints, loyaltyOf, nearBirthday } from '../../shared/loyalty.js';
+import { earnPoints, loyaltyOf, nearBirthday, nextTier, tierOf } from '../../shared/loyalty.js';
 import { WALLET_TYPE } from './wallet.js';
 import { BASIC } from './plans.js';
 import { can } from '../../shared/perms.js';
@@ -747,6 +747,47 @@ export function createSales(ctx) {
     }
   }
 
+  /**
+   * «بطاقتي»: ما يراه الزبون على هاتفه (صفحة الطلب، البيجر، رابط البطاقة). بلا هاتفه الكامل ولا سجل مشترياته.
+   * المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه (1 نقطة = 1 د.ع: طلبه المعتاد أو أغلى صنف تكفيه)،
+   * رصيد المحفظة، هدية عيد الميلاد القريبة، والعروض (كوبونات المقهى المعلّمة «تظهر للزبائن»).
+   */
+  async function customerCard(customerId) {
+    const c = await C('customers').findOne({ _id: customerId });
+    if (!c) return null;
+    const settings = planSettings(await getSettings(db));
+    const L = loyaltyOf(settings);
+    const tz = settings.tzOffsetMin ?? 180;
+    const today = new Date(now().getTime() + tz * 60000).toISOString().slice(0, 10);
+    let reward = null;
+    if (L.enabled) {
+      // الأصناف المتاحة للبيع وأسعارها (أصغر حجم)، وطلبه المعتاد أولاً
+      const items = await C('items').find({ forSale: { $ne: false }, active: { $ne: false } }).project({ name: 1 }).toArray();
+      const variants = await C('variants').find({ itemId: { $in: items.map((i) => i._id) }, active: { $ne: false } }).project({ itemId: 1, name: 1, price: 1 }).toArray();
+      const byItem = new Map(items.map((i) => [i._id, i.name]));
+      const priced = variants.filter((v) => v.price > 0).map((v) => ({ variantId: v._id, name: [byItem.get(v.itemId), v.name].filter(Boolean).join(' '), price: v.price }));
+      const usual = usualOrder(await C('receipts').find({ customerId: c._id, type: 'sale' }).sort({ createdAt: -1 }).limit(50).toArray());
+      const fav = usual.map((u) => priced.find((p) => p.variantId === u.variantId)).find(Boolean);
+      const target = fav ?? priced.filter((p) => p.price <= Math.max(c.points, 0)).sort((a, b) => b.price - a.price)[0] ?? priced.sort((a, b) => a.price - b.price)[0];
+      if (target) reward = c.points >= target.price ? { free: true, name: target.name, price: target.price } : { free: false, name: target.name, price: target.price, remaining: target.price - c.points };
+    }
+    const tier = L.enabled ? tierOf(c.totalSpent ?? 0, L.tiers) : null;
+    const next = L.enabled ? nextTier(c.totalSpent ?? 0, L.tiers) : null;
+    const coupons = await C('coupons').find({ active: true, showToCustomers: true }).limit(20).toArray();
+    const used = new Set((await C('coupon_uses').find({ customerId: c._id }).project({ couponId: 1 }).toArray()).map((u) => u.couponId));
+    const offers = coupons.filter((x) => (!x.expiresAt || new Date(x.expiresAt) > now()) && (x.maxUses === null || x.uses < x.maxUses) && !(x.oncePerCustomer && used.has(x._id)))
+      .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
+    return {
+      shop: settings.name, name: c.name, loyalty: L.enabled,
+      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp } : null,
+      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp } : null,
+      points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
+      birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
+        ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
+      offers: ctx.plan === 'basic' ? [] : offers,
+    };
+  }
+
   /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
   async function createGuestCustomer({ name, phone = null, guestKey }) {
     const welcome = loyaltyOf(planSettings(await getSettings(db)));
@@ -793,6 +834,6 @@ export function createSales(ctx) {
 
   return {
     createSale, refund, recoverPending, getReceipt, listReceipts, kdsList, kdsAdvance, kdsUrgent,
-    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, createGuestCustomer, getCustomer, AppError,
+    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, createGuestCustomer, customerCard, getCustomer, AppError,
   };
 }

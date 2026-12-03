@@ -6,6 +6,7 @@ import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark } from '../brand.js';
 import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
+import { loyaltyCard } from '../card.js';
 import { itemEmoji } from '../emoji.js';
 import { busy, on, render, state, toast } from '../ui.js';
 
@@ -85,7 +86,10 @@ async function loadStatus() {
   const g = G();
   if (!g.menu) return;
   const before = new Map((g.orders ?? []).map((o) => [o.id, o.prep?.status]));
-  g.orders = await get('/api/qr/status', { t: g.token, g: guestId() });
+  // بطاقة الولاء (بعد أول طلب مقبول يصير الجهاز عميلاً): مع كل تحديث، وفشلها لا يوقف الطلبات
+  const [orders, me] = await Promise.all([get('/api/qr/status', { t: g.token, g: guestId() }), get('/api/qr/me', { t: g.token, g: guestId() }).catch(() => null)]);
+  g.orders = orders;
+  if (me) g.card = me.card;
   // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
   for (const o of g.orders) {
     if (o.status === 'accepted' && o.prep?.status === 'ready' && before.has(o.id) && before.get(o.id) !== 'ready') notifyReady(o);
@@ -177,6 +181,7 @@ export function guestView() {
     ${g.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
       <h2>طلبك جاهز!</h2><p class="qg-ready-no">Q${g.ready.number}</p><p>${g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه'}</p>
       <button class="qg-btn" data-action="qg-ready-ok">تمام</button></div></div>` : ''}
+    ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
     <nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>
     <main class="qg-menu">${cats.map((c) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span></h2>
       <div class="qg-grid">${m.items.filter((i) => i.categoryId === c.id).map(row).join('')}</div></section>`).join('')}

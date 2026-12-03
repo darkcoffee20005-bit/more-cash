@@ -16,6 +16,7 @@ import * as subscription from './views/subscription.js';
 import * as site from './views/site.js';
 import * as qrGuest from './views/qr-guest.js';
 import * as pager from './views/pager.js';
+import * as cardPage from './views/cardpage.js';
 import { applyTheme, isDark, setUserTheme } from './theme.js';
 import * as menuImport from './views/menu-import.js';
 import { lockTag, lockedView, locked } from './plan.js';
@@ -51,6 +52,7 @@ export async function navigate() {
   if (route === 'platform') { state.modal = null; render(); return platform.enterPlatform(); }
   if (route === 'q') { state.modal = null; render(); return qrGuest.enterGuest(sub); } // زبون يطلب من طاولته (رمز QR)
   if (route === 'p') { state.modal = null; render(); return pager.enterPager(sub); } // «البيجر»: الزبون يتابع طلبه
+  if (route === 'c') { state.modal = null; render(); return cardPage.enterCard(sub); } // «بطاقتي»: بطاقة ولاء الزبون
   if (route === 'site' || (route === 'book' && state.shop)) { state.modal = null; return render(); } // الموقع وصفحة الحجز من أي جهاز (معاينة من لوحة المزوّد)
   if (!state.employee) { state.authPage = route; state.modal = null; return render(); }
   const name = route || defaultRoute();
@@ -79,6 +81,7 @@ export const views = {
     if (parseHash().route === 'platform') return platform.platformView(s);
     if (parseHash().route === 'q') return qrGuest.guestView(s);
     if (parseHash().route === 'p') return pager.pagerView(s);
+    if (parseHash().route === 'c') return cardPage.cardView(s);
     if (parseHash().route === 'site') return site.siteView(s);
     if (parseHash().route === 'book' && s.shop) return site.bookView(s);
     if (s.shop?.disabled) return account.disabledView(s);
@@ -232,7 +235,7 @@ export async function boot() {
     state.shop = s.shop;
     state.authPage = parseHash().route;
     state.ready = true;
-    if (['platform', 'q', 'p'].includes(parseHash().route)) await navigate();
+    if (['platform', 'q', 'p', 'c'].includes(parseHash().route)) await navigate();
     else if (s.employee) await loadSession(s.employee);
     else render();
   } catch (e) {

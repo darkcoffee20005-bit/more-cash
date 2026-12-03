@@ -37,6 +37,8 @@ export function createWallet(ctx) {
       minTotal: int(input.minTotal ?? 0, { field: 'minTotal', max: 100_000_000 }),
       maxUses: input.maxUses === null || input.maxUses === '' || input.maxUses === undefined ? null : int(input.maxUses, { field: 'maxUses', min: 1, max: 1_000_000 }),
       oncePerCustomer: input.oncePerCustomer === true,
+      // يظهر في «بطاقتي» عند الزبائن (عرض عام)؛ بدونه الرمز خاص يُرسل لمن تريد
+      showToCustomers: input.showToCustomers === true,
       active: input.active !== false, updatedAt: now(),
     };
     try {

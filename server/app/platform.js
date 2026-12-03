@@ -134,6 +134,14 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
     return d;
   }
 
+  /** بطاقة ولاء زبون لمسار عام: بخطة المقهى الحالية (الأساسي بلا نقاط ولا عروض) */
+  async function cardFor(tenantId, customerId) {
+    const owner = await db.collection('accounts').findOne({ $or: [{ tenantId }, { branches: tenantId }] }, { projection: { email: 1, sub: 1, createdAt: 1 } });
+    const app = await appFor(tenantId);
+    app.ctx.plan = subs.stateOf(owner).plan;
+    return app.ctx.services.sales.customerCard(customerId);
+  }
+
   async function shopInfo(tenantId) {
     const t = await db.collection('tenants').findOne({ _id: tenantId });
     if (!t) return null;
@@ -260,6 +268,14 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
 
       // «البيجر»: الزبون يمسح رمز طلبه من شاشة الكاشير ويتابعه من أي مكان، بلا تطبيق ولا حساب.
       // الرابط لا يُخمَّن (24 حرفاً)، يعرض رقم الطلب ومرحلة تحضيره فقط، وينتهي بعد 12 ساعة.
+      // «بطاقتي»: رابط دائم لبطاقة ولاء الزبون يرسله المقهى بواتساب (لا يُخمَّن)
+      if (key === 'GET /api/card') {
+        const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('card_links').findOne({ _id: req.query.t }) : null;
+        if (!link || await isDisabled(link.tenantId)) throw new AppError(404, 'CARD_NOT_FOUND');
+        const card = await cardFor(link.tenantId, link.customerId);
+        if (!card) throw new AppError(404, 'CARD_NOT_FOUND');
+        return { status: 200, body: card };
+      }
       if (key === 'GET /api/pager') {
         const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('pager_links').findOne({ _id: req.query.t }) : null;
         if (!link || now() - new Date(link.createdAt) > PAGER_TTL_MS) throw new AppError(404, 'PAGER_EXPIRED');
@@ -271,6 +287,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         return { status: 200, body: {
           shop: shop?.name ?? '', number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
           readyAt: r.prep?.status === 'ready' ? r.prep.updatedAt : null, items: r.lines.reduce((a, l) => a + l.qty, 0),
+          card: r.customerId ? await cardFor(link.tenantId, r.customerId).catch(() => null) : null,
         } };
       }
 
@@ -289,6 +306,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
         if (key === 'POST /api/qr/order') return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key }) };
         if (key === 'GET /api/qr/status') return { status: 200, body: await svc.guestOrders(link.tableId, q.g) };
+        if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g) } }; }
         return { status: 404, body: { error: 'NOT_FOUND' } };
       }
 
@@ -338,6 +356,23 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         const acc = await db.collection('accounts').findOne({ _id: device.accountId }, { projection: { email: 1, name: 1, createdAt: 1 } });
         return { status: 200, body: { email: acc?.email ?? null, name: acc?.name ?? null } };
       }
+      // «بطاقتي»: رابط بطاقة ولاء لعميل (من صفحة العملاء، يُرسل له بواتساب)، رابط واحد دائم لكل عميل
+      const cardM = /^\/api\/customers\/([A-Za-z0-9_-]{1,64})\/card-link$/.exec(req.path);
+      if (req.method === 'POST' && cardM) {
+        const actor = await app.ctx.services.auth.resolve(req.token);
+        if (!actor || !can(actor.role, 'customers.manage')) throw new AppError(403, 'FORBIDDEN', 'customers.manage');
+        const c = await db.collection('customers').findOne({ tenantId: device.tenantId, _id: cardM[1] }, { projection: { _id: 1 } });
+        if (!c) throw new AppError(404, 'NOT_FOUND');
+        const prev = await db.collection('card_links').findOne({ tenantId: device.tenantId, customerId: c._id });
+        if (prev) return { status: 200, body: { token: prev._id } };
+        const doc = { _id: randomToken(18), tenantId: device.tenantId, customerId: c._id, createdAt: now() };
+        try { await db.collection('card_links').insertOne(doc); } catch (e) {
+          if (!isDup(e)) throw e;
+          return { status: 200, body: { token: (await db.collection('card_links').findOne({ tenantId: device.tenantId, customerId: c._id }))._id } };
+        }
+        return { status: 200, body: { token: doc._id } };
+      }
+
       // «البيجر»: رابط متابعة لطلب دُفع (من شاشة «تم الدفع»)، مرة واحدة لكل إيصال، مجاني في كل النسخ
       const pagerM = /^\/api\/pos\/pager\/([A-Za-z0-9_-]{1,64})$/.exec(req.path);
       if (req.method === 'POST' && pagerM) {

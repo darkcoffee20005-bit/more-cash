@@ -242,6 +242,7 @@ export const modals = {
           ${field('شحن', '<input name="amount" id="cf-topup" inputmode="numeric" placeholder="10,000" style="width:120px">')}
           <select name="method" id="cf-topup-method" aria-label="طريقة الشحن" style="width:auto"><option value="cash">نقد (للدرج)</option><option value="other">تحويل</option></select>
           <button class="btn" type="submit" ${s.busy ? 'disabled' : ''}>${icon('plus', 'sm')} شحن</button></form>`}</div>` : ''}
+      ${c.id ? `<div class="row wrap"><button class="btn sm" data-action="cust-card">${icon('star', 'sm')} أرسل بطاقته بواتساب</button><span class="muted small">رابط يشوف بيه نقاطه ومستواه ورصيده وعروضك</span></div>` : ''}
       ${c.usual?.length ? `<p class="small" style="margin:0"><b>طلبه المعتاد:</b> ${c.usual.map((u) => `${esc(u.itemName)}${u.variantName ? ` ${esc(u.variantName)}` : ''} ×${u.times}`).join('، ')}</p>` : ''}
       ${c.receipts ? `<h3>آخر الإيصالات</h3><div class="table-wrap"><table><tbody>${c.receipts.map((r) => `<tr><td class="num">#${r.number}</td><td class="muted small">${dateTime(r.createdAt, s.settings?.tzOffsetMin)}</td><td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`).join('') || '<tr><td class="muted">لا إيصالات</td></tr>'}</tbody></table></div>` : ''}` });
   },
@@ -350,6 +351,15 @@ on({
     v.timer = setTimeout(() => loadCustomers().catch(fail), 250);
   },
   'customer-new': () => openModal({ type: 'customer-form', customer: null }),
+  'cust-card': () => busy(async () => {
+    const c = state.modal.customer;
+    const { token } = await post(`/api/customers/${c.id}/card-link`, {});
+    const url = `${location.origin}/#/c/${token}`;
+    const msg = `هلا ${c.name}، هذي بطاقتك في ${state.settings?.name ?? 'مقهانا'} ☕ تشوف بيها نقاطك ومستواك ورصيدك والعروض: ${url}`;
+    const n = String(c.phone ?? '').replace(/\D/g, '').replace(/^0/, '964');
+    if (n.length >= 10) window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    else { try { await navigator.clipboard.writeText(url); toast('نُسخ رابط البطاقة (ما عنده رقم)', 'ok'); } catch { toast(url); } }
+  }),
   'cust-topup': (_el, _e, data) => busy(async () => {
     const c = state.modal.customer;
     const amount = parseAmount(data.amount);

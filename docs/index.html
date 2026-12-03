@@ -1510,6 +1510,35 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .paper80 { background: #fff; color: #000; }
 }
 
+/* «بطاقتي»: بطاقة ولاء الزبون على هاتفه */
+.lc { width: 100%; background: #fff; border-radius: 24px; padding: 16px; box-shadow: 0 14px 36px rgb(18 48 45 / 10%); display: flex; flex-direction: column; gap: 12px; text-align: start; color: #183336; }
+.lc header { display: flex; align-items: center; gap: 10px; }
+.lc header > span { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); flex: none; }
+.lc header div { display: flex; flex-direction: column; } .lc header small { color: #6b7a73; }
+.lc-label { color: #6b7a73; font-size: .82rem; }
+.lc-points { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #073c3c, #0b5960); color: #fff; }
+.lc-points > div { display: flex; flex-direction: column; } .lc-points .lc-label, .lc-points small { color: #b9cfca; }
+.lc-big { font-family: var(--font-display); font-size: 2rem; font-weight: 800; line-height: 1.1; color: #dfe9a6; }
+.lc-tier { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / 12%); color: #dfe9a6; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.lc-reward { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 16px; background: #f6f3ea; }
+.lc-reward > svg { width: 22px; height: 22px; color: #687b1b; flex: none; }
+.lc-reward > div { flex: 1; display: flex; flex-direction: column; min-width: 0; } .lc-reward span { color: #55665f; font-size: .85rem; }
+.lc-reward.free { background: linear-gradient(100deg, #eef6d4, #fff); border: 1.5px solid #b9c955; }
+.lc-reward.free b { color: #3f4d0f; }
+.lc-reward.bday { background: #fdf2e2; } .lc-reward.bday > svg { color: #b8893c; }
+.lc-bar { flex-basis: 100%; height: 8px; border-radius: 99px; background: #e6e1d3; overflow: hidden; display: block; }
+.lc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--olive-grad); }
+.lc-next { display: flex; align-items: center; gap: 6px; margin: 0; color: #55665f; font-size: .88rem; }
+.lc-wallet { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 16px; border: 1px solid #e6e1d3; }
+.lc-wallet span { flex: 1; color: #55665f; } .lc-wallet b { font-family: var(--font-display); font-size: 1.15rem; }
+.lc-offers { display: flex; flex-direction: column; gap: 8px; }
+.lc-offer { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed #b9c955; background: #f8fbec; }
+.lc-offer > div { flex: 1; display: flex; flex-direction: column; min-width: 0; } .lc-offer small { color: #6b7a73; }
+.lc-code { font-family: var(--font-display); font-weight: 800; letter-spacing: .08em; color: #4f5e10; background: #fff; border-radius: 10px; padding: 4px 10px; }
+.lc.compact .lc-big { font-size: 1.6rem; }
+.qg-card-wrap { padding: 0 16px 10px; }
+.cp-wrap { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -1939,6 +1968,7 @@ async function ensureIndexes(db) {
     ix('qr_links', { tenantId: 1, tableId: 1 }, { unique: true, name: 'uniq_table' }),
     ix('qr_links', { token: 1 }, { name: 'by_token' }),
     ix('pager_links', { tenantId: 1, receiptId: 1 }, { unique: true, name: 'uniq_receipt' }),
+    ix('card_links', { tenantId: 1, customerId: 1 }, { unique: true, name: 'uniq_customer' }),
     ix('pager_links', { createdAt: 1 }, { expireAfterSeconds: 2 * 86400, name: 'ttl' }),
     // ---- بيانات كل مقهى
     ix('receipts', t({ number: 1 }), { unique: true, name: 'uniq_number' }),
@@ -5061,6 +5091,8 @@ function createWallet(ctx) {
       minTotal: int(input.minTotal ?? 0, { field: 'minTotal', max: 100_000_000 }),
       maxUses: input.maxUses === null || input.maxUses === '' || input.maxUses === undefined ? null : int(input.maxUses, { field: 'maxUses', min: 1, max: 1_000_000 }),
       oncePerCustomer: input.oncePerCustomer === true,
+      // يظهر في «بطاقتي» عند الزبائن (عرض عام)؛ بدونه الرمز خاص يُرسل لمن تريد
+      showToCustomers: input.showToCustomers === true,
       active: input.active !== false, updatedAt: now(),
     };
     try {
@@ -5188,7 +5220,7 @@ return { WALLET_TYPE, normCode, createWallet };
 const __m_server_app_sales_js = await (async () => {
 const { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } = __m_shared_calc_js;
 const { MoneyError } = __m_shared_money_js;
-const { earnPoints, loyaltyOf, nearBirthday } = __m_shared_loyalty_js;
+const { earnPoints, loyaltyOf, nearBirthday, nextTier, tierOf } = __m_shared_loyalty_js;
 const { WALLET_TYPE } = __m_server_app_wallet_js;
 const { BASIC } = __m_server_app_plans_js;
 const { can } = __m_shared_perms_js;
@@ -5942,6 +5974,47 @@ function createSales(ctx) {
     }
   }
 
+  /**
+   * «بطاقتي»: ما يراه الزبون على هاتفه (صفحة الطلب، البيجر، رابط البطاقة). بلا هاتفه الكامل ولا سجل مشترياته.
+   * المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه (1 نقطة = 1 د.ع: طلبه المعتاد أو أغلى صنف تكفيه)،
+   * رصيد المحفظة، هدية عيد الميلاد القريبة، والعروض (كوبونات المقهى المعلّمة «تظهر للزبائن»).
+   */
+  async function customerCard(customerId) {
+    const c = await C('customers').findOne({ _id: customerId });
+    if (!c) return null;
+    const settings = planSettings(await getSettings(db));
+    const L = loyaltyOf(settings);
+    const tz = settings.tzOffsetMin ?? 180;
+    const today = new Date(now().getTime() + tz * 60000).toISOString().slice(0, 10);
+    let reward = null;
+    if (L.enabled) {
+      // الأصناف المتاحة للبيع وأسعارها (أصغر حجم)، وطلبه المعتاد أولاً
+      const items = await C('items').find({ forSale: { $ne: false }, active: { $ne: false } }).project({ name: 1 }).toArray();
+      const variants = await C('variants').find({ itemId: { $in: items.map((i) => i._id) }, active: { $ne: false } }).project({ itemId: 1, name: 1, price: 1 }).toArray();
+      const byItem = new Map(items.map((i) => [i._id, i.name]));
+      const priced = variants.filter((v) => v.price > 0).map((v) => ({ variantId: v._id, name: [byItem.get(v.itemId), v.name].filter(Boolean).join(' '), price: v.price }));
+      const usual = usualOrder(await C('receipts').find({ customerId: c._id, type: 'sale' }).sort({ createdAt: -1 }).limit(50).toArray());
+      const fav = usual.map((u) => priced.find((p) => p.variantId === u.variantId)).find(Boolean);
+      const target = fav ?? priced.filter((p) => p.price <= Math.max(c.points, 0)).sort((a, b) => b.price - a.price)[0] ?? priced.sort((a, b) => a.price - b.price)[0];
+      if (target) reward = c.points >= target.price ? { free: true, name: target.name, price: target.price } : { free: false, name: target.name, price: target.price, remaining: target.price - c.points };
+    }
+    const tier = L.enabled ? tierOf(c.totalSpent ?? 0, L.tiers) : null;
+    const next = L.enabled ? nextTier(c.totalSpent ?? 0, L.tiers) : null;
+    const coupons = await C('coupons').find({ active: true, showToCustomers: true }).limit(20).toArray();
+    const used = new Set((await C('coupon_uses').find({ customerId: c._id }).project({ couponId: 1 }).toArray()).map((u) => u.couponId));
+    const offers = coupons.filter((x) => (!x.expiresAt || new Date(x.expiresAt) > now()) && (x.maxUses === null || x.uses < x.maxUses) && !(x.oncePerCustomer && used.has(x._id)))
+      .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
+    return {
+      shop: settings.name, name: c.name, loyalty: L.enabled,
+      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp } : null,
+      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp } : null,
+      points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
+      birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
+        ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
+      offers: ctx.plan === 'basic' ? [] : offers,
+    };
+  }
+
   /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
   async function createGuestCustomer({ name, phone = null, guestKey }) {
     const welcome = loyaltyOf(planSettings(await getSettings(db)));
@@ -5988,7 +6061,7 @@ function createSales(ctx) {
 
   return {
     createSale, refund, recoverPending, getReceipt, listReceipts, kdsList, kdsAdvance, kdsUrgent,
-    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, createGuestCustomer, getCustomer, AppError,
+    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, createGuestCustomer, customerCard, getCustomer, AppError,
   };
 }
 
@@ -6264,6 +6337,13 @@ function createQr(ctx) {
   const view = ({ ipKey, guestId, ...o }) => out(isStale(o) ? { ...o, status: 'expired' } : o);
 
   /** حالة طلبات الزبون على هذه الطاولة اليوم (ليعرف هل قُبل طلبه) */
+  /** بطاقة ولاء الزبون على صفحة الطلب: إن كان جهازه مربوطاً بعميل (بعد أول طلب مقبول) */
+  async function guestCard(tableId, guestId) {
+    await context(tableId);
+    const c = await C('customers').findOne({ guestKey: checkId(guestId, 'guestId') }, { projection: { _id: 1 } });
+    return c ? sales.customerCard(c._id) : null;
+  }
+
   async function guestOrders(tableId, guestId) {
     await context(tableId);
     const since = new Date(now().getTime() - 12 * 3600_000);
@@ -6392,7 +6472,7 @@ function createQr(ctx) {
     }));
   }
 
-  return { info, menu, submit, guestOrders, pending, decide, block, blocks, unblock, kitchen };
+  return { info, menu, submit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
 }
 
 return { QR_STATUS, createQr };
@@ -6884,7 +6964,7 @@ function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admin
   // ---------------------------------------------------------------- حذف مقهى نهائياً
   // للحسابات التجريبية والمهجورة. شروط الأمان: الحظر أولاً، وكتابة اسم المقهى كما هو، ولا يُحذف حساب مزوّد.
   // حذف المقهى الرئيسي يحذف الحساب وكل فروعه؛ حذف فرع يحذف الفرع فقط.
-  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'pager_links', 'menu_imports', 'sub_requests'])];
+  const TENANT_DATA = [...new Set([...BACKUP, 'devices', 'sessions', 'qr_links', 'pager_links', 'card_links', 'menu_imports', 'sub_requests'])];
   async function deleteShop(tenantId, body, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });
@@ -7795,6 +7875,14 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
     return d;
   }
 
+  /** بطاقة ولاء زبون لمسار عام: بخطة المقهى الحالية (الأساسي بلا نقاط ولا عروض) */
+  async function cardFor(tenantId, customerId) {
+    const owner = await db.collection('accounts').findOne({ $or: [{ tenantId }, { branches: tenantId }] }, { projection: { email: 1, sub: 1, createdAt: 1 } });
+    const app = await appFor(tenantId);
+    app.ctx.plan = subs.stateOf(owner).plan;
+    return app.ctx.services.sales.customerCard(customerId);
+  }
+
   async function shopInfo(tenantId) {
     const t = await db.collection('tenants').findOne({ _id: tenantId });
     if (!t) return null;
@@ -7921,6 +8009,14 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
 
       // «البيجر»: الزبون يمسح رمز طلبه من شاشة الكاشير ويتابعه من أي مكان، بلا تطبيق ولا حساب.
       // الرابط لا يُخمَّن (24 حرفاً)، يعرض رقم الطلب ومرحلة تحضيره فقط، وينتهي بعد 12 ساعة.
+      // «بطاقتي»: رابط دائم لبطاقة ولاء الزبون يرسله المقهى بواتساب (لا يُخمَّن)
+      if (key === 'GET /api/card') {
+        const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('card_links').findOne({ _id: req.query.t }) : null;
+        if (!link || await isDisabled(link.tenantId)) throw new AppError(404, 'CARD_NOT_FOUND');
+        const card = await cardFor(link.tenantId, link.customerId);
+        if (!card) throw new AppError(404, 'CARD_NOT_FOUND');
+        return { status: 200, body: card };
+      }
       if (key === 'GET /api/pager') {
         const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('pager_links').findOne({ _id: req.query.t }) : null;
         if (!link || now() - new Date(link.createdAt) > PAGER_TTL_MS) throw new AppError(404, 'PAGER_EXPIRED');
@@ -7932,6 +8028,7 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
         return { status: 200, body: {
           shop: shop?.name ?? '', number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
           readyAt: r.prep?.status === 'ready' ? r.prep.updatedAt : null, items: r.lines.reduce((a, l) => a + l.qty, 0),
+          card: r.customerId ? await cardFor(link.tenantId, r.customerId).catch(() => null) : null,
         } };
       }
 
@@ -7950,6 +8047,7 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
         if (key === 'POST /api/qr/order') return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key }) };
         if (key === 'GET /api/qr/status') return { status: 200, body: await svc.guestOrders(link.tableId, q.g) };
+        if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g) } }; }
         return { status: 404, body: { error: 'NOT_FOUND' } };
       }
 
@@ -7999,6 +8097,23 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
         const acc = await db.collection('accounts').findOne({ _id: device.accountId }, { projection: { email: 1, name: 1, createdAt: 1 } });
         return { status: 200, body: { email: acc?.email ?? null, name: acc?.name ?? null } };
       }
+      // «بطاقتي»: رابط بطاقة ولاء لعميل (من صفحة العملاء، يُرسل له بواتساب)، رابط واحد دائم لكل عميل
+      const cardM = /^\/api\/customers\/([A-Za-z0-9_-]{1,64})\/card-link$/.exec(req.path);
+      if (req.method === 'POST' && cardM) {
+        const actor = await app.ctx.services.auth.resolve(req.token);
+        if (!actor || !can(actor.role, 'customers.manage')) throw new AppError(403, 'FORBIDDEN', 'customers.manage');
+        const c = await db.collection('customers').findOne({ tenantId: device.tenantId, _id: cardM[1] }, { projection: { _id: 1 } });
+        if (!c) throw new AppError(404, 'NOT_FOUND');
+        const prev = await db.collection('card_links').findOne({ tenantId: device.tenantId, customerId: c._id });
+        if (prev) return { status: 200, body: { token: prev._id } };
+        const doc = { _id: randomToken(18), tenantId: device.tenantId, customerId: c._id, createdAt: now() };
+        try { await db.collection('card_links').insertOne(doc); } catch (e) {
+          if (!isDup(e)) throw e;
+          return { status: 200, body: { token: (await db.collection('card_links').findOne({ tenantId: device.tenantId, customerId: c._id }))._id } };
+        }
+        return { status: 200, body: { token: doc._id } };
+      }
+
       // «البيجر»: رابط متابعة لطلب دُفع (من شاشة «تم الدفع»)، مرة واحدة لكل إيصال، مجاني في كل النسخ
       const pagerM = /^\/api\/pos\/pager\/([A-Za-z0-9_-]{1,64})$/.exec(req.path);
       if (req.method === 'POST' && pagerM) {
@@ -8542,6 +8657,7 @@ const ERRORS = {
   OUT_OF_STOCK: 'هذا الصنف غير متوفر حالياً — نفد من المخزون.',
   INSUFFICIENT_STOCK: 'الكمية أكبر من الرصيد الموجود في المخزون.',
   INSUFFICIENT_POINTS: 'رصيد النقاط غير كافٍ.',
+  CARD_NOT_FOUND: 'رابط البطاقة غير صحيح. اطلب رابطاً جديداً من المقهى.',
   PAGER_EXPIRED: 'انتهى رابط متابعة الطلب. اسأل الكاشير.',
   COUPON_INVALID: 'رمز الكوبون غير صحيح أو موقوف.',
   COUPON_EXPIRED: 'انتهت صلاحية الكوبون.',
@@ -8698,7 +8814,7 @@ const __m_public_js_theme_js = await (async () => {
 // الوضع الليلي: اختيار الموظف على هذا الجهاز (localStorage)، والافتراضي فاتح.
 // الموقع وصفحات الزبون (طلب الطاولة #/q والبيجر #/p) فاتحة دائماً.
 const KEY = 'mc_theme';
-const PUBLIC = new Set(['q', 'p', 'site', 'book']);
+const PUBLIC = new Set(['q', 'p', 'c', 'site', 'book']);
 
 function userTheme() {
   try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
@@ -10890,6 +11006,7 @@ const modals = {
           ${field('شحن', '<input name="amount" id="cf-topup" inputmode="numeric" placeholder="10,000" style="width:120px">')}
           <select name="method" id="cf-topup-method" aria-label="طريقة الشحن" style="width:auto"><option value="cash">نقد (للدرج)</option><option value="other">تحويل</option></select>
           <button class="btn" type="submit" ${s.busy ? 'disabled' : ''}>${icon('plus', 'sm')} شحن</button></form>`}</div>` : ''}
+      ${c.id ? `<div class="row wrap"><button class="btn sm" data-action="cust-card">${icon('star', 'sm')} أرسل بطاقته بواتساب</button><span class="muted small">رابط يشوف بيه نقاطه ومستواه ورصيده وعروضك</span></div>` : ''}
       ${c.usual?.length ? `<p class="small" style="margin:0"><b>طلبه المعتاد:</b> ${c.usual.map((u) => `${esc(u.itemName)}${u.variantName ? ` ${esc(u.variantName)}` : ''} ×${u.times}`).join('، ')}</p>` : ''}
       ${c.receipts ? `<h3>آخر الإيصالات</h3><div class="table-wrap"><table><tbody>${c.receipts.map((r) => `<tr><td class="num">#${r.number}</td><td class="muted small">${dateTime(r.createdAt, s.settings?.tzOffsetMin)}</td><td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`).join('') || '<tr><td class="muted">لا إيصالات</td></tr>'}</tbody></table></div>` : ''}` });
   },
@@ -10998,6 +11115,15 @@ on({
     v.timer = setTimeout(() => loadCustomers().catch(fail), 250);
   },
   'customer-new': () => openModal({ type: 'customer-form', customer: null }),
+  'cust-card': () => busy(async () => {
+    const c = state.modal.customer;
+    const { token } = await post(`/api/customers/${c.id}/card-link`, {});
+    const url = `${location.origin}/#/c/${token}`;
+    const msg = `هلا ${c.name}، هذي بطاقتك في ${state.settings?.name ?? 'مقهانا'} ☕ تشوف بيها نقاطك ومستواك ورصيدك والعروض: ${url}`;
+    const n = String(c.phone ?? '').replace(/\D/g, '').replace(/^0/, '964');
+    if (n.length >= 10) window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    else { try { await navigator.clipboard.writeText(url); toast('نُسخ رابط البطاقة (ما عنده رقم)', 'ok'); } catch { toast(url); } }
+  }),
   'cust-topup': (_el, _e, data) => busy(async () => {
     const c = state.modal.customer;
     const amount = parseAmount(data.amount);
@@ -12851,7 +12977,7 @@ const PAGES = {
         const status = !c.active ? '<span class="pill">موقوف</span>' : expired ? '<span class="pill bad">منتهي</span>' : c.maxUses !== null && c.uses >= c.maxUses ? '<span class="pill warn">نفد</span>' : '<span class="pill ok">فعّال</span>';
         return `<tr class="click" data-action="coupon-edit" data-id="${c.id}"><td><b dir="ltr">${esc(c.code)}</b>${c.name && c.name !== c.code ? `<div class="muted small">${esc(c.name)}</div>` : ''}</td>
           <td class="num">${c.type === 'percent' ? pct(c.value) : money(c.value)}</td>
-          <td class="small">${[c.minTotal ? `من ${money(c.minTotal)}` : '', c.oncePerCustomer ? 'مرة لكل زبون' : '', c.expiresAt ? `حتى ${day(c.expiresAt)}` : ''].filter(Boolean).join(' · ') || '<span class="muted">—</span>'}</td>
+          <td class="small">${[c.showToCustomers ? 'ظاهر للزبائن' : '', c.minTotal ? `من ${money(c.minTotal)}` : '', c.oncePerCustomer ? 'مرة لكل زبون' : '', c.expiresAt ? `حتى ${day(c.expiresAt)}` : ''].filter(Boolean).join(' · ') || '<span class="muted">—</span>'}</td>
           <td class="num">${c.uses}${c.maxUses !== null ? ` / ${c.maxUses}` : ''}</td><td>${status}</td></tr>`;
       }).join('') || `<tr><td colspan="5" class="muted">${a.coupons ? 'لا كوبونات بعد' : 'جارٍ التحميل…'}</td></tr>`}</tbody></table></div>`;
     return list + coupons;
@@ -13152,6 +13278,7 @@ const modals = {
         ${field('عدد الاستخدامات', `<input name="maxUses" id="cp-max" inputmode="numeric" value="${c.maxUses ?? ''}" placeholder="بلا حد">`)}
         ${field('ينتهي في', `<input type="date" name="expiresAt" id="cp-exp" value="${c.expiresAt ? String(c.expiresAt).slice(0, 10) : ''}">`)}</div>
       <label class="check"><input type="checkbox" name="oncePerCustomer" ${c.oncePerCustomer ? 'checked' : ''}> مرة واحدة لكل زبون (يلزم ربط الزبون بالطلب)</label>
+      <label class="check"><input type="checkbox" name="showToCustomers" ${c.showToCustomers ? 'checked' : ''}> يظهر للزبائن في «بطاقتي» (عرض عام). بدونه الرمز خاص ترسله لمن تريد</label>
       ${c.id ? `<label class="check"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> فعّال</label>` : ''}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
@@ -13653,7 +13780,7 @@ on({
     const expiresAt = d.expiresAt ? new Date(`${d.expiresAt}T23:59:59+03:00`).toISOString() : null;
     await post('/api/admin/coupons', { id: state.modal.doc?.id, code: d.code, name: d.name || null, type: d.type, value,
       minTotal: d.minTotal ? num(d.minTotal, 'الحد الأدنى') : 0, maxUses: d.maxUses ? num(d.maxUses, 'عدد الاستخدامات') : null,
-      oncePerCustomer: d.oncePerCustomer, expiresAt, active: state.modal.doc ? d.active : true });
+      oncePerCustomer: d.oncePerCustomer, showToCustomers: d.showToCustomers, expiresAt, active: state.modal.doc ? d.active : true });
     state.modal = null; toast('حُفظ الكوبون', 'ok'); await loadSection('discounts');
   }),
   'discount-archive': () => busy(async () => { await del(`/api/admin/discounts/${state.modal.doc.id}`); state.modal = null; state.catalog = null; await loadSection('discounts'); }),
@@ -14694,6 +14821,47 @@ async function askNotify() {
 return { canNotify, unlockAudio, alertReady, restoreTitle, askNotify };
 })();
 
+// ---- public/js/card.js
+const __m_public_js_card_js = await (async () => {
+const { esc, money } = __m_shared_format_js;
+const { icon } = __m_public_js_icons_js;
+// «بطاقتي»: بطاقة ولاء الزبون كما يراها على هاتفه (صفحة طلب الطاولة، البيجر، ورابط البطاقة #/c/<رمز>).
+// المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه، رصيد المحفظة، هدية عيد الميلاد، وعروض المقهى.
+
+
+
+const pct = (bp) => `${bp / 100}%`;
+const offerText = (o) => `${o.type === 'percent' ? `خصم ${pct(o.value)}` : `خصم ${money(o.value)}`}${o.minTotal ? ` على فاتورة ${money(o.minTotal)} أو أكثر` : ''}`;
+
+function loyaltyCard(c, { compact = false } = {}) {
+  if (!c) return '';
+  const hasAnything = c.loyalty || c.wallet > 0 || c.offers?.length;
+  if (!hasAnything) return '';
+  const rows = [];
+  if (c.loyalty) {
+    rows.push(`<div class="lc-points"><div><span class="lc-label">نقاطك</span><b class="lc-big num">${c.points.toLocaleString('en-US')}</b><small>تساوي خصم ${money(c.points)}</small></div>
+      ${c.tier ? `<span class="lc-tier">${icon('star', 'sm')} ${esc(c.tier.name)}${c.tier.bonusBp ? ` · نقاط +${pct(c.tier.bonusBp)}` : ''}</span>` : ''}</div>`);
+    if (c.reward) {
+      rows.push(c.reward.free
+        ? `<div class="lc-reward free">${icon('cup', 'sm')}<div><b>عندك ${esc(c.reward.name)} مجاناً!</b><span>نقاطك تغطي سعره. كول للكاشير «أريد أستبدل نقاطي».</span></div></div>`
+        : `<div class="lc-reward">${icon('cup', 'sm')}<div><b>باقي ${c.reward.remaining.toLocaleString('en-US')} نقطة</b><span>وتاخذ ${esc(c.reward.name)} مجاناً</span></div>
+            <i class="lc-bar"><i style="width:${Math.max(4, Math.min(100, Math.round(((c.reward.price - c.reward.remaining) / c.reward.price) * 100)))}%"></i></i></div>`);
+    }
+    if (c.next) rows.push(`<p class="lc-next">${icon('arrow', 'sm')} باقي ${money(c.next.remaining)} مشتريات وتصير <b>${esc(c.next.name)}</b>${c.next.bonusBp ? ` (نقاط +${pct(c.next.bonusBp)})` : ''}</p>`);
+    if (c.birthday) rows.push(`<div class="lc-reward bday">${icon('star', 'sm')}<div><b>كل عام وانت بخير!</b><span>${c.birthday.received ? `وصلتك هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة، ومحسوبة بنقاطك.` : `هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة تنضاف بزيارتك هالأيام.`}</span></div></div>`);
+  }
+  if (c.wallet > 0) rows.push(`<div class="lc-wallet">${icon('wallet', 'sm')}<span>رصيد محفظتك</span><b class="num">${money(c.wallet)}</b></div>`);
+  if (c.offers?.length) {
+    rows.push(`<div class="lc-offers"><span class="lc-label">عروض إلك</span>${c.offers.map((o) => `<div class="lc-offer"><div><b>${esc(o.name && o.name !== o.code ? o.name : offerText(o))}</b><small>${esc(offerText(o))}${o.expiresAt ? ` · لحد ${esc(String(o.expiresAt).slice(0, 10))}` : ''}</small></div>
+      <span class="lc-code" dir="ltr">${esc(o.code)}</span></div>`).join('')}<small class="muted">كول الرمز للكاشير وقت الدفع.</small></div>`);
+  }
+  return `<section class="lc ${compact ? 'compact' : ''}" aria-label="بطاقة الولاء">
+    <header><span>${icon('star', 'sm')}</span><div><b>${esc(c.name)}</b><small>بطاقتك في ${esc(c.shop)}</small></div></header>${rows.join('')}</section>`;
+}
+
+return { loyaltyCard };
+})();
+
 // ---- public/js/views/qr-guest.js
 const __m_public_js_views_qr_guest_js = await (async () => {
 const { unitPrice } = __m_shared_calc_js;
@@ -14702,10 +14870,12 @@ const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { mark } = __m_public_js_brand_js;
 const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
+const { loyaltyCard } = __m_public_js_card_js;
 const { itemEmoji } = __m_public_js_emoji_js;
 const { busy, on, render, state, toast } = __m_public_js_ui_js;
 // صفحة الزبون «اطلب من الطاولة» (#/q/<رمز الطاولة>): القائمة، اختيار الحجم والإضافات، السلة، الإرسال، وحالة الطلب.
 // بلا حساب: معرّف عشوائي للجهاز في التخزين المحلي (يستخدمه الكاشير للحظر). الخادم يسعّر ويتحقق من شبكة المقهى.
+
 
 
 
@@ -14791,7 +14961,10 @@ async function loadStatus() {
   const g = G();
   if (!g.menu) return;
   const before = new Map((g.orders ?? []).map((o) => [o.id, o.prep?.status]));
-  g.orders = await get('/api/qr/status', { t: g.token, g: guestId() });
+  // بطاقة الولاء (بعد أول طلب مقبول يصير الجهاز عميلاً): مع كل تحديث، وفشلها لا يوقف الطلبات
+  const [orders, me] = await Promise.all([get('/api/qr/status', { t: g.token, g: guestId() }), get('/api/qr/me', { t: g.token, g: guestId() }).catch(() => null)]);
+  g.orders = orders;
+  if (me) g.card = me.card;
   // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
   for (const o of g.orders) {
     if (o.status === 'accepted' && o.prep?.status === 'ready' && before.has(o.id) && before.get(o.id) !== 'ready') notifyReady(o);
@@ -14883,6 +15056,7 @@ function guestView() {
     ${g.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
       <h2>طلبك جاهز!</h2><p class="qg-ready-no">Q${g.ready.number}</p><p>${g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه'}</p>
       <button class="qg-btn" data-action="qg-ready-ok">تمام</button></div></div>` : ''}
+    ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
     <nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>
     <main class="qg-menu">${cats.map((c) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span></h2>
       <div class="qg-grid">${m.items.filter((i) => i.categoryId === c.id).map(row).join('')}</div></section>`).join('')}
@@ -15014,8 +15188,10 @@ const { icon } = __m_public_js_icons_js;
 const { mark } = __m_public_js_brand_js;
 const { on, render, state } = __m_public_js_ui_js;
 const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
+const { loyaltyCard } = __m_public_js_card_js;
 // «البيجر»: صفحة الزبون بعد ما يمسح رمز طلبه من شاشة الكاشير (#/p/<رمز>). بلا تطبيق ولا حساب، من أي شبكة.
 // تتابع مرحلة التحضير كل 5 ثوانٍ، ولما يصير الطلب «جاهز»: بطاقة كبيرة + صوت + اهتزاز + إشعار الهاتف (public/js/notify.js).
+
 
 
 
@@ -15087,6 +15263,7 @@ function pagerView() {
     ${arm}
     <p class="pg-foot">${mark()} البيجر من مور كاش · بلا تطبيق</p>
   </div>
+  ${d.card ? `<div class="cp-wrap">${loyaltyCard(d.card, { compact: true })}</div>` : ''}
   ${p.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
     <h2>طلبك جاهز!</h2><p class="qg-ready-no">#${d.number}</p><p>تفضل استلمه من الكاشير</p>
     <button class="qg-btn" data-action="pg-ok">تمام</button></div></div>` : ''}</div>`;
@@ -15099,6 +15276,38 @@ on({
 });
 
 return { enterPager, pagerView };
+})();
+
+// ---- public/js/views/cardpage.js
+const __m_public_js_views_cardpage_js = await (async () => {
+const { get } = __m_public_js_api_js;
+const { mark } = __m_public_js_brand_js;
+const { render, state } = __m_public_js_ui_js;
+const { loyaltyCard } = __m_public_js_card_js;
+// رابط «بطاقتي» (#/c/<رمز>): يرسله المقهى للزبون بواتساب، يفتح بطاقة ولائه في أي وقت ومن أي شبكة.
+
+
+
+
+
+const C = () => state.cardPage ?? (state.cardPage = { token: null, card: undefined, error: null });
+
+async function enterCard(token) {
+  const c = C();
+  if (c.token !== token) Object.assign(c, { token, card: undefined, error: null });
+  try { c.card = await get('/api/card', { t: token }); c.error = null; } catch (e) { c.error = e.code ?? 'NETWORK'; }
+  render();
+}
+
+function cardView() {
+  const c = C();
+  if (c.error) return `<div class="pg"><div class="pg-card">${mark()}<h1>${c.error === 'CARD_NOT_FOUND' ? 'الرابط غير صحيح' : 'ما كدرنا نوصل'}</h1><p class="pg-sub">${c.error === 'CARD_NOT_FOUND' ? 'اطلب رابطاً جديداً من المقهى.' : 'تأكد من الإنترنت وحاول مرة ثانية.'}</p></div></div>`;
+  if (c.card === undefined) return '<div class="pg"><div class="pg-card"><p class="pg-sub">جارٍ التحميل…</p></div></div>';
+  const body = loyaltyCard(c.card) || `<div class="pg-card"><h1>${c.card.name}</h1><p class="pg-sub">ما عندك نقاط أو رصيد بعد. اطلب من المقهى وتبدي تجمع.</p></div>`;
+  return `<div class="pg"><div class="cp-wrap">${body}<p class="pg-foot">${mark()} مور كاش</p></div></div>`;
+}
+
+return { enterCard, cardView };
 })();
 
 // ---- public/js/app.js
@@ -15124,8 +15333,10 @@ const subscription = __m_public_js_views_subscription_js;
 const site = __m_public_js_views_site_js;
 const qrGuest = __m_public_js_views_qr_guest_js;
 const pager = __m_public_js_views_pager_js;
+const cardPage = __m_public_js_views_cardpage_js;
 const menuImport = __m_public_js_views_menu_import_js;
 // التشغيل، التوجيه، شاشتا الإعداد والدخول، والهيكل العام.
+
 
 
 
@@ -15178,6 +15389,7 @@ async function navigate() {
   if (route === 'platform') { state.modal = null; render(); return platform.enterPlatform(); }
   if (route === 'q') { state.modal = null; render(); return qrGuest.enterGuest(sub); } // زبون يطلب من طاولته (رمز QR)
   if (route === 'p') { state.modal = null; render(); return pager.enterPager(sub); } // «البيجر»: الزبون يتابع طلبه
+  if (route === 'c') { state.modal = null; render(); return cardPage.enterCard(sub); } // «بطاقتي»: بطاقة ولاء الزبون
   if (route === 'site' || (route === 'book' && state.shop)) { state.modal = null; return render(); } // الموقع وصفحة الحجز من أي جهاز (معاينة من لوحة المزوّد)
   if (!state.employee) { state.authPage = route; state.modal = null; return render(); }
   const name = route || defaultRoute();
@@ -15206,6 +15418,7 @@ const views = {
     if (parseHash().route === 'platform') return platform.platformView(s);
     if (parseHash().route === 'q') return qrGuest.guestView(s);
     if (parseHash().route === 'p') return pager.pagerView(s);
+    if (parseHash().route === 'c') return cardPage.cardView(s);
     if (parseHash().route === 'site') return site.siteView(s);
     if (parseHash().route === 'book' && s.shop) return site.bookView(s);
     if (s.shop?.disabled) return account.disabledView(s);
@@ -15359,7 +15572,7 @@ async function boot() {
     state.shop = s.shop;
     state.authPage = parseHash().route;
     state.ready = true;
-    if (['platform', 'q', 'p'].includes(parseHash().route)) await navigate();
+    if (['platform', 'q', 'p', 'c'].includes(parseHash().route)) await navigate();
     else if (s.employee) await loadSession(s.employee);
     else render();
   } catch (e) {

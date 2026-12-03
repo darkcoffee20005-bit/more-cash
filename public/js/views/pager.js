@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { mark } from '../brand.js';
 import { on, render, state } from '../ui.js';
 import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
+import { loyaltyCard } from '../card.js';
 
 const P = () => state.pager ?? (state.pager = { token: null, data: undefined, error: null, ready: false, armed: false });
 let timer = null;
@@ -71,6 +72,7 @@ export function pagerView() {
     ${arm}
     <p class="pg-foot">${mark()} البيجر من مور كاش · بلا تطبيق</p>
   </div>
+  ${d.card ? `<div class="cp-wrap">${loyaltyCard(d.card, { compact: true })}</div>` : ''}
   ${p.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
     <h2>طلبك جاهز!</h2><p class="qg-ready-no">#${d.number}</p><p>تفضل استلمه من الكاشير</p>
     <button class="qg-btn" data-action="pg-ok">تمام</button></div></div>` : ''}</div>`;

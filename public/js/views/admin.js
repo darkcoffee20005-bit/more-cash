@@ -426,7 +426,7 @@ const PAGES = {
         const status = !c.active ? '<span class="pill">موقوف</span>' : expired ? '<span class="pill bad">منتهي</span>' : c.maxUses !== null && c.uses >= c.maxUses ? '<span class="pill warn">نفد</span>' : '<span class="pill ok">فعّال</span>';
         return `<tr class="click" data-action="coupon-edit" data-id="${c.id}"><td><b dir="ltr">${esc(c.code)}</b>${c.name && c.name !== c.code ? `<div class="muted small">${esc(c.name)}</div>` : ''}</td>
           <td class="num">${c.type === 'percent' ? pct(c.value) : money(c.value)}</td>
-          <td class="small">${[c.minTotal ? `من ${money(c.minTotal)}` : '', c.oncePerCustomer ? 'مرة لكل زبون' : '', c.expiresAt ? `حتى ${day(c.expiresAt)}` : ''].filter(Boolean).join(' · ') || '<span class="muted">—</span>'}</td>
+          <td class="small">${[c.showToCustomers ? 'ظاهر للزبائن' : '', c.minTotal ? `من ${money(c.minTotal)}` : '', c.oncePerCustomer ? 'مرة لكل زبون' : '', c.expiresAt ? `حتى ${day(c.expiresAt)}` : ''].filter(Boolean).join(' · ') || '<span class="muted">—</span>'}</td>
           <td class="num">${c.uses}${c.maxUses !== null ? ` / ${c.maxUses}` : ''}</td><td>${status}</td></tr>`;
       }).join('') || `<tr><td colspan="5" class="muted">${a.coupons ? 'لا كوبونات بعد' : 'جارٍ التحميل…'}</td></tr>`}</tbody></table></div>`;
     return list + coupons;
@@ -727,6 +727,7 @@ export const modals = {
         ${field('عدد الاستخدامات', `<input name="maxUses" id="cp-max" inputmode="numeric" value="${c.maxUses ?? ''}" placeholder="بلا حد">`)}
         ${field('ينتهي في', `<input type="date" name="expiresAt" id="cp-exp" value="${c.expiresAt ? String(c.expiresAt).slice(0, 10) : ''}">`)}</div>
       <label class="check"><input type="checkbox" name="oncePerCustomer" ${c.oncePerCustomer ? 'checked' : ''}> مرة واحدة لكل زبون (يلزم ربط الزبون بالطلب)</label>
+      <label class="check"><input type="checkbox" name="showToCustomers" ${c.showToCustomers ? 'checked' : ''}> يظهر للزبائن في «بطاقتي» (عرض عام). بدونه الرمز خاص ترسله لمن تريد</label>
       ${c.id ? `<label class="check"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> فعّال</label>` : ''}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
@@ -1228,7 +1229,7 @@ on({
     const expiresAt = d.expiresAt ? new Date(`${d.expiresAt}T23:59:59+03:00`).toISOString() : null;
     await post('/api/admin/coupons', { id: state.modal.doc?.id, code: d.code, name: d.name || null, type: d.type, value,
       minTotal: d.minTotal ? num(d.minTotal, 'الحد الأدنى') : 0, maxUses: d.maxUses ? num(d.maxUses, 'عدد الاستخدامات') : null,
-      oncePerCustomer: d.oncePerCustomer, expiresAt, active: state.modal.doc ? d.active : true });
+      oncePerCustomer: d.oncePerCustomer, showToCustomers: d.showToCustomers, expiresAt, active: state.modal.doc ? d.active : true });
     state.modal = null; toast('حُفظ الكوبون', 'ok'); await loadSection('discounts');
   }),
   'discount-archive': () => busy(async () => { await del(`/api/admin/discounts/${state.modal.doc.id}`); state.modal = null; state.catalog = null; await loadSection('discounts'); }),

@@ -1506,3 +1506,32 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   /* الإيصال للطباعة يبقى أبيض */
   .paper80 { background: #fff; color: #000; }
 }
+
+/* «بطاقتي»: بطاقة ولاء الزبون على هاتفه */
+.lc { width: 100%; background: #fff; border-radius: 24px; padding: 16px; box-shadow: 0 14px 36px rgb(18 48 45 / 10%); display: flex; flex-direction: column; gap: 12px; text-align: start; color: #183336; }
+.lc header { display: flex; align-items: center; gap: 10px; }
+.lc header > span { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--olive-grad); flex: none; }
+.lc header div { display: flex; flex-direction: column; } .lc header small { color: #6b7a73; }
+.lc-label { color: #6b7a73; font-size: .82rem; }
+.lc-points { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #073c3c, #0b5960); color: #fff; }
+.lc-points > div { display: flex; flex-direction: column; } .lc-points .lc-label, .lc-points small { color: #b9cfca; }
+.lc-big { font-family: var(--font-display); font-size: 2rem; font-weight: 800; line-height: 1.1; color: #dfe9a6; }
+.lc-tier { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / 12%); color: #dfe9a6; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.lc-reward { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: 16px; background: #f6f3ea; }
+.lc-reward > svg { width: 22px; height: 22px; color: #687b1b; flex: none; }
+.lc-reward > div { flex: 1; display: flex; flex-direction: column; min-width: 0; } .lc-reward span { color: #55665f; font-size: .85rem; }
+.lc-reward.free { background: linear-gradient(100deg, #eef6d4, #fff); border: 1.5px solid #b9c955; }
+.lc-reward.free b { color: #3f4d0f; }
+.lc-reward.bday { background: #fdf2e2; } .lc-reward.bday > svg { color: #b8893c; }
+.lc-bar { flex-basis: 100%; height: 8px; border-radius: 99px; background: #e6e1d3; overflow: hidden; display: block; }
+.lc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--olive-grad); }
+.lc-next { display: flex; align-items: center; gap: 6px; margin: 0; color: #55665f; font-size: .88rem; }
+.lc-wallet { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 16px; border: 1px solid #e6e1d3; }
+.lc-wallet span { flex: 1; color: #55665f; } .lc-wallet b { font-family: var(--font-display); font-size: 1.15rem; }
+.lc-offers { display: flex; flex-direction: column; gap: 8px; }
+.lc-offer { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed #b9c955; background: #f8fbec; }
+.lc-offer > div { flex: 1; display: flex; flex-direction: column; min-width: 0; } .lc-offer small { color: #6b7a73; }
+.lc-code { font-family: var(--font-display); font-weight: 800; letter-spacing: .08em; color: #4f5e10; background: #fff; border-radius: 10px; padding: 4px 10px; }
+.lc.compact .lc-big { font-size: 1.6rem; }
+.qg-card-wrap { padding: 0 16px 10px; }
+.cp-wrap { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
