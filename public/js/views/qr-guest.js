@@ -116,10 +116,10 @@ const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
 const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
-// الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← انسلّم
-const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['انسلّم · بالعافية', 'done', 'check'] };
+// الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم
+const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['سُلّم · بالعافية', 'done', 'check'] };
 const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' || (o.status === 'accepted' && ['new', 'preparing'].includes(o.prep?.status)));
-// بلا شاشة تحضير يُعلَّم الطلب «مسلَّماً» لحظة قبوله: يبقى «انقبل» لا «انسلّم»
+// بلا شاشة تحضير يُعلَّم الطلب «مسلَّماً» لحظة قبوله: يبقى «انقبل» لا «سُلّم»
 const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' && String(o.prep.updatedAt) === String(o.decidedAt) ? STATUS.accepted : null)
   || (o.status === 'accepted' && PREP[o.prep?.status]) || STATUS[o.status] || [o.status, '', 'clock'];
 
@@ -170,6 +170,11 @@ export function guestView() {
         <span class="qg-card-foot"><span class="qg-card-price">${out ? '—' : `${prices.length > 1 ? '<small>من</small> ' : ''}${money(prices[0])}`}</span>${out ? '' : `<span class="qg-card-add">${icon('plus', 'sm')}</span>`}</span></span>
     </button>`;
   };
+  // تذكرة الطاولة انسدّت (انباعت عند الكاشير): الزبون ما عاد على أي طاولة، والطلبات القديمة تختفي
+  const latest = g.orders[0];
+  const closed = !!(latest && latest.status === 'accepted' && latest.closed);
+  const live = g.orders.filter((o) => !o.closed);
+  const liveTable = live.find((o) => o.status === 'accepted')?.tableName;
   const q = (g.q ?? '').trim();
   const match = (i) => !q || i.name.includes(q) || (i.variants ?? []).some((v) => (v.name ?? '').includes(q));
   const shown = cats.map((c) => ({ c, items: m.items.filter((i) => i.categoryId === c.id && match(i)) })).filter((x) => x.items.length);
@@ -177,9 +182,11 @@ export function guestView() {
     <header class="qg-hero"><div class="qg-cover" aria-hidden="true"></div>
       <div class="qg-id">${shopLogo(m.shop.logo, 'qg-logo', `<span class="qg-logo qg-logo-fb">${mark()}</span>`)}
         <h1>${esc(m.shop.name)}</h1>
-        <div class="qg-chips"><span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</span><span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
+        <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}</span>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
         <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
-    ${g.orders.length ? `<section class="qg-orders">${g.orders.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
+    ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
+      <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
+    ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}

@@ -87,17 +87,24 @@ test('الطلب من الطاولة: من الشبكة فقط، قبول للت
   assert.equal(seen.prep.status, 'ready', 'الزبون يرى «جاهز» من شاشة التحضير لحظة تعليمه (لإشعار هاتفه)');
   assert.equal(seen.guestId, undefined, 'بلا معرّف الجهاز');
   assert.equal(seen.ipKey, undefined, 'بلا عنوان الشبكة');
+  assert.equal(seen.closed, false, 'التذكرة مفتوحة');
+  assert.equal(seen.ticketId, undefined, 'بلا معرّف التذكرة');
+  // نقل الطاولة: الزبون يرى اسم طاولته الجديدة
+  await ok('pos', 'POST', `/api/tickets/${ticket.id}/move`, { tableId: 't2' });
+  assert.equal((await guest('/api/qr/status', { g: 'g-ali' })).body[0].tableName, 'طاولة 2');
 
   // الدفع من التذكرة: لا يظهر الطلب في التحضير مرة ثانية
   await ok('pos', 'POST', '/api/shifts/open', { startingCash: 0 });
   const unit = v.price + extra;
-  const sale = await ok('pos', 'POST', '/api/sales', { clientId: crypto.randomUUID(), ticketId: ticket.id, ticketName: ticket.name, diningOption: 'dine_in',
+  const sale = await ok('pos', 'POST', '/api/sales', { clientId: crypto.randomUUID(), ticketId: ticket.id, ticketName: 'طاولة 2', diningOption: 'dine_in',
     lines: ticket.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifierOptionIds, note: l.note, sentQty: l.sentQty })),
     discountIds: [], clientTotal: unit * 2, payments: [{ typeId: 'cash', amount: unit * 2, tendered: unit * 2 }] });
   assert.equal(sale.receipt.prep?.status ?? 'served', 'served');
   kds = await ok('pos', 'GET', '/api/kds');
   assert.equal(kds.filter((x) => !x.qr && x.number === sale.receipt.number && x.prep.status !== 'served').length, 0, 'لا تكرار في التحضير');
-  assert.equal((await ok('pos', 'GET', '/api/tickets')).filter((t) => t.tableId === 't1').length, 0, 'الطاولة تحررت');
+  assert.equal((await ok('pos', 'GET', '/api/tickets')).filter((t) => t.tableId === 't2').length, 0, 'الطاولة تحررت');
+  const after = (await guest('/api/qr/status', { g: 'g-ali' })).body[0];
+  assert.equal(after.closed, true, 'انسدّت التذكرة: هاتف الزبون يعرف أنه ما عاد على طاولة');
 
   // رفض ثم حظر
   const L1 = [{ variantId: v.id, qty: 1, modifierOptionIds: req.map((o) => o.id) }];

@@ -126,7 +126,15 @@ export function createQr(ctx) {
     await context(tableId);
     const since = new Date(now().getTime() - 12 * 3600_000);
     const rows = await C('qr_orders').find({ tableId, guestId: checkId(guestId, 'guestId'), createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(10).toArray();
-    return rows.map(view);
+    // تذكرة الطلب انسدّت (انباعت أو انحذفت): الزبون ما عاد على الطاولة، وهاتفه يعرف. نُقلت لطاولة ثانية: اسمها الجديد
+    const ids = [...new Set(rows.map((o) => o.ticketId).filter(Boolean))];
+    const open = new Map((ids.length ? await C('tickets').find({ _id: { $in: ids } }).project({ name: 1, tableId: 1 }).toArray() : []).map((t) => [t._id, t]));
+    return rows.map((o) => {
+      const { ticketId, ...v } = view(o);
+      if (o.status !== 'accepted' || !ticketId) return v;
+      const t = open.get(o.ticketId);
+      return { ...v, closed: !t, ...(t && t.name !== o.tableName ? { tableName: t.name } : {}) };
+    });
   }
 
   // ---------------------------------------------------------------- جهة الكاشير
@@ -155,7 +163,8 @@ export function createQr(ctx) {
       // كل من يطلب من تلفونه يصير عميلاً للمقهى (عند القبول فقط: الطلبات المرفوضة لا تملأ قائمة العملاء)
       const customerId = await guestCustomer(o).catch((e) => { ctx.log?.warn?.(`qr customer: ${e.message}`); return null; });
       if (customerId) { await C('qr_orders').updateOne({ _id: id }, { $set: { customerId } }); o = { ...o, customerId }; }
-      await addToTicket(actor, o, settings);
+      const ticketId = await addToTicket(actor, o, settings);
+      await C('qr_orders').updateOne({ _id: id }, { $set: { ticketId } });
     }
     await audit({ ...ctx, actor }, accept ? 'qr.accept' : 'qr.reject', { table: o.tableName, total: o.total, reason: set.reason ?? null });
     return view(o);
@@ -190,9 +199,10 @@ export function createQr(ctx) {
     // السفري: تذكرة جديدة لكل طلب (بلا طاولة) باسم صاحبه
     if (o.takeaway) {
       const dine = settings.diningOptions.find((d) => d.id === 'takeaway') ?? settings.diningOptions[0];
-      await C('tickets').insertOne({ _id: newId(), name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
+      const tid = newId();
+      await C('tickets').insertOne({ _id: tid, name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
         diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
-      return;
+      return tid;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const t = await C('tickets').findOne({ tableId: o.tableId });
@@ -202,14 +212,15 @@ export function createQr(ctx) {
           $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total },
           $set: { updatedAt: now(), updatedBy: actor.name, ...(!t.customerId && o.customerId ? { customerId: o.customerId } : {}) },
         });
-        if (r.matchedCount) return;
+        if (r.matchedCount) return t._id;
         continue;
       }
       const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
+      const tid = newId();
       try {
-        await C('tickets').insertOne({ _id: newId(), name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
+        await C('tickets').insertOne({ _id: tid, name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
           diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
-        return;
+        return tid;
       } catch (e) { if (!isDup(e)) throw e; }
     }
     throw conflict('TICKET_CHANGED');

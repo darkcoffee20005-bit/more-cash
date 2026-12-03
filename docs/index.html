@@ -1670,6 +1670,9 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-sheet-hero img { width: 100%; height: 100%; object-fit: cover; }
 .qg-bar { padding-inline: 16px; }
 .qg-bar button { border-radius: 999px; padding: 14px 18px; }
+.qg-where.off { background: #e9efe0; color: #3f4d0f; }
+.qg-order.closed { background: #f0f5e4; }
+.qg-order.closed .qg-oi { background: #b4c83d; color: #0a2c27; }
 
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
@@ -6517,7 +6520,15 @@ function createQr(ctx) {
     await context(tableId);
     const since = new Date(now().getTime() - 12 * 3600_000);
     const rows = await C('qr_orders').find({ tableId, guestId: checkId(guestId, 'guestId'), createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(10).toArray();
-    return rows.map(view);
+    // تذكرة الطلب انسدّت (انباعت أو انحذفت): الزبون ما عاد على الطاولة، وهاتفه يعرف. نُقلت لطاولة ثانية: اسمها الجديد
+    const ids = [...new Set(rows.map((o) => o.ticketId).filter(Boolean))];
+    const open = new Map((ids.length ? await C('tickets').find({ _id: { $in: ids } }).project({ name: 1, tableId: 1 }).toArray() : []).map((t) => [t._id, t]));
+    return rows.map((o) => {
+      const { ticketId, ...v } = view(o);
+      if (o.status !== 'accepted' || !ticketId) return v;
+      const t = open.get(o.ticketId);
+      return { ...v, closed: !t, ...(t && t.name !== o.tableName ? { tableName: t.name } : {}) };
+    });
   }
 
   // ---------------------------------------------------------------- جهة الكاشير
@@ -6546,7 +6557,8 @@ function createQr(ctx) {
       // كل من يطلب من تلفونه يصير عميلاً للمقهى (عند القبول فقط: الطلبات المرفوضة لا تملأ قائمة العملاء)
       const customerId = await guestCustomer(o).catch((e) => { ctx.log?.warn?.(`qr customer: ${e.message}`); return null; });
       if (customerId) { await C('qr_orders').updateOne({ _id: id }, { $set: { customerId } }); o = { ...o, customerId }; }
-      await addToTicket(actor, o, settings);
+      const ticketId = await addToTicket(actor, o, settings);
+      await C('qr_orders').updateOne({ _id: id }, { $set: { ticketId } });
     }
     await audit({ ...ctx, actor }, accept ? 'qr.accept' : 'qr.reject', { table: o.tableName, total: o.total, reason: set.reason ?? null });
     return view(o);
@@ -6581,9 +6593,10 @@ function createQr(ctx) {
     // السفري: تذكرة جديدة لكل طلب (بلا طاولة) باسم صاحبه
     if (o.takeaway) {
       const dine = settings.diningOptions.find((d) => d.id === 'takeaway') ?? settings.diningOptions[0];
-      await C('tickets').insertOne({ _id: newId(), name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
+      const tid = newId();
+      await C('tickets').insertOne({ _id: tid, name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
         diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
-      return;
+      return tid;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const t = await C('tickets').findOne({ tableId: o.tableId });
@@ -6593,14 +6606,15 @@ function createQr(ctx) {
           $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total },
           $set: { updatedAt: now(), updatedBy: actor.name, ...(!t.customerId && o.customerId ? { customerId: o.customerId } : {}) },
         });
-        if (r.matchedCount) return;
+        if (r.matchedCount) return t._id;
         continue;
       }
       const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
+      const tid = newId();
       try {
-        await C('tickets').insertOne({ _id: newId(), name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
+        await C('tickets').insertOne({ _id: tid, name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
           diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
-        return;
+        return tid;
       } catch (e) { if (!isDup(e)) throw e; }
     }
     throw conflict('TICKET_CHANGED');
@@ -15413,10 +15427,10 @@ const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
 const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
 
 const STATUS = { pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
-// الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← انسلّم
-const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['انسلّم · بالعافية', 'done', 'check'] };
+// الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم
+const PREP = { new: ['انقبل وبالدور', 'ok', 'check'], preparing: ['يتحضّر هسه', 'ok', 'clock'], ready: ['طلبك جاهز!', 'ready', 'cup'], served: ['سُلّم · بالعافية', 'done', 'check'] };
 const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' || (o.status === 'accepted' && ['new', 'preparing'].includes(o.prep?.status)));
-// بلا شاشة تحضير يُعلَّم الطلب «مسلَّماً» لحظة قبوله: يبقى «انقبل» لا «انسلّم»
+// بلا شاشة تحضير يُعلَّم الطلب «مسلَّماً» لحظة قبوله: يبقى «انقبل» لا «سُلّم»
 const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' && String(o.prep.updatedAt) === String(o.decidedAt) ? STATUS.accepted : null)
   || (o.status === 'accepted' && PREP[o.prep?.status]) || STATUS[o.status] || [o.status, '', 'clock'];
 
@@ -15467,6 +15481,11 @@ function guestView() {
         <span class="qg-card-foot"><span class="qg-card-price">${out ? '—' : `${prices.length > 1 ? '<small>من</small> ' : ''}${money(prices[0])}`}</span>${out ? '' : `<span class="qg-card-add">${icon('plus', 'sm')}</span>`}</span></span>
     </button>`;
   };
+  // تذكرة الطاولة انسدّت (انباعت عند الكاشير): الزبون ما عاد على أي طاولة، والطلبات القديمة تختفي
+  const latest = g.orders[0];
+  const closed = !!(latest && latest.status === 'accepted' && latest.closed);
+  const live = g.orders.filter((o) => !o.closed);
+  const liveTable = live.find((o) => o.status === 'accepted')?.tableName;
   const q = (g.q ?? '').trim();
   const match = (i) => !q || i.name.includes(q) || (i.variants ?? []).some((v) => (v.name ?? '').includes(q));
   const shown = cats.map((c) => ({ c, items: m.items.filter((i) => i.categoryId === c.id && match(i)) })).filter((x) => x.items.length);
@@ -15474,9 +15493,11 @@ function guestView() {
     <header class="qg-hero"><div class="qg-cover" aria-hidden="true"></div>
       <div class="qg-id">${shopLogo(m.shop.logo, 'qg-logo', `<span class="qg-logo qg-logo-fb">${mark()}</span>`)}
         <h1>${esc(m.shop.name)}</h1>
-        <div class="qg-chips"><span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</span><span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
+        <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}</span>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
         <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
-    ${g.orders.length ? `<section class="qg-orders">${g.orders.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
+    ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
+      <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
+    ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
