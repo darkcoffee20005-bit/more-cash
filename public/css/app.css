@@ -1271,6 +1271,18 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .tc-bar { fill: #71851e; transition: fill .12s; }
 .tc-bar.on { fill: #3f4d0f; }
 .tc-bar.neg { fill: #b03a2e; }
+.tc-bar.now { fill: #0b4a4a; }
+.tc-bar.now.on { fill: #062e2e; }
+.tc-ghost { fill: #71851e; opacity: .18; }
+.tc-ax.now { fill: var(--ink); font-weight: 800; }
+.tc-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: -4px; }
+.tc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tc-legend .sw { width: 12px; height: 12px; border-radius: 3px; background: #71851e; display: inline-block; }
+.tc-legend .sw.ghost { opacity: .25; }
+.tc-legend .sw.now { background: #0b4a4a; }
+.delta.up { color: var(--ok); font-weight: 700; } .delta.down { color: var(--bad); font-weight: 700; }
+.seg.sm button { min-height: 32px; padding: 0 10px; font-size: .88rem; }
+.dash-chart .seg { flex-wrap: wrap; }
 .tc-grid { stroke: var(--line); stroke-width: 1; }
 .tc-ax { fill: var(--muted); font: 500 15px var(--font-body); font-variant-numeric: tabular-nums; }
 .tc-avg { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 5; opacity: .7; }
@@ -1283,7 +1295,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .tc-tip > b { color: var(--ink); font-size: .9rem; }
 .tc-tip-v { font: 700 1.15rem var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
 .tc-tip span b { color: var(--ink); }
-@media (max-width: 600px) { .tc-ax { font-size: 28px; } .tc-avg-l, .tc-best { font-size: 26px; } .tc-tip { min-width: 150px; font-size: .8rem; } }
+@media (max-width: 600px) { .tc-ax { font-size: 17px; } .tc-avg-l, .tc-best { font-size: 16px; } .tc-tip { min-width: 150px; font-size: .8rem; } }
 
 /* ---------------------------------------------------------------- استيراد المنيو */
 .mi { display: grid; gap: 10px; }
@@ -1471,6 +1483,9 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .ft.busy, .floor-key.busy { background: #3a2a12; border-color: #c48a3a; }
   .floor.pick button.ft:not(.busy):not(:disabled), .floor.move-to button.ft:not(.busy):not(:disabled), .floor-key { background: #263214; border-color: #9fb034; }
   .kiosk-emp.in { background: #263214; }
+  .tc-bar.now, .tc-legend .sw.now { fill: #3fa39a; background: #3fa39a; }
+  .tc-bar.now.on { fill: #6cc4bb; }
+  .tc-ghost { fill: #b5c56a; opacity: .22; }
   /* شاشة التحضير */
   .kd { background: var(--bg); }
   .kd-head, .kd-chips button, .kd-card, .kd-pager span { background: var(--surface); }

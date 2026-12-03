@@ -170,7 +170,15 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/#/admin/dashboard`);
   await page.waitForSelector('.kpis');
   await shot('11-dashboard');
-  if (!(await page.isVisible('h2:has-text("أفضل أيام العمل")'))) errors.push('best weekdays chart missing');
+  // الرسم التفاعلي: اليوم مقابل أمس، ثم أيام الأسبوع، واللمس يُظهر بطاقة التفاصيل
+  if (!(await page.isVisible('.dash-chart .tc svg'))) errors.push('dashboard chart missing');
+  await page.click('[data-action="dash-view"][data-k="weekdays"]');
+  await page.waitForSelector('.dash-chart p:has-text("آخر 8 أسابيع")').catch(() => errors.push('best weekdays chart missing'));
+  {
+    const b = await page.locator('.dash-chart .tc svg').boundingBox();
+    await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.7);
+    await page.waitForSelector('.dash-chart .tc-tip').catch(() => errors.push('dashboard chart tooltip missing'));
+  }
   // خريطة الطاولات: المالك يضيف طاولتين ويحرّك واحدة بالسحب ويحفظ، ثم الكاشير يحفظ تذكرة على طاولة ويفتحها من الخريطة
   await page.goto(`http://127.0.0.1:${PORT}/#/admin/floor`);
   await page.waitForSelector('h1:has-text("خريطة الطاولات")');

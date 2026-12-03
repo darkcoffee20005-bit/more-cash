@@ -162,20 +162,23 @@ export function createReports(ctx) {
     const settings = await getSettings(db);
     const today = localDate(now(), settings.tzOffsetMin);
     const yesterday = localDate(now().getTime() - 86400000, settings.tzOffsetMin);
-    const weekAgo = localDate(now().getTime() - 6 * 86400000, settings.tzOffsetMin);
+    // أسبوعان: الأسبوع الحالي + السابق للمقارنة في رسم المتابعة
+    const twoWeeksAgo = localDate(now().getTime() - 13 * 86400000, settings.tzOffsetMin);
     const t = dayRange(today, today, settings.tzOffsetMin);
     const y = dayRange(yesterday, yesterday, settings.tzOffsetMin);
-    const w = dayRange(weekAgo, today, settings.tzOffsetMin);
+    const w = dayRange(twoWeeksAgo, today, settings.tzOffsetMin);
     const [todayR, yesterdayR, weekR] = await Promise.all([receiptsIn(t.from, t.to), receiptsIn(y.from, y.to), receiptsIn(w.from, w.to)]);
     const opts = { tzOffsetMin: settings.tzOffsetMin };
     const todayRep = buildReport(todayR, opts);
     const weekRep = buildReport(weekR, opts);
+    const yesterdayRep = buildReport(yesterdayR, opts);
+    const fortnight = fillDays(weekRep.byDay, twoWeeksAgo, 14);
     const tracked = await db.collection('variants').find({ active: true, trackStock: true }).project({ stock: 1, lowStock: 1 }).toArray();
     return {
       weekdays: await weekdays(settings, ctx.plan === 'basic' ? 4 : 8),
-      today, todaySummary: todayRep.summary, yesterdaySummary: buildReport(yesterdayR, opts).summary,
+      today, todaySummary: todayRep.summary, yesterdaySummary: yesterdayRep.summary, yesterdayByHour: yesterdayRep.byHour,
       byHour: todayRep.byHour, topItems: todayRep.byItem.slice(0, 6), byPayment: todayRep.byPayment,
-      week: fillDays(weekRep.byDay, weekAgo, 7),
+      week: fortnight.slice(7), prevWeek: fortnight.slice(0, 7),
       lowStock: ctx.plan === 'basic' ? 0 : tracked.filter((v) => v.stock <= v.lowStock).length,
       openShift: await db.collection('shifts').findOne({ status: 'open' }, { projection: { number: 1, openedAt: 1, openedByName: 1 } }),
       openTickets: await db.collection('tickets').countDocuments({}),
@@ -190,7 +193,7 @@ function fillDays(byDay, startDate, n) {
   const outDays = [];
   for (let i = 0; i < n; i++) {
     const key = new Date(new Date(`${startDate}T00:00:00Z`).getTime() + i * 86400000).toISOString().slice(0, 10);
-    outDays.push({ key, net: map.get(key)?.net ?? 0, salesCount: map.get(key)?.salesCount ?? 0 });
+    outDays.push({ key, net: map.get(key)?.net ?? 0, salesCount: map.get(key)?.salesCount ?? 0, profit: map.get(key)?.profit ?? 0 });
   }
   return outDays;
 }
