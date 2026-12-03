@@ -1539,6 +1539,65 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-card-wrap { padding: 0 16px 10px; }
 .cp-wrap { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
 
+/* ---------------------------------------------------------------- الطباعة: 58 مم، فاتورة A4، تذكرة المطبخ */
+.paper80.p58 { width: 48mm; font-size: 11px; }
+.paper80.kitchen { font-size: 15px; }
+.paper80.kitchen .k-line { font-size: 17px; font-weight: 700; margin-top: 4px; }
+.page-break { break-after: page; page-break-after: always; height: 0; }
+.inv { width: 100%; max-width: 186mm; margin: 0 auto; font-family: var(--font-body); color: #111; background: #fff; font-size: 13px; }
+.inv-head { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 14px; border-bottom: 2px solid #073c3c; }
+.inv-head h1 { margin: 0 0 4px; font-family: var(--font-display); font-size: 22px; color: #073c3c; }
+.inv-title { text-align: end; } .inv-title h2 { margin: 0 0 4px; font-size: 20px; color: #4f5e10; }
+.inv-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.inv-meta div { display: flex; flex-direction: column; padding: 8px 10px; background: #f5f7f3; border-radius: 6px; } .inv-meta span { color: #555; font-size: 11px; }
+.inv-table { width: 100%; border-collapse: collapse; }
+.inv-table th { background: #073c3c; color: #fff; font-weight: 600; padding: 8px; text-align: start; font-size: 12px; }
+.inv-table td { padding: 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+.inv-table td:nth-child(n+3), .inv-table th:nth-child(n+3) { text-align: end; white-space: nowrap; }
+.inv-sub { color: #666; font-size: 11px; }
+.inv-totals { margin: 14px 0 0 auto; width: min(320px, 100%); display: flex; flex-direction: column; gap: 4px; margin-inline-start: auto; margin-inline-end: 0; }
+.inv-totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+.inv-totals .grand { border-top: 2px solid #073c3c; margin-top: 4px; padding-top: 8px; font-size: 16px; } .inv-totals .grand b { color: #073c3c; }
+.inv-totals .pay { color: #555; font-size: 12px; }
+.inv-foot { margin-top: 28px; padding-top: 10px; border-top: 1px dashed #bbb; text-align: center; color: #555; }
+
+/* ---------------------------------------------------------------- الإيصالات: بحث وفلاتر سريعة، قائمة واضحة، والإيصال بجانبها */
+.rc-page .page-head { flex-wrap: wrap; gap: 12px; }
+.rc-sum { display: flex; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
+.rc-sum span { padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+.rc-sum b { color: var(--heading); font-family: var(--font-display); }
+.rc-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.rc-bar .search-box { min-width: 220px; } .rc-bar .grow { flex: 1; }
+.rc-bar input[type="date"] { width: auto; }
+.rc-kinds { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 12px; }
+.rc-kinds .chip.on { background: var(--olive-grad); color: #fff; border-color: transparent; }
+.rc-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 18px; align-items: start; }
+.rc-list { list-style: none; margin: 0; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); max-height: calc(100dvh - 260px); overflow: auto; }
+.rc-day { padding: 10px 10px 4px; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.rc-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border: 0; background: none; border-radius: 12px; text-align: start; font: inherit; color: inherit; cursor: pointer; min-height: 60px; }
+.rc-row:hover { background: var(--surface-2); }
+.rc-row.sel { background: var(--brand-100); box-shadow: inset 3px 0 0 #9fb034; }
+.rc-no { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; min-width: 58px; color: var(--heading); }
+.rc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rc-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .9rem; }
+.rc-mid small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-reason { color: var(--bad) !important; white-space: normal !important; }
+.rc-amt { font-family: var(--font-display); font-size: 1.05rem; white-space: nowrap; }
+.rc-row.neg .rc-amt { color: var(--bad); }
+.rc-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.rc-actions .rc-back { display: none; }
+.rc-foot { display: flex; gap: 8px; justify-content: flex-start; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.rc-total h3 { font-size: 1.3rem; }
+.rc-detail .receipt-paper { position: sticky; top: 0; }
+@media (max-width: 900px) {
+  .rc-split { grid-template-columns: minmax(0, 1fr); }
+  .rc-page.has-detail .rc-list, .rc-page.has-detail .rc-bar, .rc-page.has-detail .rc-kinds { display: none; }
+  .rc-page:not(.has-detail) .rc-detail { display: none; }
+  .rc-actions .rc-back { display: inline-flex; }
+  .rc-list { max-height: none; }
+}
+:root[data-theme="dark"] .rc-row.sel { background: #283214; }
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -3042,6 +3101,11 @@ function createSettings(ctx) {
         header: str(input.receipt?.header, { field: 'receipt.header', max: 200 }),
         footer: str(input.receipt?.footer, { field: 'receipt.footer', max: 200 }),
         showCustomer: input.receipt?.showCustomer !== false,
+        // الطباعة: حجم الورق (80 مم، 58 مم، أو فاتورة A4)، طباعة تلقائية بعد الدفع، وتذكرة مطبخ بلا أسعار
+        paper: ['80', '58', 'a4'].includes(input.receipt?.paper) ? input.receipt.paper : '80',
+        autoPrint: input.receipt?.autoPrint === true,
+        kitchenTicket: input.receipt?.kitchenTicket === true,
+        taxId: str(input.receipt?.taxId, { field: 'receipt.taxId', max: 40, optional: true }) || null,
       };
     }
     if ('cashVarianceAlert' in input) {
@@ -5783,7 +5847,7 @@ function createSales(ctx) {
     return rows.map((r) => ({
       id: r._id, number: r.number, type: r.type, status: r.status, createdAt: r.createdAt, total: r.totals.total,
       employeeName: r.employeeName, customerName: r.customerName, diningOption: r.diningOption,
-      payments: r.payments.map((p) => p.typeName), refundOfNumber: r.refundOfNumber ?? null,
+      payments: r.payments.map((p) => p.typeName), kinds: [...new Set(r.payments.map((p) => p.kind))], refundOfNumber: r.refundOfNumber ?? null,
       cancel: r.type === 'refund' ? !!r.cancel : !!r.cancelled, reason: r.type === 'refund' ? r.reason ?? null : r.cancelled?.reason ?? null,
       itemsCount: r.lines.reduce((a, l) => a + l.qty, 0),
     }));
@@ -9330,36 +9394,64 @@ const { openCancel } = __m_public_js_views_cancel_js;
 
 
 const STATUS = { paid: ['مدفوع', 'ok'], partially_refunded: ['مسترجع جزئياً', 'warn'], refunded: ['مسترجع', 'bad'] };
+const KIND = [['all', 'الكل'], ['cash', 'نقد'], ['card', 'كي وبطاقة'], ['other', 'محفظة وغيره'], ['back', 'المرتجع والملغى']];
+const dayIso = (offsetDays, tz) => new Date(Date.now() + tz * 60000 - offsetDays * 86400000).toISOString().slice(0, 10);
+
+/** فلترة القائمة المحمّلة حسب نوع الدفع/المرتجع (بلا طلب جديد للخادم) */
+function filtered(v) {
+  const k = v.kind ?? 'all';
+  return (v.list ?? []).filter((r) => {
+    if (k === 'all') return true;
+    if (k === 'back') return r.type === 'refund' || r.status !== 'paid' || r.cancel;
+    if (r.type !== 'sale') return false;
+    const kinds = r.kinds ?? [];
+    return k === 'other' ? kinds.some((x) => x !== 'cash' && x !== 'card') : kinds.includes(k);
+  });
+}
 
 const routes = {
   receipts(s) {
     const v = s.view.receipts ?? {};
-    const list = v.list;
-    const selected = v.detail;
     const tz = s.settings?.tzOffsetMin ?? 180;
+    const today = dayIso(0, tz);
+    const yesterday = dayIso(1, tz);
+    const list = v.list === undefined ? undefined : filtered(v);
+    const selected = v.detail;
+    // الملخص: ما في القائمة الحالية (صافي = المبيعات − المرتجعات)
+    const sales = (list ?? []).filter((r) => r.type === 'sale');
+    const back = (list ?? []).filter((r) => r.type === 'refund');
+    const net = sales.reduce((a, r) => a + r.total, 0) - back.reduce((a, r) => a + r.total, 0);
     let lastDay = '';
     const rows = (list ?? []).map((r) => {
       const day = localDate(r.createdAt, tz);
-      const head = day !== lastDay ? `<tr><th colspan="4">${day === localDate(Date.now(), tz) ? 'اليوم' : day}</th></tr>` : '';
+      const head = !v.date && day !== lastDay ? `<li class="rc-day">${day === localDate(Date.now(), tz) ? 'اليوم' : esc(day)}</li>` : '';
       lastDay = day;
-      return `${head}<tr class="click ${selected?.id === r.id ? 'sel' : ''}" data-action="receipt-open" data-id="${r.id}">
-        <td><b class="num">#${r.number}</b> ${r.type === 'refund' ? `<span class="pill bad">${r.cancel ? 'إلغاء' : 'استرجاع'}</span>` : r.cancel && r.status === 'refunded' ? '<span class="pill bad">ملغى</span>' : r.status !== 'paid' ? `<span class="pill ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span>` : ''}
-          <div class="muted small">${esc(r.payments.join(' + '))}${r.customerName ? ` · ${esc(r.customerName)}` : ''}</div>
-          ${r.cancel && r.reason ? `<div class="small" style="color:var(--bad)">✎ ${esc(r.reason)}</div>` : ''}</td>
-        <td class="muted small">${time(r.createdAt, tz)}</td><td class="muted small">${esc(r.employeeName)}</td>
-        <td class="num">${r.type === 'refund' ? '−' : ''}${money(r.total)}</td></tr>`;
+      const refund = r.type === 'refund';
+      const tag = refund ? `<span class="pill bad">${r.cancel ? 'إلغاء' : 'استرجاع'}${r.refundOfNumber ? ` لـ#${r.refundOfNumber}` : ''}</span>`
+        : r.cancel && r.status === 'refunded' ? '<span class="pill bad">ملغى</span>' : r.status !== 'paid' ? `<span class="pill ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span>` : '';
+      return `${head}<li><button class="rc-row ${selected?.id === r.id ? 'sel' : ''} ${refund ? 'neg' : ''}" data-action="receipt-open" data-id="${r.id}">
+        <span class="rc-no num">#${r.number}</span>
+        <span class="rc-mid"><span class="rc-top">${time(r.createdAt, tz)} · ${r.itemsCount ?? ''} صنف ${tag}</span>
+          <small>${esc(r.payments.join(' + '))}${r.customerName ? ` · ${esc(r.customerName)}` : ''} · ${esc(r.employeeName)}</small>
+          ${r.cancel && r.reason ? `<small class="rc-reason">✎ ${esc(r.reason)}</small>` : ''}</span>
+        <b class="rc-amt num">${refund ? '−' : ''}${money(r.total)}</b></button></li>`;
     }).join('');
-    return `<div class="page">
-      <div class="page-head"><h1>الإيصالات</h1></div>
-      <div class="split-view">
-        <div class="stack">
-          <div class="toolbar"><input type="search" id="rc-search" placeholder="رقم الإيصال أو اسم العميل" value="${esc(v.search ?? '')}" data-input="receipts-search" autocomplete="off">
-            <input type="date" id="rc-date" value="${esc(v.date ?? '')}" data-change="receipts-date" aria-label="اليوم"></div>
-          <div class="table-wrap" style="max-height:calc(100vh - 190px);overflow:auto">
-            ${list === undefined ? '<p class="muted" style="padding:16px">جارٍ التحميل…</p>' : list.length ? `<table><tbody>${rows}</tbody></table>` : `<div class="empty">${icon('receipt')}<p>لا إيصالات</p></div>`}
-          </div>
-        </div>
-        <div>${selected ? receiptCard(selected, s) : `<div class="card empty">${icon('receipt')}<p>اختر إيصالاً لعرض تفاصيله</p></div>`}</div>
+    const dayBtn = (iso, label) => `<button class="${v.date === iso ? 'on' : ''}" data-action="receipts-day" data-d="${iso}">${label}</button>`;
+    return `<div class="page rc-page ${selected ? 'has-detail' : ''}">
+      <div class="page-head"><h1>الإيصالات</h1>
+        ${list ? `<div class="rc-sum"><span><b class="num">${sales.length}</b> إيصال</span>${back.length ? `<span><b class="num">${back.length}</b> مرتجع</span>` : ''}<span>الصافي <b class="num">${money(net)}</b></span></div>` : ''}</div>
+      <div class="rc-bar">
+        <div class="search-box grow">${icon('search', 'sm')}<input type="search" id="rc-search" placeholder="رقم الإيصال أو اسم العميل" value="${esc(v.search ?? '')}" data-input="receipts-search" autocomplete="off" inputmode="search"></div>
+        <div class="seg">${dayBtn('', 'الكل')}${dayBtn(today, 'اليوم')}${dayBtn(yesterday, 'أمس')}</div>
+        <input type="date" id="rc-date" value="${esc(v.date && v.date !== today && v.date !== yesterday ? v.date : '')}" max="${today}" data-change="receipts-date" aria-label="يوم آخر">
+      </div>
+      <div class="rc-kinds">${KIND.map(([k, t]) => `<button class="chip ${(v.kind ?? 'all') === k ? 'on' : ''}" data-action="receipts-kind" data-k="${k}">${t}</button>`).join('')}</div>
+      <div class="rc-split">
+        <ul class="rc-list" data-keep-scroll="rc-list">
+          ${list === undefined ? '<li class="muted" style="padding:16px">جارٍ التحميل…</li>' : rows || `<li class="empty">${icon('receipt')}<p>${v.search || v.date || (v.kind && v.kind !== 'all') ? 'لا إيصالات بهذا البحث' : 'لا إيصالات بعد'}</p></li>`}
+          ${list && v.list.length >= 120 ? '<li class="muted small" style="padding:10px 14px">تظهر آخر 120 عملية. اختر يوماً أو ابحث برقم للوصول لغيرها.</li>' : ''}
+        </ul>
+        <div class="rc-detail">${selected ? receiptCard(selected, s) : `<div class="card empty">${icon('receipt')}<p>اختر إيصالاً لعرض تفاصيله وطباعته</p></div>`}</div>
       </div>
     </div>`;
   },
@@ -9368,8 +9460,15 @@ const routes = {
 function receiptCard(r, s) {
   const tz = s.settings?.tzOffsetMin ?? 180;
   const refundable = r.type === 'sale' && r.lines.some((l) => l.refundedQty < l.qty);
+  const canCancel = refundable && (can('pos.refund') || (can('pos.cancel') && r.shiftId && r.shiftId === s.shift?.id));
   return `<article class="receipt-paper">
-    <div class="row"><div><h2 class="num">#${r.number}</h2><div class="muted small">${dateTime(r.createdAt, tz)} · ${esc(r.employeeName)} · ${esc(r.diningOption ?? '')}</div></div>
+    <div class="rc-actions">
+      <button class="btn sm icon-only rc-back" data-action="receipt-close" aria-label="رجوع للقائمة">${icon('arrow', 'sm')}</button>
+      <button class="btn sm primary" data-action="receipt-print">${icon('print', 'sm')} طباعة</button>
+      <button class="btn sm" data-action="receipt-print" data-k="a4">${icon('receipt', 'sm')} فاتورة A4</button>
+      <button class="btn sm" data-action="receipt-share">${icon('chat', 'sm')} مشاركة</button>
+    </div>
+    <div class="row"><div><h2 class="num">#${r.number}</h2><div class="muted small">${dateTime(r.createdAt, tz)} · ${esc(r.employeeName)} · ${esc(r.diningOption ?? '')}${r.ticketName ? ` · ${esc(r.ticketName)}` : ''}</div></div>
       <span class="spacer"></span>${r.type === 'refund' ? `<span class="pill bad">${r.cancel ? 'إلغاء' : 'استرجاع'} للإيصال #${r.refundOfNumber}</span>${r.wasteCost ? ' <span class="pill warn">هدر</span>' : ''}` : r.cancelled?.full ? '<span class="pill bad">ملغى</span>' : `<span class="pill ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span>`}</div>
     ${r.customerName ? `<div class="row small">${icon('user', 'sm')} ${esc(r.customerName)}${r.pointsEarned ? ` · <span class="pill olive">+${r.pointsEarned} نقطة</span>` : ''}${r.pointsRedeemed ? ` · <span class="pill">استبدل ${r.pointsRedeemed}</span>` : ''}</div>` : ''}
     ${r.reason ? `<div class="small muted">السبب: ${esc(r.reason)}</div>` : ''}
@@ -9384,14 +9483,12 @@ function receiptCard(r, s) {
     <div class="r-line"><span class="muted">المجموع</span><span class="num">${money(r.totals.gross)}</span></div>
     ${r.totals.discountTotal ? `<div class="r-line"><span class="muted">الخصومات${r.discounts?.length ? ` (${esc(r.discounts.map((d) => d.name).join('، '))})` : ''}</span><span class="num">−${money(r.totals.discountTotal)}</span></div>` : ''}
     ${r.totals.tax ? `<div class="r-line"><span class="muted">الضريبة${r.totals.taxMode === 'included' ? ' (مشمولة)' : ''}</span><span class="num">${money(r.totals.tax)}</span></div>` : ''}
-    <div class="r-line"><h3>${r.type === 'refund' ? 'المبلغ المسترجع' : 'الإجمالي'}</h3><h3 class="num">${money(r.totals.total)}</h3></div>
+    <div class="r-line rc-total"><h3>${r.type === 'refund' ? 'المبلغ المسترجع' : 'الإجمالي'}</h3><h3 class="num">${money(r.totals.total)}</h3></div>
     ${r.payments.map((p) => `<div class="r-line small"><span>${esc(p.typeName)}${p.tendered > p.amount ? ` · مستلم ${money(p.tendered)}` : ''}</span><span class="num">${money(p.amount)}${p.change ? ` · باقي ${money(p.change)}` : ''}</span></div>`).join('')}
+    ${(canCancel || (refundable && can('pos.refund'))) ? `<div class="rc-foot">
+      ${refundable && can('pos.refund') ? `<button class="btn sm" data-action="refund-start">${icon('refund', 'sm')} استرجاع</button>` : ''}
+      ${canCancel ? `<button class="btn sm danger" data-action="receipt-cancel">${icon('x', 'sm')} إلغاء الطلب</button>` : ''}</div>` : ''}
     ${r.refunds?.length ? `<div class="dash"></div><div class="small"><b>الاسترجاعات:</b> ${r.refunds.map((x) => `<a href="#/receipts" data-action="receipt-open" data-id="${x.id}">#${x.number}</a> (${money(x.totals.total)})`).join(' · ')}</div>` : ''}
-    <div class="row wrap" style="margin-top:6px">
-      <button class="btn" data-action="receipt-print">${icon('print', 'sm')} طباعة</button>
-      ${refundable && (can('pos.refund') || (can('pos.cancel') && r.shiftId && r.shiftId === s.shift?.id)) ? `<button class="btn danger" data-action="receipt-cancel">${icon('x', 'sm')} إلغاء الطلب</button>` : ''}
-      ${refundable && can('pos.refund') ? `<button class="btn" data-action="refund-start">${icon('refund', 'sm')} استرجاع</button>` : ''}
-    </div>
   </article>`;
 }
 
@@ -9421,13 +9518,13 @@ const modals = {
       </form>` });
   },
   'receipt-preview'(s) {
-    return modalFrame({ title: s.modal.title ?? 'معاينة الإيصال', body: `<div style="background:#fff;border-radius:8px;padding:8px">${s.modal.html}</div>
+    return modalFrame({ title: s.modal.title ?? 'معاينة الإيصال', cls: s.modal.size === 'a4' ? 'wide' : '', body: `<div style="background:#fff;border-radius:8px;padding:8px">${s.modal.html}</div>
       <p class="muted small">الطباعة متاحة في التطبيق المثبت على جهازك؛ هذه معاينة فقط.</p>` });
   },
 };
 
 async function enter(params) {
-  if (!state.view.receipts) state.view.receipts = { search: '', date: '' };
+  if (!state.view.receipts) state.view.receipts = { search: '', date: dayIso(0, state.settings?.tzOffsetMin ?? 180), kind: 'all' };
   await loadList();
   if (params.sub) await openReceipt(params.sub);
 }
@@ -9453,8 +9550,17 @@ on({
     v.timer = setTimeout(() => loadList().catch(fail), 250);
   },
   'receipts-date': (el) => { state.view.receipts.date = el.value; loadList().catch(fail); },
+  'receipts-day': (el) => { state.view.receipts.date = el.dataset.d; loadList().catch(fail); },
+  'receipts-kind': (el) => { state.view.receipts.kind = el.dataset.k; render(); },
+  'receipt-close': () => { state.view.receipts.detail = null; render(); },
+  'receipt-share': async () => {
+    const r = state.view.receipts.detail;
+    const text = receiptText(r);
+    if (navigator.share) { try { await navigator.share({ title: `إيصال #${r.number}`, text }); } catch (e) { if (e?.name !== 'AbortError') toast('تعذرت المشاركة', 'bad'); } return; }
+    try { await navigator.clipboard.writeText(text); toast('نُسخ الإيصال', 'ok'); } catch { toast('تعذر النسخ', 'bad'); }
+  },
   'receipt-open': (el) => openReceipt(el.dataset.id).catch(fail),
-  'receipt-print': () => printReceipt(state.view.receipts.detail),
+  'receipt-print': (el) => printReceipt(state.view.receipts.detail, { paper: el.dataset.k || undefined }),
   'receipt-cancel': () => {
     const r = state.view.receipts.detail;
     openCancel({ id: r.id, number: r.number, prep: r.prep, paymentTypeId: r.payments[0]?.typeId ?? null,
@@ -9487,13 +9593,16 @@ on({
 });
 
 // ---------------------------------------------------------------- الطباعة (80 مم)
-function receiptHtml(r, settings) {
+/** إيصال حراري (80 أو 58 مم) */
+function receiptHtml(r, settings, { paper } = {}) {
   const s = settings ?? state.settings ?? {};
   const tz = s.tzOffsetMin ?? 180;
+  const size = paper ?? s.receipt?.paper ?? '80';
   const m = (n) => money(n, { symbol: false });
-  return `<div class="paper80" dir="rtl">
+  return `<div class="paper80 ${size === '58' ? 'p58' : ''}" dir="rtl">
     <div class="c big">${esc(s.name ?? '')}</div>
     ${s.address ? `<div class="c">${esc(s.address)}</div>` : ''}${s.phone ? `<div class="c" dir="ltr">${esc(s.phone)}</div>` : ''}
+    ${s.receipt?.taxId ? `<div class="c">الرقم الضريبي: ${esc(s.receipt.taxId)}</div>` : ''}
     ${s.receipt?.header ? `<div class="c">${esc(s.receipt.header)}</div>` : ''}
     <hr><div class="row80"><b>${r.type === 'refund' ? 'استرجاع' : 'إيصال'} #${r.number}</b><span>${esc(r.diningOption ?? '')}</span></div>
     <div>${dateTime(r.createdAt, tz)}</div><div>الكاشير: ${esc(r.employeeName)}</div>
@@ -9511,20 +9620,85 @@ function receiptHtml(r, settings) {
   </div>`;
 }
 
-function printReceipt(r) {
-  printHtml(receiptHtml(r));
+/** فاتورة A4: لمن يطلب فاتورة رسمية (شركة، حساب، مصاريف عمل) */
+function invoiceHtml(r, settings) {
+  const s = settings ?? state.settings ?? {};
+  const tz = s.tzOffsetMin ?? 180;
+  const m = (n) => money(n, { symbol: false });
+  const refund = r.type === 'refund';
+  return `<div class="inv" dir="rtl">
+    <header class="inv-head"><div><h1>${esc(s.name ?? '')}</h1>
+        ${s.address ? `<div>${esc(s.address)}</div>` : ''}${s.phone ? `<div dir="ltr" style="text-align:end">${esc(s.phone)}</div>` : ''}
+        ${s.receipt?.taxId ? `<div>الرقم الضريبي: ${esc(s.receipt.taxId)}</div>` : ''}</div>
+      <div class="inv-title"><h2>${refund ? 'إشعار استرجاع' : 'فاتورة'}</h2><div>رقم <b>${r.number}</b></div><div>${dateTime(r.createdAt, tz)}</div></div></header>
+    <div class="inv-meta">
+      ${r.customerName ? `<div><span>العميل</span><b>${esc(r.customerName)}</b></div>` : ''}
+      <div><span>نوع الطلب</span><b>${esc(r.diningOption ?? '')}${r.ticketName ? ` · ${esc(r.ticketName)}` : ''}</b></div>
+      <div><span>الكاشير</span><b>${esc(r.employeeName)}</b></div>
+      ${refund && r.refundOfNumber ? `<div><span>للفاتورة</span><b>#${r.refundOfNumber}</b></div>` : ''}
+    </div>
+    <table class="inv-table"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الخصم</th><th>المجموع</th></tr></thead><tbody>
+      ${r.lines.map((l, i) => `<tr><td>${i + 1}</td><td><b>${esc(l.itemName)}</b>${l.variantName ? ` ${esc(l.variantName)}` : ''}${l.modifiers.length ? `<div class="inv-sub">${l.modifiers.map((x) => esc(x.name)).join('، ')}</div>` : ''}</td>
+        <td>${l.qty}</td><td>${m(l.unitPrice ?? Math.round(l.gross / l.qty))}</td><td>${l.discount ? m(l.discount) : '—'}</td><td>${m(l.net ?? l.gross)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="inv-totals">
+      <div><span>المجموع</span><b>${m(r.totals.gross)}</b></div>
+      ${r.totals.discountTotal ? `<div><span>الخصومات</span><b>-${m(r.totals.discountTotal)}</b></div>` : ''}
+      ${r.totals.tax ? `<div><span>${esc(s.tax?.name ?? 'الضريبة')}${r.totals.taxMode === 'included' ? ' (مشمولة)' : ''}</span><b>${m(r.totals.tax)}</b></div>` : ''}
+      <div class="grand"><span>${refund ? 'المبلغ المسترجع' : 'الإجمالي'}</span><b>${m(r.totals.total)} د.ع</b></div>
+      ${r.payments.map((p) => `<div class="pay"><span>${esc(p.typeName)}</span><b>${m(p.amount)}</b></div>`).join('')}
+    </div>
+    <footer class="inv-foot">${s.receipt?.footer ? esc(s.receipt.footer) : 'شكراً لزيارتكم'}</footer>
+  </div>`;
 }
 
-/** طباعة ورقة 80 مم (الإيصال أو التقرير اليومي). النسخة التجريبية تعرض معاينة بدل نافذة الطباعة */
-function printHtml(html, title = 'معاينة الإيصال') {
-  if (globalThis.MORECASH_BACKEND) { openModal({ type: 'receipt-preview', html, title }); return; }
+/** تذكرة المطبخ: الأصناف والإضافات والملاحظات بخط كبير، بلا أسعار (لمن لا يستخدم شاشة التحضير) */
+function kitchenHtml(r, settings) {
+  const s = settings ?? state.settings ?? {};
+  const tz = s.tzOffsetMin ?? 180;
+  const left = (l) => l.qty - (l.sentQty ?? 0);
+  return `<div class="paper80 kitchen ${s.receipt?.paper === '58' ? 'p58' : ''}" dir="rtl">
+    <div class="c big">طلب #${r.number}</div><div class="c">${esc(r.diningOption ?? '')}${r.ticketName ? ` · ${esc(r.ticketName)}` : ''} · ${time(r.createdAt, tz)}</div>
+    ${r.customerPrefs ? `<div class="c">⚠ ${esc(r.customerPrefs)}</div>` : ''}<hr>
+    ${r.lines.filter((l) => left(l) > 0).map((l) => `<div class="k-line"><b>${left(l)}×</b> ${esc(l.itemName)}${l.variantName ? ` ${esc(l.variantName)}` : ''}</div>
+      ${l.modifiers.length ? `<div>&nbsp;&nbsp;+ ${l.modifiers.map((x) => esc(x.name)).join('، ')}</div>` : ''}${l.note ? `<div>&nbsp;&nbsp;✎ ${esc(l.note)}</div>` : ''}`).join('')}
+    <hr><div class="c">${esc(r.employeeName)}</div></div>`;
+}
+
+/** طباعة الإيصال بحجم الورق المختار في الإعدادات، أو فاتورة A4 عند الطلب؛ مع تذكرة المطبخ إن طُلبت */
+function printReceipt(r, { paper, withKitchen = false } = {}) {
+  const s = state.settings ?? {};
+  const size = paper ?? s.receipt?.paper ?? '80';
+  if (size === 'a4') { printHtml(invoiceHtml(r), 'معاينة الفاتورة', 'a4'); return; }
+  const kitchen = withKitchen && r.lines.some((l) => l.qty > (l.sentQty ?? 0)) ? `<div class="page-break"></div>${kitchenHtml(r)}` : '';
+  printHtml(receiptHtml(r, s, { paper: size }) + kitchen, 'معاينة الإيصال', size);
+}
+
+/** نص الإيصال للمشاركة (واتساب، رسالة) */
+function receiptText(r) {
+  const s = state.settings ?? {};
+  const tz = s.tzOffsetMin ?? 180;
+  const m = (n) => money(n);
+  return [`${s.name ?? ''} · ${r.type === 'refund' ? 'استرجاع' : 'إيصال'} #${r.number}`, dateTime(r.createdAt, tz), '',
+    ...r.lines.map((l) => `${l.qty}× ${l.itemName}${l.variantName ? ` ${l.variantName}` : ''} — ${m(l.gross)}`), '',
+    ...(r.totals.discountTotal ? [`الخصم: −${m(r.totals.discountTotal)}`] : []),
+    `الإجمالي: ${m(r.totals.total)}`, ...r.payments.map((p) => `${p.typeName}: ${m(p.amount)}`), ...(s.receipt?.footer ? ['', s.receipt.footer] : [])].join('\n');
+}
+
+/** طباعة ورقة (إيصال 80/58 مم، فاتورة A4، أو التقرير اليومي). النسخة التجريبية تعرض معاينة بدل نافذة الطباعة */
+function printHtml(html, title = 'معاينة الإيصال', size = '80') {
+  if (globalThis.MORECASH_BACKEND) { openModal({ type: 'receipt-preview', html, title, size }); return; }
   let area = document.getElementById('print-area');
   if (!area) { area = document.createElement('div'); area.id = 'print-area'; document.body.appendChild(area); }
+  // حجم الصفحة للطابعة: الحراري بعرض الورق وطول مفتوح، والفاتورة A4 بهوامش
+  let page = document.getElementById('print-page');
+  if (!page) { page = document.createElement('style'); page.id = 'print-page'; document.head.appendChild(page); }
+  page.textContent = `@media print { @page { ${size === 'a4' ? 'size: A4; margin: 12mm;' : `size: ${size === '58' ? '58mm' : '80mm'} auto; margin: 0;`} } }`;
   area.innerHTML = html;
   window.print();
 }
 
-return { routes, modals, enter, receiptHtml, printReceipt, printHtml };
+return { routes, modals, enter, receiptHtml, invoiceHtml, kitchenHtml, printReceipt, receiptText, printHtml };
 })();
 
 // ---- public/js/images.js
@@ -9755,7 +9929,7 @@ const { esc, money, parseAmount, pct, time } = __m_shared_format_js;
 const { del, get, post, uid } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { busy, can, closeModal, fail, field, modalFrame, on, onRendered, openModal, render, state, toast } = __m_public_js_ui_js;
-const { printReceipt } = __m_public_js_views_receipts_js;
+const { kitchenHtml, printHtml, printReceipt } = __m_public_js_views_receipts_js;
 const { imageSrc, syncImages } = __m_public_js_images_js;
 const { itemEmoji } = __m_public_js_emoji_js;
 const { floorLegend, floorMap, floorTables, hasFloor } = __m_public_js_floor_js;
@@ -9770,6 +9944,8 @@ const { discardFailed, failedSales, pendingSales, queueSale, rememberBootstrap, 
 
 
 
+
+const printKitchen = (r) => { if (r.lines.some((l) => l.qty > (l.sentQty ?? 0))) printHtml(kitchenHtml(r), 'تذكرة المطبخ', state.settings?.receipt?.paper === '58' ? '58' : '80'); };
 
 
 
@@ -10291,7 +10467,7 @@ function doneView(m) {
     ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
     ${m.pagerToken ? `<div class="pager-qr">${qrSvg(`${location.origin}/#/p/${m.pagerToken}`, { px: 132 })}
       <div><b>خلّ تلفونك هو البيجر</b><span>امسح الرمز وتابع طلبك #${m.receipt.number}. يوصلك تنبيه لما يجهز، بلا تطبيق.</span></div></div>` : ''}
-    <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button>`}
+    <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button><button class="btn lg" data-action="pay-print" data-k="a4" title="فاتورة A4">${icon('receipt', 'sm')} فاتورة</button>`}
       <button class="btn primary lg" style="flex:1.4" data-action="pay-new" autofocus>طلب جديد</button></div>
   </div></div>`;
 }
@@ -10661,6 +10837,9 @@ on({
       return;
     }
     state.modal = { type: 'pay', stage: 'done', receipt: r.receipt };
+    // طباعة تلقائية بعد الدفع (من الإعدادات)، ومعها تذكرة المطبخ إن طُلبت
+    const rc = state.settings?.receipt ?? {};
+    if (rc.autoPrint || rc.kitchenTicket) setTimeout(() => (rc.autoPrint ? printReceipt(r.receipt, { withKitchen: !!rc.kitchenTicket }) : printKitchen(r.receipt)), 50);
     // «البيجر»: طلب ينتظر التحضير → رمز يمسحه الزبون من الشاشة ويتابعه على تلفونه
     if (r.receipt.prep?.status === 'new') {
       const done = state.modal;
@@ -10670,7 +10849,7 @@ on({
     state.pos.cart = emptyCart();
     refreshAvailability();
   }),
-  'pay-print': () => printReceipt(state.modal.receipt),
+  'pay-print': (el) => printReceipt(state.modal.receipt, { paper: el.dataset.k || undefined }),
   'pay-new': () => closeModal(),
 });
 
@@ -12540,7 +12719,7 @@ const { ROLES } = __m_shared_perms_js;
 const { del, get, post, put, uid } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { accountCard, loadAccount } = __m_public_js_views_account_js;
-const { printHtml } = __m_public_js_views_receipts_js;
+const { printHtml, printReceipt } = __m_public_js_views_receipts_js;
 const { rememberSession } = __m_public_js_offline_js;
 const { imageSrc, putImage, resizeImage, syncImages } = __m_public_js_images_js;
 const { EMOJIS, guessEmoji } = __m_public_js_emoji_js;
@@ -13029,7 +13208,13 @@ const PAGES = {
           <div class="grid-3">${field('الاسم', `<input name="name" id="st-name" required value="${esc(st.name)}">`)}${field('العنوان', `<input name="address" id="st-address" value="${esc(st.address)}">`)}${field('الهاتف', `<input name="phone" id="st-phone" dir="ltr" value="${esc(st.phone)}">`)}</div>
           ${field('واتساب لاستلام تقرير الوردية', `<input name="reportPhone" id="st-report-phone" dir="ltr" inputmode="tel" value="${esc(st.reportPhone ?? '')}" placeholder="07701234567">`, 'عند إغلاق كل وردية يظهر زر يرسل التقرير لهذا الرقم على واتساب')}
           <div class="grid-2">${field('ترويسة الإيصال', `<input name="header" id="st-header" value="${esc(st.receipt.header)}">`)}${field('تذييل الإيصال', `<input name="footer" id="st-footer" value="${esc(st.receipt.footer)}">`)}</div>
-          <label class="check"><input type="checkbox" name="showCustomer" ${st.receipt.showCustomer ? 'checked' : ''}> إظهار اسم العميل على الإيصال</label></section>
+          <label class="check"><input type="checkbox" name="showCustomer" ${st.receipt.showCustomer ? 'checked' : ''}> إظهار اسم العميل على الإيصال</label>
+          <h3 style="margin-top:6px">الطباعة</h3>
+          <div class="grid-2">${field('ورق الطابعة', `<select name="paper" id="st-paper"><option value="80" ${(st.receipt.paper ?? '80') === '80' ? 'selected' : ''}>إيصال حراري 80 مم</option><option value="58" ${st.receipt.paper === '58' ? 'selected' : ''}>إيصال حراري 58 مم (الطابعات الصغيرة)</option><option value="a4" ${st.receipt.paper === 'a4' ? 'selected' : ''}>فاتورة A4 (طابعة عادية)</option></select>`, 'الفاتورة A4 متاحة دائماً من زر «فاتورة» مهما كان اختيارك')}
+            ${field('الرقم الضريبي (اختياري)', `<input name="taxId" id="st-taxid" maxlength="40" value="${esc(st.receipt.taxId ?? '')}">`, 'يظهر على الإيصال والفاتورة')}</div>
+          <label class="check"><input type="checkbox" name="autoPrint" ${st.receipt.autoPrint ? 'checked' : ''}> طباعة الإيصال تلقائياً بعد كل دفع</label>
+          <label class="check"><input type="checkbox" name="kitchenTicket" ${st.receipt.kitchenTicket ? 'checked' : ''}> طباعة تذكرة للمطبخ بلا أسعار بعد كل طلب (لمن لا يستخدم شاشة التحضير)</label>
+          <button type="button" class="btn sm" data-action="print-test" style="align-self:flex-start">${icon('print', 'sm')} اطبع إيصال تجربة</button></section>
         <section class="card pad stack"><h2>الضريبة والنقد</h2>
           <div class="grid-3">
             ${field('الضريبة', `<select name="taxMode" id="st-tax-mode"><option value="none" ${st.tax.mode === 'none' ? 'selected' : ''}>بلا ضريبة</option><option value="added" ${st.tax.mode === 'added' ? 'selected' : ''}>مضافة على السعر</option><option value="included" ${st.tax.mode === 'included' ? 'selected' : ''}>مشمولة في السعر</option></select>`)}
@@ -13910,13 +14095,21 @@ on({
   }),
 
   // الإعدادات
+  'print-test': () => {
+    const form = document.querySelector('form[data-form="settings-save"]');
+    const paper = form?.querySelector('[name="paper"]')?.value ?? '80';
+    const now = new Date().toISOString();
+    printReceipt({ type: 'sale', number: 1000, createdAt: now, employeeName: state.employee?.name ?? '', diningOption: 'تجربة طباعة', ticketName: null, customerName: null,
+      lines: [{ qty: 2, itemName: 'لاتيه', variantName: 'وسط', unitPrice: 5000, gross: 10000, discount: 0, net: 10000, modifiers: [{ name: 'حليب شوفان' }] }, { qty: 1, itemName: 'كرواسون', variantName: '', unitPrice: 2500, gross: 2500, discount: 0, net: 2500, modifiers: [] }],
+      totals: { gross: 12500, discountTotal: 0, tax: 0, total: 12500 }, payments: [{ typeName: 'نقد', amount: 12500, tendered: 15000, change: 2500 }] }, { paper });
+  },
   'settings-add-pt': () => { const st = A().settings; st.paymentTypes.push({ id: `pt${Date.now().toString(36)}`, name: 'طريقة جديدة', kind: 'other', active: true }); render(); },
   'settings-save': (_el, _e, d) => busy(async () => {
     const st = A().settings;
     const names = String(d.dining).split(/[،,]/).map((x) => x.trim()).filter(Boolean);
     const body = {
       name: d.name, address: d.address, phone: d.phone, reportPhone: d.reportPhone ?? '',
-      receipt: { header: d.header, footer: d.footer, showCustomer: d.showCustomer },
+      receipt: { header: d.header, footer: d.footer, showCustomer: d.showCustomer, paper: d.paper || '80', autoPrint: d.autoPrint, kitchenTicket: d.kitchenTicket, taxId: d.taxId || null },
       tax: { mode: d.taxMode, rateBp: d.taxMode === 'none' ? 0 : percentToBp(d.taxRate), name: d.taxName || 'ضريبة' },
       cashVarianceAlert: num(d.cashVarianceAlert, 'تنبيه الفرق'),
       paymentTypes: st.paymentTypes.map((p, i) => ({ id: p.id, name: d[`pt_name_${i}`], kind: d[`pt_kind_${i}`], active: d[`pt_active_${i}`] })),

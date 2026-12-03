@@ -225,6 +225,11 @@ export function createSettings(ctx) {
         header: str(input.receipt?.header, { field: 'receipt.header', max: 200 }),
         footer: str(input.receipt?.footer, { field: 'receipt.footer', max: 200 }),
         showCustomer: input.receipt?.showCustomer !== false,
+        // الطباعة: حجم الورق (80 مم، 58 مم، أو فاتورة A4)، طباعة تلقائية بعد الدفع، وتذكرة مطبخ بلا أسعار
+        paper: ['80', '58', 'a4'].includes(input.receipt?.paper) ? input.receipt.paper : '80',
+        autoPrint: input.receipt?.autoPrint === true,
+        kitchenTicket: input.receipt?.kitchenTicket === true,
+        taxId: str(input.receipt?.taxId, { field: 'receipt.taxId', max: 40, optional: true }) || null,
       };
     }
     if ('cashVarianceAlert' in input) {

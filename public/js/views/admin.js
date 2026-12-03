@@ -6,7 +6,7 @@ import { ROLES } from '../../../shared/perms.js';
 import { del, get, post, put, uid } from '../api.js';
 import { icon } from '../icons.js';
 import { accountCard, loadAccount } from './account.js';
-import { printHtml } from './receipts.js';
+import { printHtml, printReceipt } from './receipts.js';
 import { rememberSession } from '../offline.js';
 import { imageSrc, putImage, resizeImage, syncImages } from '../images.js';
 import { EMOJIS, guessEmoji } from '../emoji.js';
@@ -478,7 +478,13 @@ const PAGES = {
           <div class="grid-3">${field('الاسم', `<input name="name" id="st-name" required value="${esc(st.name)}">`)}${field('العنوان', `<input name="address" id="st-address" value="${esc(st.address)}">`)}${field('الهاتف', `<input name="phone" id="st-phone" dir="ltr" value="${esc(st.phone)}">`)}</div>
           ${field('واتساب لاستلام تقرير الوردية', `<input name="reportPhone" id="st-report-phone" dir="ltr" inputmode="tel" value="${esc(st.reportPhone ?? '')}" placeholder="07701234567">`, 'عند إغلاق كل وردية يظهر زر يرسل التقرير لهذا الرقم على واتساب')}
           <div class="grid-2">${field('ترويسة الإيصال', `<input name="header" id="st-header" value="${esc(st.receipt.header)}">`)}${field('تذييل الإيصال', `<input name="footer" id="st-footer" value="${esc(st.receipt.footer)}">`)}</div>
-          <label class="check"><input type="checkbox" name="showCustomer" ${st.receipt.showCustomer ? 'checked' : ''}> إظهار اسم العميل على الإيصال</label></section>
+          <label class="check"><input type="checkbox" name="showCustomer" ${st.receipt.showCustomer ? 'checked' : ''}> إظهار اسم العميل على الإيصال</label>
+          <h3 style="margin-top:6px">الطباعة</h3>
+          <div class="grid-2">${field('ورق الطابعة', `<select name="paper" id="st-paper"><option value="80" ${(st.receipt.paper ?? '80') === '80' ? 'selected' : ''}>إيصال حراري 80 مم</option><option value="58" ${st.receipt.paper === '58' ? 'selected' : ''}>إيصال حراري 58 مم (الطابعات الصغيرة)</option><option value="a4" ${st.receipt.paper === 'a4' ? 'selected' : ''}>فاتورة A4 (طابعة عادية)</option></select>`, 'الفاتورة A4 متاحة دائماً من زر «فاتورة» مهما كان اختيارك')}
+            ${field('الرقم الضريبي (اختياري)', `<input name="taxId" id="st-taxid" maxlength="40" value="${esc(st.receipt.taxId ?? '')}">`, 'يظهر على الإيصال والفاتورة')}</div>
+          <label class="check"><input type="checkbox" name="autoPrint" ${st.receipt.autoPrint ? 'checked' : ''}> طباعة الإيصال تلقائياً بعد كل دفع</label>
+          <label class="check"><input type="checkbox" name="kitchenTicket" ${st.receipt.kitchenTicket ? 'checked' : ''}> طباعة تذكرة للمطبخ بلا أسعار بعد كل طلب (لمن لا يستخدم شاشة التحضير)</label>
+          <button type="button" class="btn sm" data-action="print-test" style="align-self:flex-start">${icon('print', 'sm')} اطبع إيصال تجربة</button></section>
         <section class="card pad stack"><h2>الضريبة والنقد</h2>
           <div class="grid-3">
             ${field('الضريبة', `<select name="taxMode" id="st-tax-mode"><option value="none" ${st.tax.mode === 'none' ? 'selected' : ''}>بلا ضريبة</option><option value="added" ${st.tax.mode === 'added' ? 'selected' : ''}>مضافة على السعر</option><option value="included" ${st.tax.mode === 'included' ? 'selected' : ''}>مشمولة في السعر</option></select>`)}
@@ -1359,13 +1365,21 @@ on({
   }),
 
   // الإعدادات
+  'print-test': () => {
+    const form = document.querySelector('form[data-form="settings-save"]');
+    const paper = form?.querySelector('[name="paper"]')?.value ?? '80';
+    const now = new Date().toISOString();
+    printReceipt({ type: 'sale', number: 1000, createdAt: now, employeeName: state.employee?.name ?? '', diningOption: 'تجربة طباعة', ticketName: null, customerName: null,
+      lines: [{ qty: 2, itemName: 'لاتيه', variantName: 'وسط', unitPrice: 5000, gross: 10000, discount: 0, net: 10000, modifiers: [{ name: 'حليب شوفان' }] }, { qty: 1, itemName: 'كرواسون', variantName: '', unitPrice: 2500, gross: 2500, discount: 0, net: 2500, modifiers: [] }],
+      totals: { gross: 12500, discountTotal: 0, tax: 0, total: 12500 }, payments: [{ typeName: 'نقد', amount: 12500, tendered: 15000, change: 2500 }] }, { paper });
+  },
   'settings-add-pt': () => { const st = A().settings; st.paymentTypes.push({ id: `pt${Date.now().toString(36)}`, name: 'طريقة جديدة', kind: 'other', active: true }); render(); },
   'settings-save': (_el, _e, d) => busy(async () => {
     const st = A().settings;
     const names = String(d.dining).split(/[،,]/).map((x) => x.trim()).filter(Boolean);
     const body = {
       name: d.name, address: d.address, phone: d.phone, reportPhone: d.reportPhone ?? '',
-      receipt: { header: d.header, footer: d.footer, showCustomer: d.showCustomer },
+      receipt: { header: d.header, footer: d.footer, showCustomer: d.showCustomer, paper: d.paper || '80', autoPrint: d.autoPrint, kitchenTicket: d.kitchenTicket, taxId: d.taxId || null },
       tax: { mode: d.taxMode, rateBp: d.taxMode === 'none' ? 0 : percentToBp(d.taxRate), name: d.taxName || 'ضريبة' },
       cashVarianceAlert: num(d.cashVarianceAlert, 'تنبيه الفرق'),
       paymentTypes: st.paymentTypes.map((p, i) => ({ id: p.id, name: d[`pt_name_${i}`], kind: d[`pt_kind_${i}`], active: d[`pt_active_${i}`] })),

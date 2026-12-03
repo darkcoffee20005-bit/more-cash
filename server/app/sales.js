@@ -556,7 +556,7 @@ export function createSales(ctx) {
     return rows.map((r) => ({
       id: r._id, number: r.number, type: r.type, status: r.status, createdAt: r.createdAt, total: r.totals.total,
       employeeName: r.employeeName, customerName: r.customerName, diningOption: r.diningOption,
-      payments: r.payments.map((p) => p.typeName), refundOfNumber: r.refundOfNumber ?? null,
+      payments: r.payments.map((p) => p.typeName), kinds: [...new Set(r.payments.map((p) => p.kind))], refundOfNumber: r.refundOfNumber ?? null,
       cancel: r.type === 'refund' ? !!r.cancel : !!r.cancelled, reason: r.type === 'refund' ? r.reason ?? null : r.cancelled?.reason ?? null,
       itemsCount: r.lines.reduce((a, l) => a + l.qty, 0),
     }));

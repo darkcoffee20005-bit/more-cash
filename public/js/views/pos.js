@@ -7,7 +7,9 @@ import { esc, money, parseAmount, pct, time } from '../../../shared/format.js';
 import { del, get, post, uid } from '../api.js';
 import { icon } from '../icons.js';
 import { busy, can, closeModal, fail, field, modalFrame, on, onRendered, openModal, render, state, toast } from '../ui.js';
-import { printReceipt } from './receipts.js';
+import { kitchenHtml, printHtml, printReceipt } from './receipts.js';
+
+const printKitchen = (r) => { if (r.lines.some((l) => l.qty > (l.sentQty ?? 0))) printHtml(kitchenHtml(r), 'تذكرة المطبخ', state.settings?.receipt?.paper === '58' ? '58' : '80'); };
 import { imageSrc, syncImages } from '../images.js';
 import { itemEmoji } from '../emoji.js';
 import { floorLegend, floorMap, floorTables, hasFloor } from '../floor.js';
@@ -529,7 +531,7 @@ function doneView(m) {
     ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
     ${m.pagerToken ? `<div class="pager-qr">${qrSvg(`${location.origin}/#/p/${m.pagerToken}`, { px: 132 })}
       <div><b>خلّ تلفونك هو البيجر</b><span>امسح الرمز وتابع طلبك #${m.receipt.number}. يوصلك تنبيه لما يجهز، بلا تطبيق.</span></div></div>` : ''}
-    <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button>`}
+    <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button><button class="btn lg" data-action="pay-print" data-k="a4" title="فاتورة A4">${icon('receipt', 'sm')} فاتورة</button>`}
       <button class="btn primary lg" style="flex:1.4" data-action="pay-new" autofocus>طلب جديد</button></div>
   </div></div>`;
 }
@@ -899,6 +901,9 @@ on({
       return;
     }
     state.modal = { type: 'pay', stage: 'done', receipt: r.receipt };
+    // طباعة تلقائية بعد الدفع (من الإعدادات)، ومعها تذكرة المطبخ إن طُلبت
+    const rc = state.settings?.receipt ?? {};
+    if (rc.autoPrint || rc.kitchenTicket) setTimeout(() => (rc.autoPrint ? printReceipt(r.receipt, { withKitchen: !!rc.kitchenTicket }) : printKitchen(r.receipt)), 50);
     // «البيجر»: طلب ينتظر التحضير → رمز يمسحه الزبون من الشاشة ويتابعه على تلفونه
     if (r.receipt.prep?.status === 'new') {
       const done = state.modal;
@@ -908,7 +913,7 @@ on({
     state.pos.cart = emptyCart();
     refreshAvailability();
   }),
-  'pay-print': () => printReceipt(state.modal.receipt),
+  'pay-print': (el) => printReceipt(state.modal.receipt, { paper: el.dataset.k || undefined }),
   'pay-new': () => closeModal(),
 });
 

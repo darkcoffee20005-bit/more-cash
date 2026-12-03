@@ -1535,3 +1535,62 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .lc.compact .lc-big { font-size: 1.6rem; }
 .qg-card-wrap { padding: 0 16px 10px; }
 .cp-wrap { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
+
+/* ---------------------------------------------------------------- الطباعة: 58 مم، فاتورة A4، تذكرة المطبخ */
+.paper80.p58 { width: 48mm; font-size: 11px; }
+.paper80.kitchen { font-size: 15px; }
+.paper80.kitchen .k-line { font-size: 17px; font-weight: 700; margin-top: 4px; }
+.page-break { break-after: page; page-break-after: always; height: 0; }
+.inv { width: 100%; max-width: 186mm; margin: 0 auto; font-family: var(--font-body); color: #111; background: #fff; font-size: 13px; }
+.inv-head { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 14px; border-bottom: 2px solid #073c3c; }
+.inv-head h1 { margin: 0 0 4px; font-family: var(--font-display); font-size: 22px; color: #073c3c; }
+.inv-title { text-align: end; } .inv-title h2 { margin: 0 0 4px; font-size: 20px; color: #4f5e10; }
+.inv-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.inv-meta div { display: flex; flex-direction: column; padding: 8px 10px; background: #f5f7f3; border-radius: 6px; } .inv-meta span { color: #555; font-size: 11px; }
+.inv-table { width: 100%; border-collapse: collapse; }
+.inv-table th { background: #073c3c; color: #fff; font-weight: 600; padding: 8px; text-align: start; font-size: 12px; }
+.inv-table td { padding: 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+.inv-table td:nth-child(n+3), .inv-table th:nth-child(n+3) { text-align: end; white-space: nowrap; }
+.inv-sub { color: #666; font-size: 11px; }
+.inv-totals { margin: 14px 0 0 auto; width: min(320px, 100%); display: flex; flex-direction: column; gap: 4px; margin-inline-start: auto; margin-inline-end: 0; }
+.inv-totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+.inv-totals .grand { border-top: 2px solid #073c3c; margin-top: 4px; padding-top: 8px; font-size: 16px; } .inv-totals .grand b { color: #073c3c; }
+.inv-totals .pay { color: #555; font-size: 12px; }
+.inv-foot { margin-top: 28px; padding-top: 10px; border-top: 1px dashed #bbb; text-align: center; color: #555; }
+
+/* ---------------------------------------------------------------- الإيصالات: بحث وفلاتر سريعة، قائمة واضحة، والإيصال بجانبها */
+.rc-page .page-head { flex-wrap: wrap; gap: 12px; }
+.rc-sum { display: flex; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
+.rc-sum span { padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+.rc-sum b { color: var(--heading); font-family: var(--font-display); }
+.rc-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.rc-bar .search-box { min-width: 220px; } .rc-bar .grow { flex: 1; }
+.rc-bar input[type="date"] { width: auto; }
+.rc-kinds { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 12px; }
+.rc-kinds .chip.on { background: var(--olive-grad); color: #fff; border-color: transparent; }
+.rc-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 18px; align-items: start; }
+.rc-list { list-style: none; margin: 0; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); max-height: calc(100dvh - 260px); overflow: auto; }
+.rc-day { padding: 10px 10px 4px; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.rc-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border: 0; background: none; border-radius: 12px; text-align: start; font: inherit; color: inherit; cursor: pointer; min-height: 60px; }
+.rc-row:hover { background: var(--surface-2); }
+.rc-row.sel { background: var(--brand-100); box-shadow: inset 3px 0 0 #9fb034; }
+.rc-no { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; min-width: 58px; color: var(--heading); }
+.rc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rc-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .9rem; }
+.rc-mid small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-reason { color: var(--bad) !important; white-space: normal !important; }
+.rc-amt { font-family: var(--font-display); font-size: 1.05rem; white-space: nowrap; }
+.rc-row.neg .rc-amt { color: var(--bad); }
+.rc-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.rc-actions .rc-back { display: none; }
+.rc-foot { display: flex; gap: 8px; justify-content: flex-start; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.rc-total h3 { font-size: 1.3rem; }
+.rc-detail .receipt-paper { position: sticky; top: 0; }
+@media (max-width: 900px) {
+  .rc-split { grid-template-columns: minmax(0, 1fr); }
+  .rc-page.has-detail .rc-list, .rc-page.has-detail .rc-bar, .rc-page.has-detail .rc-kinds { display: none; }
+  .rc-page:not(.has-detail) .rc-detail { display: none; }
+  .rc-actions .rc-back { display: inline-flex; }
+  .rc-list { max-height: none; }
+}
+:root[data-theme="dark"] .rc-row.sel { background: #283214; }

@@ -102,7 +102,7 @@ try {
   await shot('05-pos-ticket');
   const due = await page.textContent('.charge .amount');
   await page.click('[data-action="pos-charge"]');
-  await page.waitForSelector('.pay');
+  await page.waitForSelector('.pay [data-action="pay-confirm"]');
   // زر التأكيد ظاهر بلا تمرير داخل نافذة الدفع
   const box = await page.locator('[data-action="pay-confirm"]').boundingBox();
   const vh = page.viewportSize().height;
@@ -142,9 +142,9 @@ try {
     await page.waitForFunction((x) => document.querySelectorAll('.kd-card').length === x - 1, n).catch(() => errors.push('served order still on KDS'));
   }
   await page.goto(`http://127.0.0.1:${PORT}/#/receipts`);
-  await page.waitForSelector('tr.click');
-  await page.waitForSelector('tr.click .pill.bad:has-text("ملغى")').catch(() => errors.push('cancelled sale not marked in receipts list'));
-  await page.click('tr.click:has(.pill:has-text("ملغى"))');
+  await page.waitForSelector('.rc-row');
+  await page.waitForSelector('.rc-row .pill.bad:has-text("ملغى")').catch(() => errors.push('cancelled sale not marked in receipts list'));
+  await page.click('.rc-row:has(.pill:has-text("ملغى"))');
   await page.waitForSelector('.receipt-paper:has-text("أُلغي")').catch(() => errors.push('cancel note missing on receipt'));
   await shot('09-receipts');
   await page.goto(`http://127.0.0.1:${PORT}/#/shift`);
