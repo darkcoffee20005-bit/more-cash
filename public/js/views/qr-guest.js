@@ -4,7 +4,7 @@ import { unitPrice } from '../../../shared/calc.js';
 import { esc, money } from '../../../shared/format.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
-import { mark } from '../brand.js';
+import { mark, shopLogo } from '../brand.js';
 import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
 import { loyaltyCard } from '../card.js';
 import { itemEmoji } from '../emoji.js';
@@ -49,7 +49,7 @@ function spy() {
     if (raf || !location.hash.startsWith('#/q/')) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const bar = document.querySelector('.qg-cats');
+      const bar = document.querySelector('.qg-sticky');
       const top = (bar?.getBoundingClientRect().bottom ?? 0) + 8;
       let current = null;
       for (const sec of document.querySelectorAll('.qg-sec')) if (sec.getBoundingClientRect().top <= top + 40) current = sec.dataset.cat;
@@ -126,7 +126,7 @@ const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' &
 /** شاشة «مو على شبكة المقهى» وباقي الأسباب: مرتبة، بالسبب والخطوات */
 function blockedView(g) {
   const info = g.info;
-  const shop = info?.shop?.name ? `<div class="qg-brand">${mark()}<b>${esc(info.shop.name)}</b>${info.table?.name ? `<span>${info.table.takeaway ? 'طلب سفري' : esc(info.table.name)}</span>` : ''}</div>` : '';
+  const shop = info?.shop?.name ? `<div class="qg-brand">${shopLogo(info.shop.logo, 'shop-logo qg-logo-sm', mark())}<b>${esc(info.shop.name)}</b>${info.table?.name ? `<span>${info.table.takeaway ? 'طلب سفري' : esc(info.table.name)}</span>` : ''}</div>` : '';
   if (g.error === 'QR_NOT_ON_NETWORK') {
     return `<div class="qg qg-gate">${shop}
       <div class="qg-gate-card">
@@ -170,10 +170,15 @@ export function guestView() {
         <span class="qg-card-foot"><span class="qg-card-price">${out ? '—' : `${prices.length > 1 ? '<small>من</small> ' : ''}${money(prices[0])}`}</span>${out ? '' : `<span class="qg-card-add">${icon('plus', 'sm')}</span>`}</span></span>
     </button>`;
   };
+  const q = (g.q ?? '').trim();
+  const match = (i) => !q || i.name.includes(q) || (i.variants ?? []).some((v) => (v.name ?? '').includes(q));
+  const shown = cats.map((c) => ({ c, items: m.items.filter((i) => i.categoryId === c.id && match(i)) })).filter((x) => x.items.length);
   return `<div class="qg">
-    <header class="qg-hero">${mark()}<h1>${esc(m.shop.name)}</h1>
-      <p class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري — استلمه من الكاشير` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</p>
-      <p class="qg-how">اختار من المنيو، أضف للسلة، وأرسل. الدفع عند الكاشير.</p></header>
+    <header class="qg-hero"><div class="qg-cover" aria-hidden="true"></div>
+      <div class="qg-id">${shopLogo(m.shop.logo, 'qg-logo', `<span class="qg-logo qg-logo-fb">${mark()}</span>`)}
+        <h1>${esc(m.shop.name)}</h1>
+        <div class="qg-chips"><span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</span><span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
+        <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
     ${g.orders.length ? `<section class="qg-orders">${g.orders.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
@@ -182,9 +187,10 @@ export function guestView() {
       <h2>طلبك جاهز!</h2><p class="qg-ready-no">Q${g.ready.number}</p><p>${g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه'}</p>
       <button class="qg-btn" data-action="qg-ready-ok">تمام</button></div></div>` : ''}
     ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
-    <nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>
-    <main class="qg-menu">${cats.map((c) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span></h2>
-      <div class="qg-grid">${m.items.filter((i) => i.categoryId === c.id).map(row).join('')}</div></section>`).join('')}
+    <div class="qg-sticky"><label class="qg-search">${icon('search', 'sm')}<input id="qg-q" type="search" placeholder="دوّر بالمنيو…" value="${esc(g.q ?? '')}" data-input="qg-q" autocomplete="off" enterkeyhint="search"></label>
+      ${q ? '' : `<nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>`}</div>
+    <main class="qg-menu">${shown.length ? shown.map(({ c, items }) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span><small>${items.length}</small></h2>
+      <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
     ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> عرض السلة <b>${money(cartTotal())}</b></button></div>` : ''}
     ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}
@@ -198,7 +204,10 @@ function itemSheet(g) {
   const groups = modsOf(item);
   const opts = groups.flatMap((gr) => gr.options).filter((o) => sh.options.includes(o.id));
   const total = unitPrice(v.price, opts.map((o) => o.price)) * sh.qty;
+  const src = imgOf(item);
+  const catName = g.menu.categories.find((c) => c.id === item.categoryId)?.name;
   return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="${esc(item.name)}">
+    <div class="qg-sheet-hero" style="--c: var(--tile-${esc(item.color ?? 'olive')}, #0a7c55)">${src ? `<img src="${src}" alt="">` : `<span aria-hidden="true">${esc(itemEmoji(item, catName))}</span>`}</div>
     <header><b>${esc(item.name)}</b><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
     ${item.variants.length > 1 ? `<h3>الحجم</h3><div class="qg-choices">${item.variants.map((x) => `<button class="${x.id === sh.variantId ? 'on' : ''}" data-action="qg-variant" data-id="${x.id}" ${x.soldOut ? 'disabled' : ''}>${esc(x.name || 'عادي')}<small>${x.soldOut ? 'نفد' : money(x.price)}</small></button>`).join('')}</div>` : ''}
     ${groups.map((gr) => `<h3>${esc(gr.name)}${gr.required ? ' <span class="qg-req">مطلوب</span>' : gr.selection === 'single' ? '' : ' <span class="muted">(اختياري)</span>'}</h3>
@@ -255,6 +264,7 @@ on({
     render();
   },
   'qg-note': (el) => { if (G().sheet) G().sheet.note = el.value; },
+  'qg-q': (el) => { G().q = el.value; render(); },
   'qg-qty': (el) => { const sh = G().sheet; sh.qty = Math.min(20, Math.max(1, sh.qty + Number(el.dataset.d))); render(); },
   'qg-add': () => {
     const g = G();

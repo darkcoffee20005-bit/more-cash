@@ -49,3 +49,21 @@ export async function resizeImage(file, size = 240) {
     return { src, data: src.split(',')[1], mediaType: 'image/jpeg' };
   } finally { URL.revokeObjectURL(url); }
 }
+
+/** شعار المقهى: داخل مربع 256 بكسل بنفس النسب والشفافية (WebP، وإلا PNG)، وإن كبر يُصغَّر أكثر */
+export async function resizeLogo(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+    for (const max of [256, 200, 160, 120]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * k)); canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      let src = canvas.toDataURL('image/webp', 0.85);
+      if (!src.startsWith('data:image/webp')) src = canvas.toDataURL('image/png');
+      if (src.length <= 58_000) return src;
+    }
+    throw new Error('LOGO_TOO_BIG');
+  } finally { URL.revokeObjectURL(url); }
+}

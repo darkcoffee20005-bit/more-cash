@@ -145,8 +145,8 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
   async function shopInfo(tenantId) {
     const t = await db.collection('tenants').findOne({ _id: tenantId });
     if (!t) return null;
-    const s = await db.collection('settings').findOne({ _id: `${tenantId}:store` }, { projection: { name: 1 } });
-    return { id: t._id, name: s?.name ?? t.name, ...(t.disabled ? { disabled: true } : {}) };
+    const s = await db.collection('settings').findOne({ _id: `${tenantId}:store` }, { projection: { name: 1, logo: 1 } });
+    return { id: t._id, name: s?.name ?? t.name, logo: s?.logo?.src ?? null, ...(t.disabled ? { disabled: true } : {}) };
   }
 
   // ---------------------------------------------------------------- الحساب
@@ -283,9 +283,10 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         const r = await db.collection('receipts').findOne({ tenantId: link.tenantId, _id: link.receiptId });
         if (!r) throw new AppError(404, 'PAGER_EXPIRED');
         const shop = await db.collection('tenants').findOne({ _id: link.tenantId }, { projection: { name: 1 } });
+        const st = await db.collection('settings').findOne({ _id: `${link.tenantId}:store` }, { projection: { name: 1, logo: 1 } });
         const cancelled = r.prep?.status === 'cancelled' || (r.cancelled?.full ?? false);
         return { status: 200, body: {
-          shop: shop?.name ?? '', number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
+          shop: st?.name ?? shop?.name ?? '', logo: st?.logo?.src ?? null, number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
           readyAt: r.prep?.status === 'ready' ? r.prep.updatedAt : null, items: r.lines.reduce((a, l) => a + l.qty, 0),
           card: r.customerId ? await cardFor(link.tenantId, r.customerId).catch(() => null) : null,
         } };

@@ -31,7 +31,7 @@ export function createQr(ctx) {
     const settings = await getSettings(db);
     const takeaway = tableId === 'takeaway';
     const table = takeaway ? { name: 'سفري' } : (settings.floor?.tables ?? []).find((t) => t.id === tableId && t.kind === 'table');
-    return { shop: { name: settings.name }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table, onNetwork: !!onNetwork };
+    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table, onNetwork: !!onNetwork };
   }
 
   /** قائمة الزبون: الأصناف المعروضة للبيع بأسعارها وإضافاتها، والمتوفر فقط قابل للطلب */
@@ -40,7 +40,7 @@ export function createQr(ctx) {
     const cat = await catalog.posCatalog();
     const usedMods = new Set(cat.items.flatMap((i) => i.modifierIds ?? []));
     return {
-      shop: { name: settings.name }, table: { name: table.name, takeaway: !!table.takeaway },
+      shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table.name, takeaway: !!table.takeaway },
       // الولاء فعّال: صفحة الزبون تشرح أن رقمه يجمع له نقاطاً
       loyalty: ctx.plan !== 'basic' && !!settings.loyalty?.enabled,
       categories: cat.categories.map((c) => ({ id: c.id, name: c.name, color: c.color })),

@@ -2,6 +2,7 @@
 // المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه، رصيد المحفظة، هدية عيد الميلاد، وعروض المقهى.
 import { esc, money } from '../../shared/format.js';
 import { icon } from './icons.js';
+import { shopLogo } from './brand.js';
 
 const pct = (bp) => `${bp / 100}%`;
 const offerText = (o) => `${o.type === 'percent' ? `خصم ${pct(o.value)}` : `خصم ${money(o.value)}`}${o.minTotal ? ` على فاتورة ${money(o.minTotal)} أو أكثر` : ''}`;
@@ -33,5 +34,5 @@ export function loyaltyCard(c, { compact = false } = {}) {
       <span class="lc-code" dir="ltr">${esc(o.code)}</span></div>`).join('')}<small class="muted">كول الرمز للكاشير وقت الدفع.</small></div>`);
   }
   return `<section class="lc ${compact ? 'compact' : ''}" aria-label="بطاقة الولاء">
-    <header><span>${icon('star', 'sm')}</span><div><b>${esc(c.name)}</b><small>بطاقتك في ${esc(c.shop)}</small></div></header>${rows.join('')}</section>`;
+    <header>${shopLogo(c.logo, 'shop-logo lc-logo', `<span>${icon('star', 'sm')}</span>`)}<div><b>${esc(c.name)}</b><small>بطاقتك في ${esc(c.shop)}</small></div></header>${rows.join('')}</section>`;
 }

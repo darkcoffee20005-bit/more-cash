@@ -8,7 +8,8 @@ import { icon } from '../icons.js';
 import { accountCard, loadAccount } from './account.js';
 import { printHtml, printReceipt } from './receipts.js';
 import { rememberSession } from '../offline.js';
-import { imageSrc, putImage, resizeImage, syncImages } from '../images.js';
+import { imageSrc, putImage, resizeImage, resizeLogo, syncImages } from '../images.js';
+import { shopLogo } from '../brand.js';
 import { EMOJIS, guessEmoji } from '../emoji.js';
 import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
@@ -525,6 +526,10 @@ const PAGES = {
       ${subCard}
       <form class="stack" data-form="settings-save">
         <section class="card pad stack"><h2>المقهى والإيصال</h2>
+          <div class="logo-row"><div class="logo-box">${shopLogo(s.settings?.logo?.src, 'shop-logo', `<span class="muted small">بلا شعار</span>`)}</div>
+            <div class="stack" style="gap:6px"><b>شعار المقهى</b><span class="muted small">يظهر بشاشة فتح الكاشير، والشريط العلوي، ومنيو الزبون، والبيجر، وعلى الإيصال. PNG بخلفية شفافة يطلع أحلى.</span>
+              <div class="row wrap"><label class="btn sm"><input type="file" accept="image/png,image/jpeg,image/webp" hidden data-change="st-logo" id="st-logo">${icon('camera', 'sm')} ${s.settings?.logo ? 'تغيير الشعار' : 'رفع الشعار'}</label>
+              ${s.settings?.logo ? `<button type="button" class="btn sm ghost danger" data-action="st-logo-remove">${icon('trash', 'sm')} حذف</button>` : ''}</div></div></div>
           <div class="grid-3">${field('الاسم', `<input name="name" id="st-name" required value="${esc(st.name)}">`)}${field('العنوان', `<input name="address" id="st-address" value="${esc(st.address)}">`)}${field('الهاتف', `<input name="phone" id="st-phone" dir="ltr" value="${esc(st.phone)}">`)}</div>
           ${field('واتساب لاستلام تقرير الوردية', `<input name="reportPhone" id="st-report-phone" dir="ltr" inputmode="tel" value="${esc(st.reportPhone ?? '')}" placeholder="07701234567">`, 'عند إغلاق كل وردية يظهر زر يرسل التقرير لهذا الرقم على واتساب')}
           <div class="grid-2">${field('ترويسة الإيصال', `<input name="header" id="st-header" value="${esc(st.receipt.header)}">`)}${field('تذييل الإيصال', `<input name="footer" id="st-footer" value="${esc(st.receipt.footer)}">`)}</div>
@@ -1208,6 +1213,22 @@ on({
       render();
     } catch { toast('تعذّرت قراءة الصورة', 'bad'); }
   },
+  'st-logo': async (el) => {
+    const file = el.files?.[0];
+    if (!file) return;
+    await busy(async () => {
+      let src;
+      try { src = await resizeLogo(file); } catch { throw new Error('تعذّرت قراءة الصورة أو حجمها كبير'); }
+      state.settings = await put('/api/admin/settings', { logo: { src } });
+      if (state.shop) state.shop.logo = src;
+      toast('حُفظ الشعار', 'ok');
+    });
+  },
+  'st-logo-remove': () => busy(async () => {
+    state.settings = await put('/api/admin/settings', { logo: null });
+    if (state.shop) state.shop.logo = null;
+    toast('حُذف الشعار', 'ok');
+  }),
   'it-image-remove': () => { Object.assign(state.modal.item, { newImage: null, removeImage: true }); render(); },
   'it-media': (el) => {
     const it = state.modal.item;

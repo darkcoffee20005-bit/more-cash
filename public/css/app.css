@@ -1610,3 +1610,60 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .rc-list { max-height: none; }
 }
 :root[data-theme="dark"] .rc-row.sel { background: #283214; }
+
+/* ---------------------------------------------------------------- منيو الزبون (2026-12): شعار المقهى، بحث، وبطاقات أنظف */
+.shop-logo { display: block; object-fit: contain; }
+.tb-logo { width: 26px; height: 26px; object-fit: contain; border-radius: 7px; background: #fff; padding: 2px; margin-inline-end: 8px; vertical-align: middle; display: inline-block; }
+.pin-logo { width: 96px; height: 96px; border-radius: 24px; background: #fff; padding: 8px; margin-bottom: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / 18%); }
+.logo-row { display: flex; gap: 16px; align-items: center; padding: 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+.logo-box { width: 84px; height: 84px; flex: none; border-radius: 18px; background: #fff; border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
+.logo-box .shop-logo { width: 100%; height: 100%; padding: 6px; }
+.r-logo { max-width: 42mm; max-height: 22mm; object-fit: contain; filter: grayscale(1) contrast(1.2); margin: 0 auto 4px; display: block; }
+.inv-logo { max-width: 120px; max-height: 70px; object-fit: contain; margin-bottom: 6px; display: block; }
+.pg-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
+.lc-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; flex: none; }
+.qg-logo-sm { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
+
+.qg { background: #f7f4ec; }
+.qg-hero { position: relative; padding: 0 16px; background: none; color: #12302d; border-radius: 0; text-align: center; }
+.qg-cover { height: 118px; margin: 0 -16px; border-radius: 0 0 28px 28px; background: radial-gradient(380px 160px at 80% 0%, rgb(180 200 61 / 30%), transparent 70%), radial-gradient(300px 140px at 10% 100%, rgb(255 255 255 / 8%), transparent 70%), linear-gradient(150deg, #0b4a4a, #062e2b); }
+.qg-id { position: relative; margin: -64px auto 0; max-width: 460px; background: #fff; border-radius: 26px; padding: 0 18px 16px; box-shadow: 0 16px 40px rgb(18 48 45 / 10%); display: flex; flex-direction: column; align-items: center; }
+.qg-logo { width: 92px; height: 92px; margin-top: -46px; border-radius: 26px; background: #fff; padding: 8px; object-fit: contain; box-shadow: 0 8px 24px rgb(18 48 45 / 16%); border: 3px solid #fff; display: grid; place-items: center; }
+.qg-logo-fb { padding: 10px; }
+.qg-logo-fb .mark { width: 100%; height: 100%; }
+.qg-hero h1 { color: #0b2f2c; font-family: var(--font-display); font-size: 1.55rem; margin: 10px 0 0; line-height: 1.3; }
+.qg-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.qg-where, .qg-chip { display: inline-flex; gap: 6px; align-items: center; margin: 0; border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: .85rem; }
+.qg-where { background: #0b4a4a; color: #fff; border: 0; }
+.qg-chip { background: #f1efe6; color: #55665f; }
+.qg-how { list-style: none; display: flex; gap: 6px; margin: 14px 0 0; padding: 0; width: 100%; color: #55665f; font-size: .82rem; }
+.qg-how li { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: #f7f4ec; border-radius: 12px; padding: 7px 4px; font-weight: 600; }
+.qg-how b { width: 20px; height: 20px; border-radius: 50%; background: #b4c83d; color: #0a2c27; display: grid; place-items: center; font-size: .75rem; flex: none; }
+.qg-sticky { position: sticky; top: 0; z-index: 5; background: rgb(247 244 236 / 94%); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 12px 16px 10px; margin-top: 8px; border-bottom: 1px solid #ebe6d9; display: flex; flex-direction: column; gap: 10px; }
+.qg-search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e4dfd1; border-radius: 14px; padding: 0 12px; color: #7a877f; }
+.qg-search:focus-within { border-color: #0b4a4a; box-shadow: 0 0 0 3px rgb(11 74 74 / 10%); }
+.qg-search input { border: 0; background: none; padding: 11px 0; flex: 1; min-width: 0; font: 500 1rem var(--font-body); color: #12302d; outline: none; box-shadow: none; }
+.qg-sticky .qg-cats { position: static; padding: 0; background: none; border: 0; backdrop-filter: none; }
+.qg-cats button { padding: 7px 15px; font-size: .92rem; }
+.qg-sec { scroll-margin-top: 120px; padding-top: 20px; }
+.qg-sec h2 small { font: 700 .75rem var(--font-body); color: #7a877f; background: #ece8dc; border-radius: 999px; padding: 2px 8px; }
+.qg-empty { text-align: center; color: #7a877f; padding: 40px 0; }
+.qg-grid { gap: 12px; }
+.qg-card { aspect-ratio: auto; background: #fff; color: #12302d; border-radius: 20px; box-shadow: 0 4px 16px rgb(18 48 45 / 7%); border: 1px solid #efebe0; display: flex; flex-direction: column; overflow: clip; }
+.qg-card .qg-card-media { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; display: block; }
+.qg-card .qg-card-emoji { display: grid; place-items: center; padding: 0; font-size: clamp(2.6rem, 13vw, 3.4rem); background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 55%), transparent 65%), color-mix(in srgb, var(--c) 14%, #fdf6e6); }
+.qg-card .qg-card-info { position: static; padding: 10px 12px 12px; background: none; gap: 2px; flex: 1; }
+.qg-card .qg-card-info b { font-size: 1rem; color: #0b2f2c; }
+.qg-card .qg-card-info small { color: #7a877f; }
+.qg-card .qg-card-foot { margin-top: auto; padding-top: 6px; }
+.qg-card .qg-card-price { color: #0b4a4a; }
+.qg-card .qg-card-price small { color: #7a877f; }
+.qg-card .qg-card-add { background: #0b4a4a; color: #fff; width: 34px; height: 34px; }
+.qg-card .qg-card-count { background: #b4c83d; box-shadow: 0 2px 8px rgb(0 0 0 / 15%); }
+.qg-card .qg-card-out { color: #fff; }
+.qg-card.out { filter: grayscale(.8); }
+@media (min-width: 560px) { .qg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.qg-sheet-hero { margin: -16px -16px 4px; aspect-ratio: 16 / 9; max-height: 220px; flex: none; display: grid; place-items: center; font-size: 4rem; background: color-mix(in srgb, var(--c) 14%, #fdf6e6); overflow: hidden; border-radius: 24px 24px 0 0; }
+.qg-sheet-hero img { width: 100%; height: 100%; object-fit: cover; }
+.qg-bar { padding-inline: 16px; }
+.qg-bar button { border-radius: 999px; padding: 14px 18px; }

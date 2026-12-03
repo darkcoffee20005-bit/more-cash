@@ -212,6 +212,7 @@ export function receiptHtml(r, settings, { paper } = {}) {
   const size = paper ?? s.receipt?.paper ?? '80';
   const m = (n) => money(n, { symbol: false });
   return `<div class="paper80 ${size === '58' ? 'p58' : ''}" dir="rtl">
+    ${s.logo?.src ? `<div class="c"><img class="r-logo" src="${s.logo.src.replace(/"/g, '')}" alt=""></div>` : ''}
     <div class="c big">${esc(s.name ?? '')}</div>
     ${s.address ? `<div class="c">${esc(s.address)}</div>` : ''}${s.phone ? `<div class="c" dir="ltr">${esc(s.phone)}</div>` : ''}
     ${s.receipt?.taxId ? `<div class="c">الرقم الضريبي: ${esc(s.receipt.taxId)}</div>` : ''}
@@ -239,7 +240,7 @@ export function invoiceHtml(r, settings) {
   const m = (n) => money(n, { symbol: false });
   const refund = r.type === 'refund';
   return `<div class="inv" dir="rtl">
-    <header class="inv-head"><div><h1>${esc(s.name ?? '')}</h1>
+    <header class="inv-head"><div>${s.logo?.src ? `<img class="inv-logo" src="${s.logo.src.replace(/"/g, '')}" alt="">` : ''}<h1>${esc(s.name ?? '')}</h1>
         ${s.address ? `<div>${esc(s.address)}</div>` : ''}${s.phone ? `<div dir="ltr" style="text-align:end">${esc(s.phone)}</div>` : ''}
         ${s.receipt?.taxId ? `<div>الرقم الضريبي: ${esc(s.receipt.taxId)}</div>` : ''}</div>
       <div class="inv-title"><h2>${refund ? 'إشعار استرجاع' : 'فاتورة'}</h2><div>رقم <b>${r.number}</b></div><div>${dateTime(r.createdAt, tz)}</div></div></header>

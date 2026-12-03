@@ -1614,6 +1614,63 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 }
 :root[data-theme="dark"] .rc-row.sel { background: #283214; }
 
+/* ---------------------------------------------------------------- منيو الزبون (2026-12): شعار المقهى، بحث، وبطاقات أنظف */
+.shop-logo { display: block; object-fit: contain; }
+.tb-logo { width: 26px; height: 26px; object-fit: contain; border-radius: 7px; background: #fff; padding: 2px; margin-inline-end: 8px; vertical-align: middle; display: inline-block; }
+.pin-logo { width: 96px; height: 96px; border-radius: 24px; background: #fff; padding: 8px; margin-bottom: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / 18%); }
+.logo-row { display: flex; gap: 16px; align-items: center; padding: 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+.logo-box { width: 84px; height: 84px; flex: none; border-radius: 18px; background: #fff; border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
+.logo-box .shop-logo { width: 100%; height: 100%; padding: 6px; }
+.r-logo { max-width: 42mm; max-height: 22mm; object-fit: contain; filter: grayscale(1) contrast(1.2); margin: 0 auto 4px; display: block; }
+.inv-logo { max-width: 120px; max-height: 70px; object-fit: contain; margin-bottom: 6px; display: block; }
+.pg-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
+.lc-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; flex: none; }
+.qg-logo-sm { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
+
+.qg { background: #f7f4ec; }
+.qg-hero { position: relative; padding: 0 16px; background: none; color: #12302d; border-radius: 0; text-align: center; }
+.qg-cover { height: 118px; margin: 0 -16px; border-radius: 0 0 28px 28px; background: radial-gradient(380px 160px at 80% 0%, rgb(180 200 61 / 30%), transparent 70%), radial-gradient(300px 140px at 10% 100%, rgb(255 255 255 / 8%), transparent 70%), linear-gradient(150deg, #0b4a4a, #062e2b); }
+.qg-id { position: relative; margin: -64px auto 0; max-width: 460px; background: #fff; border-radius: 26px; padding: 0 18px 16px; box-shadow: 0 16px 40px rgb(18 48 45 / 10%); display: flex; flex-direction: column; align-items: center; }
+.qg-logo { width: 92px; height: 92px; margin-top: -46px; border-radius: 26px; background: #fff; padding: 8px; object-fit: contain; box-shadow: 0 8px 24px rgb(18 48 45 / 16%); border: 3px solid #fff; display: grid; place-items: center; }
+.qg-logo-fb { padding: 10px; }
+.qg-logo-fb .mark { width: 100%; height: 100%; }
+.qg-hero h1 { color: #0b2f2c; font-family: var(--font-display); font-size: 1.55rem; margin: 10px 0 0; line-height: 1.3; }
+.qg-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.qg-where, .qg-chip { display: inline-flex; gap: 6px; align-items: center; margin: 0; border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: .85rem; }
+.qg-where { background: #0b4a4a; color: #fff; border: 0; }
+.qg-chip { background: #f1efe6; color: #55665f; }
+.qg-how { list-style: none; display: flex; gap: 6px; margin: 14px 0 0; padding: 0; width: 100%; color: #55665f; font-size: .82rem; }
+.qg-how li { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: #f7f4ec; border-radius: 12px; padding: 7px 4px; font-weight: 600; }
+.qg-how b { width: 20px; height: 20px; border-radius: 50%; background: #b4c83d; color: #0a2c27; display: grid; place-items: center; font-size: .75rem; flex: none; }
+.qg-sticky { position: sticky; top: 0; z-index: 5; background: rgb(247 244 236 / 94%); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 12px 16px 10px; margin-top: 8px; border-bottom: 1px solid #ebe6d9; display: flex; flex-direction: column; gap: 10px; }
+.qg-search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e4dfd1; border-radius: 14px; padding: 0 12px; color: #7a877f; }
+.qg-search:focus-within { border-color: #0b4a4a; box-shadow: 0 0 0 3px rgb(11 74 74 / 10%); }
+.qg-search input { border: 0; background: none; padding: 11px 0; flex: 1; min-width: 0; font: 500 1rem var(--font-body); color: #12302d; outline: none; box-shadow: none; }
+.qg-sticky .qg-cats { position: static; padding: 0; background: none; border: 0; backdrop-filter: none; }
+.qg-cats button { padding: 7px 15px; font-size: .92rem; }
+.qg-sec { scroll-margin-top: 120px; padding-top: 20px; }
+.qg-sec h2 small { font: 700 .75rem var(--font-body); color: #7a877f; background: #ece8dc; border-radius: 999px; padding: 2px 8px; }
+.qg-empty { text-align: center; color: #7a877f; padding: 40px 0; }
+.qg-grid { gap: 12px; }
+.qg-card { aspect-ratio: auto; background: #fff; color: #12302d; border-radius: 20px; box-shadow: 0 4px 16px rgb(18 48 45 / 7%); border: 1px solid #efebe0; display: flex; flex-direction: column; overflow: clip; }
+.qg-card .qg-card-media { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; display: block; }
+.qg-card .qg-card-emoji { display: grid; place-items: center; padding: 0; font-size: clamp(2.6rem, 13vw, 3.4rem); background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 55%), transparent 65%), color-mix(in srgb, var(--c) 14%, #fdf6e6); }
+.qg-card .qg-card-info { position: static; padding: 10px 12px 12px; background: none; gap: 2px; flex: 1; }
+.qg-card .qg-card-info b { font-size: 1rem; color: #0b2f2c; }
+.qg-card .qg-card-info small { color: #7a877f; }
+.qg-card .qg-card-foot { margin-top: auto; padding-top: 6px; }
+.qg-card .qg-card-price { color: #0b4a4a; }
+.qg-card .qg-card-price small { color: #7a877f; }
+.qg-card .qg-card-add { background: #0b4a4a; color: #fff; width: 34px; height: 34px; }
+.qg-card .qg-card-count { background: #b4c83d; box-shadow: 0 2px 8px rgb(0 0 0 / 15%); }
+.qg-card .qg-card-out { color: #fff; }
+.qg-card.out { filter: grayscale(.8); }
+@media (min-width: 560px) { .qg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.qg-sheet-hero { margin: -16px -16px 4px; aspect-ratio: 16 / 9; max-height: 220px; flex: none; display: grid; place-items: center; font-size: 4rem; background: color-mix(in srgb, var(--c) 14%, #fdf6e6); overflow: hidden; border-radius: 24px 24px 0 0; }
+.qg-sheet-hero img { width: 100%; height: 100%; object-fit: cover; }
+.qg-bar { padding-inline: 16px; }
+.qg-bar button { border-radius: 999px; padding: 14px 18px; }
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -3059,7 +3116,7 @@ function publicEmployee(emp) {
 const settingsKeys = ['name', 'address', 'phone', 'reportPhone', 'tax', 'loyalty', 'paymentTypes', 'diningOptions', 'features', 'receipt', 'cashVarianceAlert', 'qrWifi'];
 
 function createSettings(ctx) {
-  const { db, now } = ctx;
+  const { db, now, newId } = ctx;
 
   async function get(actor, { full = false } = {}) {
     if (!actor) throw new AppError(401, 'NOT_AUTHENTICATED');
@@ -3083,6 +3140,12 @@ function createSettings(ctx) {
       if (/^07\d{9}$/.test(d)) d = `964${d.slice(1)}`;
       if (d && !/^\d{8,15}$/.test(d)) throw bad('INVALID_PHONE', 'reportPhone');
       set.reportPhone = d;
+    }
+    // شعار المقهى (2026-12): صورة صغيرة يصغّرها المتصفح (≤ 256 بكسل)، تظهر على شاشة فتح الكاشير والشريط ومنيو الزبون والإيصال
+    if ('logo' in input) {
+      const src = input.logo?.src ?? null;
+      if (src !== null && (typeof src !== 'string' || src.length > 60_000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src))) throw bad('INVALID_IMAGE', 'logo');
+      set.logo = src ? { src, v: newId().slice(0, 8) } : null;
     }
     if ('tax' in input) {
       const mode = oneOf(input.tax?.mode, ['none', 'added', 'included'], 'tax.mode');
@@ -6110,7 +6173,7 @@ function createSales(ctx) {
     const offers = coupons.filter((x) => (!x.expiresAt || new Date(x.expiresAt) > now()) && (x.maxUses === null || x.uses < x.maxUses) && !(x.oncePerCustomer && used.has(x._id)))
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
-      shop: settings.name, name: c.name, loyalty: L.enabled,
+      shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, loyalty: L.enabled,
       tier: tier ? { name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
       next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0 } : null,
       points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
@@ -6358,7 +6421,7 @@ function createQr(ctx) {
     const settings = await getSettings(db);
     const takeaway = tableId === 'takeaway';
     const table = takeaway ? { name: 'سفري' } : (settings.floor?.tables ?? []).find((t) => t.id === tableId && t.kind === 'table');
-    return { shop: { name: settings.name }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table, onNetwork: !!onNetwork };
+    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table, onNetwork: !!onNetwork };
   }
 
   /** قائمة الزبون: الأصناف المعروضة للبيع بأسعارها وإضافاتها، والمتوفر فقط قابل للطلب */
@@ -6367,7 +6430,7 @@ function createQr(ctx) {
     const cat = await catalog.posCatalog();
     const usedMods = new Set(cat.items.flatMap((i) => i.modifierIds ?? []));
     return {
-      shop: { name: settings.name }, table: { name: table.name, takeaway: !!table.takeaway },
+      shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table.name, takeaway: !!table.takeaway },
       // الولاء فعّال: صفحة الزبون تشرح أن رقمه يجمع له نقاطاً
       loyalty: ctx.plan !== 'basic' && !!settings.loyalty?.enabled,
       categories: cat.categories.map((c) => ({ id: c.id, name: c.name, color: c.color })),
@@ -7991,8 +8054,8 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
   async function shopInfo(tenantId) {
     const t = await db.collection('tenants').findOne({ _id: tenantId });
     if (!t) return null;
-    const s = await db.collection('settings').findOne({ _id: `${tenantId}:store` }, { projection: { name: 1 } });
-    return { id: t._id, name: s?.name ?? t.name, ...(t.disabled ? { disabled: true } : {}) };
+    const s = await db.collection('settings').findOne({ _id: `${tenantId}:store` }, { projection: { name: 1, logo: 1 } });
+    return { id: t._id, name: s?.name ?? t.name, logo: s?.logo?.src ?? null, ...(t.disabled ? { disabled: true } : {}) };
   }
 
   // ---------------------------------------------------------------- الحساب
@@ -8129,9 +8192,10 @@ function createPlatform({ db, now = () => new Date(), newId = () => crypto.rando
         const r = await db.collection('receipts').findOne({ tenantId: link.tenantId, _id: link.receiptId });
         if (!r) throw new AppError(404, 'PAGER_EXPIRED');
         const shop = await db.collection('tenants').findOne({ _id: link.tenantId }, { projection: { name: 1 } });
+        const st = await db.collection('settings').findOne({ _id: `${link.tenantId}:store` }, { projection: { name: 1, logo: 1 } });
         const cancelled = r.prep?.status === 'cancelled' || (r.cancelled?.full ?? false);
         return { status: 200, body: {
-          shop: shop?.name ?? '', number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
+          shop: st?.name ?? shop?.name ?? '', logo: st?.logo?.src ?? null, number: r.number, createdAt: r.createdAt, status: cancelled ? 'cancelled' : r.prep?.status ?? 'served',
           readyAt: r.prep?.status === 'ready' ? r.prep.updatedAt : null, items: r.lines.reduce((a, l) => a + l.qty, 0),
           card: r.customerId ? await cardFor(link.tenantId, r.customerId).catch(() => null) : null,
         } };
@@ -8947,6 +9011,27 @@ const isDark = () => (memo ?? (memo = userTheme())) === 'dark';
 return { userTheme, setUserTheme, applyTheme, isDark };
 })();
 
+// ---- public/js/brand.js
+const __m_public_js_brand_js = await (async () => {
+
+// علامة مور كاش (2026-12): حرف الميم بالخط الكوفي المربع + نقطة بيضاء كعملة.
+// مربع بترولي #0b4a4a، ميم ليموني #b4c83d، والنقطة بيضاء. على الخلفيات البترولية تُقلب الألوان (--mark-tile/--mark-letter في app.css).
+const MEEM = 'M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z';
+
+function mark(cls = 'mark') {
+  return `<svg class="${cls}" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><rect width="400" height="400" rx="112" style="fill:var(--mark-tile,#0b4a4a)"/><path style="fill:var(--mark-letter,#b4c83d)" fill-rule="evenodd" d="${MEEM}"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg>`;
+}
+
+const wordmark = (href = '#/') => `<a class="wordmark" href="${href}" aria-label="مور كاش — الرئيسية">${mark()}<span>مور كاش</span></a>`;
+
+/** شعار المقهى (إن رفعه المالك من الإعدادات): صورة data: موثّقة من الخادم، وإلا fallback (شعار مور كاش مثلاً أو لا شيء) */
+function shopLogo(src, cls = 'shop-logo', fallback = '') {
+  return typeof src === 'string' && src.startsWith('data:image/') ? `<img class="${cls}" src="${src.replace(/"/g, '')}" alt="">` : fallback;
+}
+
+return { mark, wordmark, shopLogo };
+})();
+
 // ---- public/js/plan.js
 const __m_public_js_plan_js = await (async () => {
 const { PAID } = __m_shared_plans_js;
@@ -8992,22 +9077,6 @@ function lockedView(feature, { inline = false } = {}) {
 }
 
 return { isBasic, locked, lockTag, hidden, hideBtn, lockedView };
-})();
-
-// ---- public/js/brand.js
-const __m_public_js_brand_js = await (async () => {
-
-// علامة مور كاش (2026-12): حرف الميم بالخط الكوفي المربع + نقطة بيضاء كعملة.
-// مربع بترولي #0b4a4a، ميم ليموني #b4c83d، والنقطة بيضاء. على الخلفيات البترولية تُقلب الألوان (--mark-tile/--mark-letter في app.css).
-const MEEM = 'M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z';
-
-function mark(cls = 'mark') {
-  return `<svg class="${cls}" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><rect width="400" height="400" rx="112" style="fill:var(--mark-tile,#0b4a4a)"/><path style="fill:var(--mark-letter,#b4c83d)" fill-rule="evenodd" d="${MEEM}"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg>`;
-}
-
-const wordmark = (href = '#/') => `<a class="wordmark" href="${href}" aria-label="مور كاش — الرئيسية">${mark()}<span>مور كاش</span></a>`;
-
-return { mark, wordmark };
 })();
 
 // ---- public/js/offline.js
@@ -9642,6 +9711,7 @@ function receiptHtml(r, settings, { paper } = {}) {
   const size = paper ?? s.receipt?.paper ?? '80';
   const m = (n) => money(n, { symbol: false });
   return `<div class="paper80 ${size === '58' ? 'p58' : ''}" dir="rtl">
+    ${s.logo?.src ? `<div class="c"><img class="r-logo" src="${s.logo.src.replace(/"/g, '')}" alt=""></div>` : ''}
     <div class="c big">${esc(s.name ?? '')}</div>
     ${s.address ? `<div class="c">${esc(s.address)}</div>` : ''}${s.phone ? `<div class="c" dir="ltr">${esc(s.phone)}</div>` : ''}
     ${s.receipt?.taxId ? `<div class="c">الرقم الضريبي: ${esc(s.receipt.taxId)}</div>` : ''}
@@ -9669,7 +9739,7 @@ function invoiceHtml(r, settings) {
   const m = (n) => money(n, { symbol: false });
   const refund = r.type === 'refund';
   return `<div class="inv" dir="rtl">
-    <header class="inv-head"><div><h1>${esc(s.name ?? '')}</h1>
+    <header class="inv-head"><div>${s.logo?.src ? `<img class="inv-logo" src="${s.logo.src.replace(/"/g, '')}" alt="">` : ''}<h1>${esc(s.name ?? '')}</h1>
         ${s.address ? `<div>${esc(s.address)}</div>` : ''}${s.phone ? `<div dir="ltr" style="text-align:end">${esc(s.phone)}</div>` : ''}
         ${s.receipt?.taxId ? `<div>الرقم الضريبي: ${esc(s.receipt.taxId)}</div>` : ''}</div>
       <div class="inv-title"><h2>${refund ? 'إشعار استرجاع' : 'فاتورة'}</h2><div>رقم <b>${r.number}</b></div><div>${dateTime(r.createdAt, tz)}</div></div></header>
@@ -9799,7 +9869,25 @@ async function resizeImage(file, size = 240) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-return { imageSrc, syncImages, putImage, resizeImage };
+/** شعار المقهى: داخل مربع 256 بكسل بنفس النسب والشفافية (WebP، وإلا PNG)، وإن كبر يُصغَّر أكثر */
+async function resizeLogo(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+    for (const max of [256, 200, 160, 120]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * k)); canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      let src = canvas.toDataURL('image/webp', 0.85);
+      if (!src.startsWith('data:image/webp')) src = canvas.toDataURL('image/png');
+      if (src.length <= 58_000) return src;
+    }
+    throw new Error('LOGO_TOO_BIG');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+return { imageSrc, syncImages, putImage, resizeImage, resizeLogo };
 })();
 
 // ---- public/js/emoji.js
@@ -11805,7 +11893,7 @@ const __m_public_js_views_account_js = await (async () => {
 const { esc } = __m_shared_format_js;
 const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
-const { mark, wordmark } = __m_public_js_brand_js;
+const { mark, shopLogo, wordmark } = __m_public_js_brand_js;
 const { bookView, siteView } = __m_public_js_views_site_js;
 const { busy, can, field, modalFrame, on, openModal, render, set, state, toast } = __m_public_js_ui_js;
 // الصفحة الرئيسية، إنشاء حساب المقهى، تسجيل الدخول، شاشة رمز الموظف، وإعدادات الحساب.
@@ -11947,7 +12035,7 @@ function pin(s) {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
   return `<div class="acc">
     <aside class="acc-side">${wordmark()}
-      <div><p class="lead" style="display:block;margin:0 0 6px">أهلاً بك في</p><div class="shop-name">${esc(s.shop?.name ?? '')}</div></div>
+      <div>${shopLogo(s.shop?.logo ?? s.settings?.logo?.src, 'shop-logo pin-logo')}<p class="lead" style="display:block;margin:0 0 6px">أهلاً بك في</p><div class="shop-name">${esc(s.shop?.name ?? '')}</div></div>
       <div class="foot"><button class="link-btn" data-action="leave-ask">ليس مقهاك؟ سجّل خروج هذا الجهاز</button></div>
     </aside>
     <main class="acc-main"><div class="pin-card">
@@ -12778,7 +12866,8 @@ const { icon } = __m_public_js_icons_js;
 const { accountCard, loadAccount } = __m_public_js_views_account_js;
 const { printHtml, printReceipt } = __m_public_js_views_receipts_js;
 const { rememberSession } = __m_public_js_offline_js;
-const { imageSrc, putImage, resizeImage, syncImages } = __m_public_js_images_js;
+const { imageSrc, putImage, resizeImage, resizeLogo, syncImages } = __m_public_js_images_js;
+const { shopLogo } = __m_public_js_brand_js;
 const { EMOJIS, guessEmoji } = __m_public_js_emoji_js;
 const { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } = __m_public_js_floor_js;
 const { hrPage, loadHr } = __m_public_js_views_hr_js;
@@ -12786,6 +12875,7 @@ const { busy, can, fail, field, modalFrame, on, openModal, render, state, toast 
 const { openMenuImport } = __m_public_js_views_menu_import_js;
 const { hidden, hideBtn, isBasic, lockTag, lockedView, locked } = __m_public_js_plan_js;
 // لوحة الإدارة (Back Office): المتابعة، التقارير، الأصناف، التصنيفات، الإضافات، الخصومات، المخزون، الموظفون، الورديات، الإعدادات.
+
 
 
 
@@ -13312,6 +13402,10 @@ const PAGES = {
       ${subCard}
       <form class="stack" data-form="settings-save">
         <section class="card pad stack"><h2>المقهى والإيصال</h2>
+          <div class="logo-row"><div class="logo-box">${shopLogo(s.settings?.logo?.src, 'shop-logo', `<span class="muted small">بلا شعار</span>`)}</div>
+            <div class="stack" style="gap:6px"><b>شعار المقهى</b><span class="muted small">يظهر بشاشة فتح الكاشير، والشريط العلوي، ومنيو الزبون، والبيجر، وعلى الإيصال. PNG بخلفية شفافة يطلع أحلى.</span>
+              <div class="row wrap"><label class="btn sm"><input type="file" accept="image/png,image/jpeg,image/webp" hidden data-change="st-logo" id="st-logo">${icon('camera', 'sm')} ${s.settings?.logo ? 'تغيير الشعار' : 'رفع الشعار'}</label>
+              ${s.settings?.logo ? `<button type="button" class="btn sm ghost danger" data-action="st-logo-remove">${icon('trash', 'sm')} حذف</button>` : ''}</div></div></div>
           <div class="grid-3">${field('الاسم', `<input name="name" id="st-name" required value="${esc(st.name)}">`)}${field('العنوان', `<input name="address" id="st-address" value="${esc(st.address)}">`)}${field('الهاتف', `<input name="phone" id="st-phone" dir="ltr" value="${esc(st.phone)}">`)}</div>
           ${field('واتساب لاستلام تقرير الوردية', `<input name="reportPhone" id="st-report-phone" dir="ltr" inputmode="tel" value="${esc(st.reportPhone ?? '')}" placeholder="07701234567">`, 'عند إغلاق كل وردية يظهر زر يرسل التقرير لهذا الرقم على واتساب')}
           <div class="grid-2">${field('ترويسة الإيصال', `<input name="header" id="st-header" value="${esc(st.receipt.header)}">`)}${field('تذييل الإيصال', `<input name="footer" id="st-footer" value="${esc(st.receipt.footer)}">`)}</div>
@@ -13995,6 +14089,22 @@ on({
       render();
     } catch { toast('تعذّرت قراءة الصورة', 'bad'); }
   },
+  'st-logo': async (el) => {
+    const file = el.files?.[0];
+    if (!file) return;
+    await busy(async () => {
+      let src;
+      try { src = await resizeLogo(file); } catch { throw new Error('تعذّرت قراءة الصورة أو حجمها كبير'); }
+      state.settings = await put('/api/admin/settings', { logo: { src } });
+      if (state.shop) state.shop.logo = src;
+      toast('حُفظ الشعار', 'ok');
+    });
+  },
+  'st-logo-remove': () => busy(async () => {
+    state.settings = await put('/api/admin/settings', { logo: null });
+    if (state.shop) state.shop.logo = null;
+    toast('حُذف الشعار', 'ok');
+  }),
   'it-image-remove': () => { Object.assign(state.modal.item, { newImage: null, removeImage: true }); render(); },
   'it-media': (el) => {
     const it = state.modal.item;
@@ -15127,8 +15237,10 @@ return { canNotify, unlockAudio, alertReady, restoreTitle, askNotify };
 const __m_public_js_card_js = await (async () => {
 const { esc, money } = __m_shared_format_js;
 const { icon } = __m_public_js_icons_js;
+const { shopLogo } = __m_public_js_brand_js;
 // «بطاقتي»: بطاقة ولاء الزبون كما يراها على هاتفه (صفحة طلب الطاولة، البيجر، ورابط البطاقة #/c/<رمز>).
 // المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه، رصيد المحفظة، هدية عيد الميلاد، وعروض المقهى.
+
 
 
 
@@ -15162,7 +15274,7 @@ function loyaltyCard(c, { compact = false } = {}) {
       <span class="lc-code" dir="ltr">${esc(o.code)}</span></div>`).join('')}<small class="muted">كول الرمز للكاشير وقت الدفع.</small></div>`);
   }
   return `<section class="lc ${compact ? 'compact' : ''}" aria-label="بطاقة الولاء">
-    <header><span>${icon('star', 'sm')}</span><div><b>${esc(c.name)}</b><small>بطاقتك في ${esc(c.shop)}</small></div></header>${rows.join('')}</section>`;
+    <header>${shopLogo(c.logo, 'shop-logo lc-logo', `<span>${icon('star', 'sm')}</span>`)}<div><b>${esc(c.name)}</b><small>بطاقتك في ${esc(c.shop)}</small></div></header>${rows.join('')}</section>`;
 }
 
 return { loyaltyCard };
@@ -15174,7 +15286,7 @@ const { unitPrice } = __m_shared_calc_js;
 const { esc, money } = __m_shared_format_js;
 const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
-const { mark } = __m_public_js_brand_js;
+const { mark, shopLogo } = __m_public_js_brand_js;
 const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
 const { loyaltyCard } = __m_public_js_card_js;
 const { itemEmoji } = __m_public_js_emoji_js;
@@ -15230,7 +15342,7 @@ function spy() {
     if (raf || !location.hash.startsWith('#/q/')) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const bar = document.querySelector('.qg-cats');
+      const bar = document.querySelector('.qg-sticky');
       const top = (bar?.getBoundingClientRect().bottom ?? 0) + 8;
       let current = null;
       for (const sec of document.querySelectorAll('.qg-sec')) if (sec.getBoundingClientRect().top <= top + 40) current = sec.dataset.cat;
@@ -15307,7 +15419,7 @@ const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' &
 /** شاشة «مو على شبكة المقهى» وباقي الأسباب: مرتبة، بالسبب والخطوات */
 function blockedView(g) {
   const info = g.info;
-  const shop = info?.shop?.name ? `<div class="qg-brand">${mark()}<b>${esc(info.shop.name)}</b>${info.table?.name ? `<span>${info.table.takeaway ? 'طلب سفري' : esc(info.table.name)}</span>` : ''}</div>` : '';
+  const shop = info?.shop?.name ? `<div class="qg-brand">${shopLogo(info.shop.logo, 'shop-logo qg-logo-sm', mark())}<b>${esc(info.shop.name)}</b>${info.table?.name ? `<span>${info.table.takeaway ? 'طلب سفري' : esc(info.table.name)}</span>` : ''}</div>` : '';
   if (g.error === 'QR_NOT_ON_NETWORK') {
     return `<div class="qg qg-gate">${shop}
       <div class="qg-gate-card">
@@ -15351,10 +15463,15 @@ function guestView() {
         <span class="qg-card-foot"><span class="qg-card-price">${out ? '—' : `${prices.length > 1 ? '<small>من</small> ' : ''}${money(prices[0])}`}</span>${out ? '' : `<span class="qg-card-add">${icon('plus', 'sm')}</span>`}</span></span>
     </button>`;
   };
+  const q = (g.q ?? '').trim();
+  const match = (i) => !q || i.name.includes(q) || (i.variants ?? []).some((v) => (v.name ?? '').includes(q));
+  const shown = cats.map((c) => ({ c, items: m.items.filter((i) => i.categoryId === c.id && match(i)) })).filter((x) => x.items.length);
   return `<div class="qg">
-    <header class="qg-hero">${mark()}<h1>${esc(m.shop.name)}</h1>
-      <p class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري — استلمه من الكاشير` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</p>
-      <p class="qg-how">اختار من المنيو، أضف للسلة، وأرسل. الدفع عند الكاشير.</p></header>
+    <header class="qg-hero"><div class="qg-cover" aria-hidden="true"></div>
+      <div class="qg-id">${shopLogo(m.shop.logo, 'qg-logo', `<span class="qg-logo qg-logo-fb">${mark()}</span>`)}
+        <h1>${esc(m.shop.name)}</h1>
+        <div class="qg-chips"><span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(m.table.name)}`}</span><span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
+        <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
     ${g.orders.length ? `<section class="qg-orders">${g.orders.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}</span></div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
@@ -15363,9 +15480,10 @@ function guestView() {
       <h2>طلبك جاهز!</h2><p class="qg-ready-no">Q${g.ready.number}</p><p>${g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه'}</p>
       <button class="qg-btn" data-action="qg-ready-ok">تمام</button></div></div>` : ''}
     ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
-    <nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>
-    <main class="qg-menu">${cats.map((c) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span></h2>
-      <div class="qg-grid">${m.items.filter((i) => i.categoryId === c.id).map(row).join('')}</div></section>`).join('')}
+    <div class="qg-sticky"><label class="qg-search">${icon('search', 'sm')}<input id="qg-q" type="search" placeholder="دوّر بالمنيو…" value="${esc(g.q ?? '')}" data-input="qg-q" autocomplete="off" enterkeyhint="search"></label>
+      ${q ? '' : `<nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>`}</div>
+    <main class="qg-menu">${shown.length ? shown.map(({ c, items }) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span><small>${items.length}</small></h2>
+      <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
     ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> عرض السلة <b>${money(cartTotal())}</b></button></div>` : ''}
     ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}
@@ -15379,7 +15497,10 @@ function itemSheet(g) {
   const groups = modsOf(item);
   const opts = groups.flatMap((gr) => gr.options).filter((o) => sh.options.includes(o.id));
   const total = unitPrice(v.price, opts.map((o) => o.price)) * sh.qty;
+  const src = imgOf(item);
+  const catName = g.menu.categories.find((c) => c.id === item.categoryId)?.name;
   return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="${esc(item.name)}">
+    <div class="qg-sheet-hero" style="--c: var(--tile-${esc(item.color ?? 'olive')}, #0a7c55)">${src ? `<img src="${src}" alt="">` : `<span aria-hidden="true">${esc(itemEmoji(item, catName))}</span>`}</div>
     <header><b>${esc(item.name)}</b><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
     ${item.variants.length > 1 ? `<h3>الحجم</h3><div class="qg-choices">${item.variants.map((x) => `<button class="${x.id === sh.variantId ? 'on' : ''}" data-action="qg-variant" data-id="${x.id}" ${x.soldOut ? 'disabled' : ''}>${esc(x.name || 'عادي')}<small>${x.soldOut ? 'نفد' : money(x.price)}</small></button>`).join('')}</div>` : ''}
     ${groups.map((gr) => `<h3>${esc(gr.name)}${gr.required ? ' <span class="qg-req">مطلوب</span>' : gr.selection === 'single' ? '' : ' <span class="muted">(اختياري)</span>'}</h3>
@@ -15436,6 +15557,7 @@ on({
     render();
   },
   'qg-note': (el) => { if (G().sheet) G().sheet.note = el.value; },
+  'qg-q': (el) => { G().q = el.value; render(); },
   'qg-qty': (el) => { const sh = G().sheet; sh.qty = Math.min(20, Math.max(1, sh.qty + Number(el.dataset.d))); render(); },
   'qg-add': () => {
     const g = G();
@@ -15491,7 +15613,7 @@ const __m_public_js_views_pager_js = await (async () => {
 const { esc } = __m_shared_format_js;
 const { get } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
-const { mark } = __m_public_js_brand_js;
+const { mark, shopLogo } = __m_public_js_brand_js;
 const { on, render, state } = __m_public_js_ui_js;
 const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
 const { loyaltyCard } = __m_public_js_card_js;
@@ -15561,7 +15683,7 @@ function pagerView() {
       : p.armed ? `<p class="pg-note">${icon('check', 'sm')} التنبيه بالصوت شغّال · خلي الصفحة مفتوحة</p>`
         : `<button class="pg-arm" data-action="pg-sound">${icon('alert', 'sm')} شغّل التنبيه بالصوت</button>`) : '';
   return `<div class="pg ${d.status}"><div class="pg-card">
-    <div class="pg-shop">${mark()}<b>${esc(d.shop)}</b></div>
+    <div class="pg-shop">${shopLogo(d.logo, 'shop-logo pg-logo', mark())}<b>${esc(d.shop)}</b></div>
     <p class="pg-label">رقم طلبك</p>
     <p class="pg-no">#${d.number}</p>
     <div class="pg-state ${d.status}"><span class="pg-ic">${icon(d.status === 'ready' ? 'cup' : d.status === 'cancelled' ? 'x' : done ? 'check' : 'clock')}</span><div><h1>${title}</h1><p class="pg-sub">${sub}</p></div></div>
@@ -15623,6 +15745,7 @@ const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { bindEvents, busy, can, errorText, fail, initials, on, render, set, setViews, state, toast } = __m_public_js_ui_js;
 const { applyTheme, isDark, setUserTheme } = __m_public_js_theme_js;
+const { shopLogo } = __m_public_js_brand_js;
 const { lockTag, lockedView, locked } = __m_public_js_plan_js;
 const { mark } = __m_public_js_brand_js;
 const { flushSales, initOffline, rememberSession, savedSession } = __m_public_js_offline_js;
@@ -15642,6 +15765,7 @@ const pager = __m_public_js_views_pager_js;
 const cardPage = __m_public_js_views_cardpage_js;
 const menuImport = __m_public_js_views_menu_import_js;
 // التشغيل، التوجيه، شاشتا الإعداد والدخول، والهيكل العام.
+
 
 
 
@@ -15752,7 +15876,7 @@ function topbarView(s) {
   const online = s.online !== false;
   return `<header class="topbar">
     <div class="tb-start">
-      <b class="tb-shop">${esc(s.settings?.name ?? s.shop?.name ?? '')}</b>
+      <b class="tb-shop">${shopLogo(s.settings?.logo?.src ?? s.shop?.logo, 'tb-logo')}${esc(s.settings?.name ?? s.shop?.name ?? '')}</b>
       ${s.shift ? `<span class="tb-pill">${icon('clock', 'sm')} وردية #${s.shift.number}</span>` : ''}
       <span class="tb-date">${esc(todayLabel(tz))}</span>
       <span class="tb-clock num" data-clock>${time(Date.now(), tz)}</span>

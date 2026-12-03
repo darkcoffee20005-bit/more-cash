@@ -157,7 +157,7 @@ export function publicEmployee(emp) {
 export const settingsKeys = ['name', 'address', 'phone', 'reportPhone', 'tax', 'loyalty', 'paymentTypes', 'diningOptions', 'features', 'receipt', 'cashVarianceAlert', 'qrWifi'];
 
 export function createSettings(ctx) {
-  const { db, now } = ctx;
+  const { db, now, newId } = ctx;
 
   async function get(actor, { full = false } = {}) {
     if (!actor) throw new AppError(401, 'NOT_AUTHENTICATED');
@@ -181,6 +181,12 @@ export function createSettings(ctx) {
       if (/^07\d{9}$/.test(d)) d = `964${d.slice(1)}`;
       if (d && !/^\d{8,15}$/.test(d)) throw bad('INVALID_PHONE', 'reportPhone');
       set.reportPhone = d;
+    }
+    // شعار المقهى (2026-12): صورة صغيرة يصغّرها المتصفح (≤ 256 بكسل)، تظهر على شاشة فتح الكاشير والشريط ومنيو الزبون والإيصال
+    if ('logo' in input) {
+      const src = input.logo?.src ?? null;
+      if (src !== null && (typeof src !== 'string' || src.length > 60_000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src))) throw bad('INVALID_IMAGE', 'logo');
+      set.logo = src ? { src, v: newId().slice(0, 8) } : null;
     }
     if ('tax' in input) {
       const mode = oneOf(input.tax?.mode, ['none', 'added', 'included'], 'tax.mode');

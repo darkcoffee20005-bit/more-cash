@@ -3,7 +3,7 @@
 import { esc } from '../../../shared/format.js';
 import { get } from '../api.js';
 import { icon } from '../icons.js';
-import { mark } from '../brand.js';
+import { mark, shopLogo } from '../brand.js';
 import { on, render, state } from '../ui.js';
 import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
 import { loyaltyCard } from '../card.js';
@@ -64,7 +64,7 @@ export function pagerView() {
       : p.armed ? `<p class="pg-note">${icon('check', 'sm')} التنبيه بالصوت شغّال · خلي الصفحة مفتوحة</p>`
         : `<button class="pg-arm" data-action="pg-sound">${icon('alert', 'sm')} شغّل التنبيه بالصوت</button>`) : '';
   return `<div class="pg ${d.status}"><div class="pg-card">
-    <div class="pg-shop">${mark()}<b>${esc(d.shop)}</b></div>
+    <div class="pg-shop">${shopLogo(d.logo, 'shop-logo pg-logo', mark())}<b>${esc(d.shop)}</b></div>
     <p class="pg-label">رقم طلبك</p>
     <p class="pg-no">#${d.number}</p>
     <div class="pg-state ${d.status}"><span class="pg-ic">${icon(d.status === 'ready' ? 'cup' : d.status === 'cancelled' ? 'x' : done ? 'check' : 'clock')}</span><div><h1>${title}</h1><p class="pg-sub">${sub}</p></div></div>

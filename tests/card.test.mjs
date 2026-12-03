@@ -71,6 +71,14 @@ test('بطاقة الولاء: الرابط العام، البيجر، وصفح
   const cheat = await call('a', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'takeaway', customerId: noor.id, tierId: 'gold', lines: [{ variantId: v.id, qty: 10, modifierOptionIds: [] }], clientTotal: gross * 0.9, payments: [{ typeId: 'cash', amount: gross * 0.9 }] });
   assert.equal(cheat.body.error, 'TIER_NOT_REACHED', 'لا خصم مستوى ما وصله');
 
+  // شعار المقهى: صورة data: صغيرة فقط، ويظهر في بطاقة الزبون
+  const logo = `data:image/png;base64,${'iVBORw0KGgo'.padEnd(200, 'A')}`;
+  assert.equal((await call('a', 'PUT', '/api/admin/settings', { logo: { src: 'javascript:alert(1)' } })).body.error, 'INVALID_IMAGE');
+  assert.equal((await call('a', 'PUT', '/api/admin/settings', { logo: { src: `data:image/png;base64,${'A'.repeat(70_000)}` } })).body.error, 'INVALID_IMAGE', 'حجم كبير');
+  assert.equal((await ok('a', 'PUT', '/api/admin/settings', { logo: { src: logo } })).logo.src, logo);
+  assert.equal((await ok('phone', 'GET', '/api/card', null, { t: token })).logo, logo);
+  assert.equal((await ok('a', 'PUT', '/api/admin/settings', { logo: null })).logo, null, 'حذف الشعار');
+
   // البيجر يحمل البطاقة إن كان الطلب لعميل
   const pager = await ok('a', 'POST', `/api/pos/pager/${sale.id}`, {});
   assert.equal((await ok('phone', 'GET', '/api/pager', null, { t: pager.token })).card.name, 'نور');

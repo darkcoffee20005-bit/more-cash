@@ -7,3 +7,8 @@ export function mark(cls = 'mark') {
 }
 
 export const wordmark = (href = '#/') => `<a class="wordmark" href="${href}" aria-label="مور كاش — الرئيسية">${mark()}<span>مور كاش</span></a>`;
+
+/** شعار المقهى (إن رفعه المالك من الإعدادات): صورة data: موثّقة من الخادم، وإلا fallback (شعار مور كاش مثلاً أو لا شيء) */
+export function shopLogo(src, cls = 'shop-logo', fallback = '') {
+  return typeof src === 'string' && src.startsWith('data:image/') ? `<img class="${cls}" src="${src.replace(/"/g, '')}" alt="">` : fallback;
+}

@@ -788,7 +788,7 @@ export function createSales(ctx) {
     const offers = coupons.filter((x) => (!x.expiresAt || new Date(x.expiresAt) > now()) && (x.maxUses === null || x.uses < x.maxUses) && !(x.oncePerCustomer && used.has(x._id)))
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
-      shop: settings.name, name: c.name, loyalty: L.enabled,
+      shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, loyalty: L.enabled,
       tier: tier ? { name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
       next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0 } : null,
       points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,

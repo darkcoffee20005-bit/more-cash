@@ -2,7 +2,7 @@
 import { esc } from '../../../shared/format.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
-import { mark, wordmark } from '../brand.js';
+import { mark, shopLogo, wordmark } from '../brand.js';
 import { bookView, siteView } from './site.js';
 import { busy, can, field, modalFrame, on, openModal, render, set, state, toast } from '../ui.js';
 
@@ -137,7 +137,7 @@ function pin(s) {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
   return `<div class="acc">
     <aside class="acc-side">${wordmark()}
-      <div><p class="lead" style="display:block;margin:0 0 6px">أهلاً بك في</p><div class="shop-name">${esc(s.shop?.name ?? '')}</div></div>
+      <div>${shopLogo(s.shop?.logo ?? s.settings?.logo?.src, 'shop-logo pin-logo')}<p class="lead" style="display:block;margin:0 0 6px">أهلاً بك في</p><div class="shop-name">${esc(s.shop?.name ?? '')}</div></div>
       <div class="foot"><button class="link-btn" data-action="leave-ask">ليس مقهاك؟ سجّل خروج هذا الجهاز</button></div>
     </aside>
     <main class="acc-main"><div class="pin-card">

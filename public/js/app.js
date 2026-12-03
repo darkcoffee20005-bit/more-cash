@@ -18,6 +18,7 @@ import * as qrGuest from './views/qr-guest.js';
 import * as pager from './views/pager.js';
 import * as cardPage from './views/cardpage.js';
 import { applyTheme, isDark, setUserTheme } from './theme.js';
+import { shopLogo } from './brand.js';
 import * as menuImport from './views/menu-import.js';
 import { lockTag, lockedView, locked } from './plan.js';
 import { mark } from './brand.js';
@@ -109,7 +110,7 @@ function topbarView(s) {
   const online = s.online !== false;
   return `<header class="topbar">
     <div class="tb-start">
-      <b class="tb-shop">${esc(s.settings?.name ?? s.shop?.name ?? '')}</b>
+      <b class="tb-shop">${shopLogo(s.settings?.logo?.src ?? s.shop?.logo, 'tb-logo')}${esc(s.settings?.name ?? s.shop?.name ?? '')}</b>
       ${s.shift ? `<span class="tb-pill">${icon('clock', 'sm')} وردية #${s.shift.number}</span>` : ''}
       <span class="tb-date">${esc(todayLabel(tz))}</span>
       <span class="tb-clock num" data-clock>${time(Date.now(), tz)}</span>
