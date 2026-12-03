@@ -747,6 +747,25 @@ export function createSales(ctx) {
     }
   }
 
+  /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
+  async function createGuestCustomer({ name, phone = null, guestKey }) {
+    const welcome = loyaltyOf(planSettings(await getSettings(db)));
+    const gift = welcome.enabled ? welcome.welcomePoints : 0;
+    const created = { _id: newId(), name: String(name).slice(0, 50), phone, note: null, prefs: null, allergy: null, birthday: null, guestKey, source: 'qr',
+      points: gift, wallet: 0, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now(), updatedAt: now() };
+    try {
+      await C('customers').insertOne(created);
+    } catch (e) {
+      if (!isDup(e)) throw e;
+      // سبقه طلب ثانٍ لنفس الزبون (نفس الرقم أو الجهاز): نفس العميل
+      const same = await C('customers').findOne(phone ? { $or: [{ phone }, { guestKey }] } : { guestKey });
+      if (same) return same;
+      throw e;
+    }
+    if (gift > 0) await C('point_moves').insertOne({ _id: newId(), key: `welcome:${created._id}`, customerId: created._id, delta: gift, at: now() });
+    return created;
+  }
+
   async function getCustomer(actor, customerId) {
     requirePerm(actor, 'customers.manage');
     const c = await C('customers').findOne({ _id: checkId(customerId) });
@@ -774,6 +793,6 @@ export function createSales(ctx) {
 
   return {
     createSale, refund, recoverPending, getReceipt, listReceipts, kdsList, kdsAdvance, kdsUrgent,
-    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, getCustomer, AppError,
+    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, createGuestCustomer, getCustomer, AppError,
   };
 }

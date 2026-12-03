@@ -1,0 +1,26 @@
+// الوضع الليلي: اختيار الموظف على هذا الجهاز (localStorage)، والافتراضي فاتح.
+// الموقع وصفحات الزبون (طلب الطاولة #/q والبيجر #/p) فاتحة دائماً.
+const KEY = 'mc_theme';
+const PUBLIC = new Set(['q', 'p', 'site', 'book']);
+
+export function userTheme() {
+  try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+}
+
+export function setUserTheme(t) {
+  try { localStorage.setItem(KEY, t === 'dark' ? 'dark' : 'light'); } catch { /* التخزين ممنوع: يبقى لهذه الجلسة فقط */ }
+  memo = t;
+}
+
+let memo = null;
+/** يُستدعى مع كل رسم: يطبّق الوضع حسب الصفحة (العامة فاتحة) */
+export function applyTheme(route, { publicPage = false } = {}) {
+  if (typeof document === 'undefined') return;
+  const want = publicPage || PUBLIC.has(route) ? 'light' : memo ?? (memo = userTheme());
+  const root = document.documentElement;
+  if (want === 'dark') { if (root.dataset.theme !== 'dark') root.dataset.theme = 'dark'; } else if (root.dataset.theme) delete root.dataset.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = want === 'dark' ? '#051c1c' : '#073c3c';
+}
+
+export const isDark = () => (memo ?? (memo = userTheme())) === 'dark';

@@ -3,6 +3,7 @@
 // الطلب المقبول يدخل تذكرة الطاولة (أسطره معلّمة «بالمطبخ» sentQty) ويظهر في شاشة التحضير فوراً،
 // فإذا دفع الزبون لاحقاً لا يتكرر على شاشة التحضير.
 import { unitPrice } from '../../shared/calc.js';
+import { latinDigits as latin } from '../../shared/menu-import.js';
 import { AppError, audit, bad, conflict, getSettings, id as checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } from './core.js';
 
 const MAX_LINES = 30;
@@ -13,7 +14,7 @@ const PENDING_TTL_MS = 3 * 3600_000;
 export const QR_STATUS = ['pending', 'accepted', 'rejected'];
 
 export function createQr(ctx) {
-  const { db, now, newId, catalog } = ctx;
+  const { db, now, newId, catalog, sales } = ctx;
   const C = (name) => db.collection(name);
 
   async function context(tableId) {
@@ -40,6 +41,8 @@ export function createQr(ctx) {
     const usedMods = new Set(cat.items.flatMap((i) => i.modifierIds ?? []));
     return {
       shop: { name: settings.name }, table: { name: table.name, takeaway: !!table.takeaway },
+      // الولاء فعّال: صفحة الزبون تشرح أن رقمه يجمع له نقاطاً
+      loyalty: ctx.plan !== 'basic' && !!settings.loyalty?.enabled,
       categories: cat.categories.map((c) => ({ id: c.id, name: c.name, color: c.color })),
       items: cat.items.map((i) => ({
         id: i.id, name: i.name, categoryId: i.categoryId, emoji: i.emoji ?? null, color: i.color ?? null, imageV: i.imageV ?? null, description: i.description ?? null,
@@ -89,9 +92,15 @@ export function createQr(ctx) {
     });
     // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
     const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
+    // رقم الزبون (اختياري): يربط طلباته بعميل واحد ويجمع نقاطه
+    let guestPhone = str(body.phone, { field: 'phone', max: 20, optional: true });
+    if (guestPhone) {
+      guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
+    }
     const doc = {
       _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
-      guestName, note: str(body.note, { field: 'note', max: 200, optional: true }),
+      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
       lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', createdAt: now(), ipKey: ipKey ?? null,
     };
     try { await C('qr_orders').insertOne(doc); } catch (e) {
@@ -134,10 +143,38 @@ export function createQr(ctx) {
       const cur = await C('qr_orders').findOne({ _id: id });
       throw conflict(cur && isStale(cur) ? 'QR_EXPIRED' : 'QR_ALREADY_DECIDED');
     }
-    const o = await C('qr_orders').findOne({ _id: id });
-    if (accept) await addToTicket(actor, o, settings);
+    let o = await C('qr_orders').findOne({ _id: id });
+    if (accept) {
+      // كل من يطلب من تلفونه يصير عميلاً للمقهى (عند القبول فقط: الطلبات المرفوضة لا تملأ قائمة العملاء)
+      const customerId = await guestCustomer(o).catch((e) => { ctx.log?.warn?.(`qr customer: ${e.message}`); return null; });
+      if (customerId) { await C('qr_orders').updateOne({ _id: id }, { $set: { customerId } }); o = { ...o, customerId }; }
+      await addToTicket(actor, o, settings);
+    }
     await audit({ ...ctx, actor }, accept ? 'qr.accept' : 'qr.reject', { table: o.tableName, total: o.total, reason: set.reason ?? null });
     return view(o);
+  }
+
+  /**
+   * عميل الطلب: بالرقم إن كتبه، وإلا بجهازه (guestKey = معرّف الجهاز على صفحة الطلب)، وإلا عميل جديد.
+   * الجهاز نفسه يرجع لنفس العميل في كل زيارة، والرقم يوحّده مع العميل المسجّل عند الكاشير.
+   */
+  async function guestCustomer(o) {
+    const byPhone = o.guestPhone ? await C('customers').findOne({ phone: o.guestPhone }) : null;
+    const byGuest = await C('customers').findOne({ guestKey: o.guestId });
+    const c = byPhone ?? byGuest;
+    const placeholder = (n) => !n || /^زبون (طاولة|سفري|QR)/.test(n);
+    if (c) {
+      const set = {};
+      if (!c.guestKey && !byGuest) set.guestKey = o.guestId;
+      if (o.guestPhone && !c.phone) set.phone = o.guestPhone;
+      if (o.guestName && placeholder(c.name)) set.name = o.guestName;
+      if (Object.keys(set).length) await C('customers').updateOne({ _id: c._id }, { $set: { ...set, updatedAt: now() } }).catch(() => {});
+      return c._id;
+    }
+    const created = await sales.createGuestCustomer({
+      name: o.guestName || `زبون ${o.takeaway ? 'سفري' : 'طاولة'} ${o.guestId.slice(-4)}`, phone: o.guestPhone ?? null, guestKey: o.guestId,
+    });
+    return created._id;
   }
 
   /** الطلب المقبول يُضاف لتذكرة الطاولة (تُنشأ إن لم تكن)، بأسطر معلّمة أنها وصلت المطبخ */
@@ -146,22 +183,24 @@ export function createQr(ctx) {
     // السفري: تذكرة جديدة لكل طلب (بلا طاولة) باسم صاحبه
     if (o.takeaway) {
       const dine = settings.diningOptions.find((d) => d.id === 'takeaway') ?? settings.diningOptions[0];
-      await C('tickets').insertOne({ _id: newId(), name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: null,
+      await C('tickets').insertOne({ _id: newId(), name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
         diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
       return;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const t = await C('tickets').findOne({ tableId: o.tableId });
       if (t) {
+        // التذكرة بلا عميل: تأخذ عميل أول طلب QR عليها (نقاط الفاتورة له)
         const r = await C('tickets').updateOne({ _id: t._id, version: t.version }, {
-          $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total }, $set: { updatedAt: now(), updatedBy: actor.name },
+          $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total },
+          $set: { updatedAt: now(), updatedBy: actor.name, ...(!t.customerId && o.customerId ? { customerId: o.customerId } : {}) },
         });
         if (r.matchedCount) return;
         continue;
       }
       const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
       try {
-        await C('tickets').insertOne({ _id: newId(), name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: null,
+        await C('tickets').insertOne({ _id: newId(), name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
           diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
         return;
       } catch (e) { if (!isDup(e)) throw e; }

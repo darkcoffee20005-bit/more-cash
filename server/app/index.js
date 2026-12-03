@@ -27,7 +27,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   const catalog = createCatalog(ctx);
   const sales = createSales(ctx);
   const reports = createReports(ctx);
-  const qr = createQr({ ...ctx, catalog });
+  // يرث ctx حياً (ctx.plan يتغير مع كل طلب) ويضيف الكتالوج والمبيعات
+  const qr = createQr({ ...ctx, catalog, sales, get plan() { return ctx.plan; } });
   ctx.services = { auth, settings, catalog, sales, reports, qr };
   // النسخة الأساسية: شاشة البيع لا تعرض النقاط ولا طلبات الطاولات
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);

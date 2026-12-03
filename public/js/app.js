@@ -16,6 +16,7 @@ import * as subscription from './views/subscription.js';
 import * as site from './views/site.js';
 import * as qrGuest from './views/qr-guest.js';
 import * as pager from './views/pager.js';
+import { applyTheme, isDark, setUserTheme } from './theme.js';
 import * as menuImport from './views/menu-import.js';
 import { lockTag, lockedView, locked } from './plan.js';
 import { mark } from './brand.js';
@@ -71,6 +72,8 @@ export async function navigate() {
 // ---------------------------------------------------------------- العرض
 export const views = {
   app(s) {
+    // الوضع الليلي لشاشات المقهى فقط؛ الموقع (جهاز بلا مقهى) وصفحات الزبون فاتحة
+    applyTheme(parseHash().route, { publicPage: !s.shop });
     if (!s.ready) return '<div class="auth-panel" style="height:100%"><p class="muted">جارٍ التحميل…</p></div>';
     if (s.fatal) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
     if (parseHash().route === 'platform') return platform.platformView(s);
@@ -114,6 +117,7 @@ function topbarView(s) {
       ${hr.clockButton(s)}
       ${canFullscreen() ? `<button class="tb-btn" data-action="fullscreen" title="${isFullscreen() ? 'تصغير' : 'ملء الشاشة'}" aria-label="${isFullscreen() ? 'تصغير' : 'ملء الشاشة'}">${icon(isFullscreen() ? 'shrink' : 'expand', 'sm')}</button>` : ''}
       <span class="tb-me"><span class="avatar">${esc(initials(s.employee.name))}</span><span class="tb-name"><b>${esc(s.employee.name)}</b><small>${ROLE_NAMES[s.employee.role] ?? ''}</small></span></span>
+      <button class="tb-btn" data-action="theme-toggle" title="${isDark() ? 'الوضع النهاري' : 'الوضع الليلي'}" aria-label="${isDark() ? 'الوضع النهاري' : 'الوضع الليلي'}" aria-pressed="${isDark()}">${icon(isDark() ? 'sun' : 'moon', 'sm')}</button>
       <button class="tb-btn" data-action="lock" title="قفل الشاشة" aria-label="قفل الشاشة">${icon('lock', 'sm')}<span>قفل</span></button>
     </div>
   </header>`;
@@ -167,6 +171,7 @@ async function loadSession(employee) {
 }
 
 on({
+  'theme-toggle': () => { setUserTheme(isDark() ? 'light' : 'dark'); render(); },
   'pin-key': (el) => {
     const pin = state.view.pin ?? '';
     if (pin.length < 6) set({ view: { ...state.view, pin: pin + el.dataset.k, pinShake: false } });

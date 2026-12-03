@@ -74,15 +74,19 @@
   color-scheme: light;
 }
 
-/* الألوان فاتحة دائماً (أخضر داكن + أبيض) مهما كان وضع الجهاز؛ الوضع الداكن فقط عند طلبه صراحة */
+/* الوضع الليلي (2026-12، طلب المالك): يختاره الموظف من زر القمر في الشريط العلوي (يُحفظ على الجهاز، public/js/theme.js).
+   الافتراضي فاتح دائماً مهما كان وضع الجهاز. الموقع وصفحات الزبون (طلب الطاولة والبيجر) تبقى فاتحة. */
 :root[data-theme="dark"] {
-  --bg: #0e1815; --surface: #14211d; --surface-2: #192a25; --surface-3: #20332d; --line: #2a3f38; --line-strong: #375049;
-  --ink: #e9efec; --ink-2: #c6d3ce; --muted: #93a39d; --heading: #e6efe9;
-  --brand-900: #0a1a15; --brand-100: #163a2e; --gold-soft: #33291a; --gold-ink: #e2c27d; --tile-petrol: #3f7a68; --tile-mocha: #8a6450; --tile-slate: #7b8784;
-  --primary: #00a862; --primary-ink: #04150e; --primary-hover: #2bbd7e;
-  --accent: #6fd3a8; --accent-soft: #163a2e;
-  --ok: #5cc184; --ok-soft: #14301f; --warn: #e3a54a; --warn-soft: #36290f; --bad: #ef7a6c; --bad-soft: #3a1a17;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 35%); --shadow-2: 0 14px 44px rgb(0 0 0 / 50%);
+  --bg: #0b1614; --bg-grad: linear-gradient(135deg, #0f1d1b 0%, #091210 100%);
+  --surface: #13211f; --surface-2: #192927; --surface-3: #21322f; --line: #2a3c39; --line-strong: #39504b;
+  --ink: #e7efec; --ink-2: #c2d0cb; --muted: #8ea19b; --heading: #e9f1d4;
+  --brand-900: #051c1c; --brand-800: #041719; --brand-700: #0b4f55; --brand-100: #283214;
+  --gold-soft: #283214; --gold-ink: #cfdc79; --price: #cfdc79;
+  --primary: #a9bb3a; --primary-ink: #0b1302; --primary-hover: #bccd4c;
+  --accent: #cfdc79; --accent-soft: #283214;
+  --ok: #5cc184; --ok-soft: #12301f; --warn: #e3a54a; --warn-soft: #33270f; --bad: #ef7a6c; --bad-soft: #3a1a17;
+  --shadow-1: 0 2px 10px rgb(0 0 0 / 35%); --shadow-2: 0 18px 48px rgb(0 0 0 / 55%);
+  --scrim: rgb(0 0 0 / 62%);
   color-scheme: dark;
 }
 
@@ -1452,6 +1456,60 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .pg-foot { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: #8a958f; font-size: .8rem; }
 .pg-foot .mark { width: 16px; height: 16px; }
 
+/* ---------------------------------------------------------------- الوضع الليلي: ما كُتب بلون فاتح ثابت */
+:root[data-theme="dark"] {
+  .admin-nav { background: rgb(255 255 255 / 3%); }
+  .line { background: var(--surface-2); border-color: var(--line); }
+  .l-step { background: var(--surface-3); border-color: var(--line-strong); }
+  .l-step button:hover { background: var(--surface); }
+  .search-box input { background: var(--surface-2); border-color: var(--line); }
+  .cat-chip { background: var(--surface-2); border-color: var(--line); color: var(--ink-2); }
+  .pill.petrol { background: #0f3a3c; color: #9fd6d2; }
+  .ticket-fab .fab-count { background: var(--surface); }
+  .pw-hint { background: #33270f; color: #e3a54a; }
+  .emoji-pick button.on { background: #283214; }
+  .tb-btn.warn { background: #33270f; color: #e3a54a; }
+  /* خريطة الطاولات */
+  .ft { background: var(--surface-2); border-color: #4b6b62; color: var(--ink); }
+  .ft.busy, .floor-key.busy { background: #3a2a12; border-color: #c48a3a; }
+  .floor.pick button.ft:not(.busy):not(:disabled), .floor.move-to button.ft:not(.busy):not(:disabled), .floor-key { background: #263214; border-color: #9fb034; }
+  .kiosk-emp.in { background: #263214; }
+  /* شاشة التحضير */
+  .kd { background: var(--bg); }
+  .kd-head, .kd-chips button, .kd-card, .kd-pager span { background: var(--surface); }
+  .kd-box { background: var(--surface-2); }
+  .kd-box.note { background: #33270f; }
+  .kd-tag { background: var(--surface-3); }
+  .kd-box.note .kd-tag, .kd-tools .icon-btn.on, .kd-sub .kd-flag, .btn.qr-alert { background: #3a2a12; color: #e3b36a; border-color: #6b4f1e; }
+  .kd-sub .kd-flag.qr { background: #0f3a3c; color: #9fd6d2; }
+  .kd-pager .icon-btn:disabled { background: var(--surface-3); color: var(--muted); }
+  .kd-prefs, .cust-hint span.warn { background: #33270f; color: #e3b36a; }
+  /* مستويات الولاء */
+  .pill.tier-bronze { background: #3a2718; color: #e0a77a; }
+  .pill.tier-silver { background: #26303a; color: #b9c6d2; }
+  .pill.tier-gold { background: #3a3110; color: #e8c95a; }
+  .pill.tier-diamond { background: #0f3340; color: #8fd0e4; }
+  .line .l-sent { background: #12301f; color: #5cc184; }
+  /* بطاقات الولاء والاشتراك والمحفظة */
+  .loy-card, .plan-compare .full, .sp-card.full, .sub-ref, .coupon-on, .move-step, .pager-qr, .sub-drop.has, .sub-alert.ok { background: linear-gradient(100deg, #222c12, var(--surface) 75%); border-color: #4f5e1a; }
+  .loy-card.off { background: var(--surface); border-color: var(--line); }
+  .cust-hint span, .sp-current { background: #283214; color: #cfdc79; }
+  .sp-current.muted-cur { background: var(--surface-3); color: var(--muted); }
+  .sub-ref .ref-code { background: var(--surface-2); border-color: #4f5e1a; color: #cfdc79; }
+  .sp-card.full .sp-price b, .sp-amt, .pager-qr b, .sub-alert.ok > svg { color: #cfdc79; }
+  .sub-alert.bad { background: #3a1a17; border-color: #6b2e27; }
+  .sub-drop:hover { background: #222c12; }
+  .wallet-box { background: var(--surface-2); }
+  .pager-qr svg { background: #fff; }
+  .pf-ready { background: var(--surface-2); }
+  .plan-note { background: linear-gradient(100deg, #222c12, var(--surface)); color: #cfdc79; border-color: #4f5e1a; }
+  .sub-banner { --bn-bg: linear-gradient(100deg, #222c12, #1a2410); --bn-ink: #cfdc79; --bn-line: #4f5e1a; }
+  .sub-banner.warn { --bn-bg: linear-gradient(100deg, #33270f, #2a200c); --bn-ink: #e3b36a; --bn-line: #6b4f1e; }
+  .sub-banner.bad { --bn-bg: linear-gradient(100deg, #3a1a17, #2e1412); --bn-ink: #ef9a8e; --bn-line: #6b2e27; }
+  /* الإيصال للطباعة يبقى أبيض */
+  .paper80 { background: #fff; color: #000; }
+}
+
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
 // ---- server/db/memory.js
 const __m_server_db_memory_js = await (async () => {
@@ -1916,6 +1974,7 @@ async function ensureIndexes(db) {
     ix('payrolls', t({ month: 1, employeeId: 1 }), { unique: true, name: 'uniq_month_employee' }),
     ix('customers', t({ phone: 1 }), { unique: true, name: 'uniq_phone', partialFilterExpression: { phone: { $type: 'string' } } }),
     ix('customers', t({ name: 1 }), { name: 'by_name' }),
+    ix('customers', t({ guestKey: 1 }), { unique: true, name: 'uniq_guest', partialFilterExpression: { guestKey: { $type: 'string' } } }),
     ix('categories', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('modifiers', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('discounts', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
@@ -5883,6 +5942,25 @@ function createSales(ctx) {
     }
   }
 
+  /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
+  async function createGuestCustomer({ name, phone = null, guestKey }) {
+    const welcome = loyaltyOf(planSettings(await getSettings(db)));
+    const gift = welcome.enabled ? welcome.welcomePoints : 0;
+    const created = { _id: newId(), name: String(name).slice(0, 50), phone, note: null, prefs: null, allergy: null, birthday: null, guestKey, source: 'qr',
+      points: gift, wallet: 0, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now(), updatedAt: now() };
+    try {
+      await C('customers').insertOne(created);
+    } catch (e) {
+      if (!isDup(e)) throw e;
+      // سبقه طلب ثانٍ لنفس الزبون (نفس الرقم أو الجهاز): نفس العميل
+      const same = await C('customers').findOne(phone ? { $or: [{ phone }, { guestKey }] } : { guestKey });
+      if (same) return same;
+      throw e;
+    }
+    if (gift > 0) await C('point_moves').insertOne({ _id: newId(), key: `welcome:${created._id}`, customerId: created._id, delta: gift, at: now() });
+    return created;
+  }
+
   async function getCustomer(actor, customerId) {
     requirePerm(actor, 'customers.manage');
     const c = await C('customers').findOne({ _id: checkId(customerId) });
@@ -5910,7 +5988,7 @@ function createSales(ctx) {
 
   return {
     createSale, refund, recoverPending, getReceipt, listReceipts, kdsList, kdsAdvance, kdsUrgent,
-    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, getCustomer, AppError,
+    saveTicket, moveTicket, listTickets, deleteTicket, listCustomers, saveCustomer, createGuestCustomer, getCustomer, AppError,
   };
 }
 
@@ -6067,11 +6145,13 @@ return { createShifts };
 // ---- server/app/qr.js
 const __m_server_app_qr_js = await (async () => {
 const { unitPrice } = __m_shared_calc_js;
+const { latinDigits: latin } = __m_shared_menu_import_js;
 const { AppError, audit, bad, conflict, getSettings, id: checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } = __m_server_app_core_js;
 // «اطلب من الطاولة» بجانب المقهى: قائمة الزبون، استلام طلبه، وقرار الكاشير (قبول/رفض/حظر).
 // الزبون بلا حساب ولا جلسة: تتحقق طبقة المنصة من رمز الطاولة ومن أن جهازه على شبكة المقهى قبل الوصول هنا.
 // الطلب المقبول يدخل تذكرة الطاولة (أسطره معلّمة «بالمطبخ» sentQty) ويظهر في شاشة التحضير فوراً،
 // فإذا دفع الزبون لاحقاً لا يتكرر على شاشة التحضير.
+
 
 
 
@@ -6083,7 +6163,7 @@ const PENDING_TTL_MS = 3 * 3600_000;
 const QR_STATUS = ['pending', 'accepted', 'rejected'];
 
 function createQr(ctx) {
-  const { db, now, newId, catalog } = ctx;
+  const { db, now, newId, catalog, sales } = ctx;
   const C = (name) => db.collection(name);
 
   async function context(tableId) {
@@ -6110,6 +6190,8 @@ function createQr(ctx) {
     const usedMods = new Set(cat.items.flatMap((i) => i.modifierIds ?? []));
     return {
       shop: { name: settings.name }, table: { name: table.name, takeaway: !!table.takeaway },
+      // الولاء فعّال: صفحة الزبون تشرح أن رقمه يجمع له نقاطاً
+      loyalty: ctx.plan !== 'basic' && !!settings.loyalty?.enabled,
       categories: cat.categories.map((c) => ({ id: c.id, name: c.name, color: c.color })),
       items: cat.items.map((i) => ({
         id: i.id, name: i.name, categoryId: i.categoryId, emoji: i.emoji ?? null, color: i.color ?? null, imageV: i.imageV ?? null, description: i.description ?? null,
@@ -6159,9 +6241,15 @@ function createQr(ctx) {
     });
     // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
     const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
+    // رقم الزبون (اختياري): يربط طلباته بعميل واحد ويجمع نقاطه
+    let guestPhone = str(body.phone, { field: 'phone', max: 20, optional: true });
+    if (guestPhone) {
+      guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
+    }
     const doc = {
       _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
-      guestName, note: str(body.note, { field: 'note', max: 200, optional: true }),
+      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
       lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', createdAt: now(), ipKey: ipKey ?? null,
     };
     try { await C('qr_orders').insertOne(doc); } catch (e) {
@@ -6204,10 +6292,38 @@ function createQr(ctx) {
       const cur = await C('qr_orders').findOne({ _id: id });
       throw conflict(cur && isStale(cur) ? 'QR_EXPIRED' : 'QR_ALREADY_DECIDED');
     }
-    const o = await C('qr_orders').findOne({ _id: id });
-    if (accept) await addToTicket(actor, o, settings);
+    let o = await C('qr_orders').findOne({ _id: id });
+    if (accept) {
+      // كل من يطلب من تلفونه يصير عميلاً للمقهى (عند القبول فقط: الطلبات المرفوضة لا تملأ قائمة العملاء)
+      const customerId = await guestCustomer(o).catch((e) => { ctx.log?.warn?.(`qr customer: ${e.message}`); return null; });
+      if (customerId) { await C('qr_orders').updateOne({ _id: id }, { $set: { customerId } }); o = { ...o, customerId }; }
+      await addToTicket(actor, o, settings);
+    }
     await audit({ ...ctx, actor }, accept ? 'qr.accept' : 'qr.reject', { table: o.tableName, total: o.total, reason: set.reason ?? null });
     return view(o);
+  }
+
+  /**
+   * عميل الطلب: بالرقم إن كتبه، وإلا بجهازه (guestKey = معرّف الجهاز على صفحة الطلب)، وإلا عميل جديد.
+   * الجهاز نفسه يرجع لنفس العميل في كل زيارة، والرقم يوحّده مع العميل المسجّل عند الكاشير.
+   */
+  async function guestCustomer(o) {
+    const byPhone = o.guestPhone ? await C('customers').findOne({ phone: o.guestPhone }) : null;
+    const byGuest = await C('customers').findOne({ guestKey: o.guestId });
+    const c = byPhone ?? byGuest;
+    const placeholder = (n) => !n || /^زبون (طاولة|سفري|QR)/.test(n);
+    if (c) {
+      const set = {};
+      if (!c.guestKey && !byGuest) set.guestKey = o.guestId;
+      if (o.guestPhone && !c.phone) set.phone = o.guestPhone;
+      if (o.guestName && placeholder(c.name)) set.name = o.guestName;
+      if (Object.keys(set).length) await C('customers').updateOne({ _id: c._id }, { $set: { ...set, updatedAt: now() } }).catch(() => {});
+      return c._id;
+    }
+    const created = await sales.createGuestCustomer({
+      name: o.guestName || `زبون ${o.takeaway ? 'سفري' : 'طاولة'} ${o.guestId.slice(-4)}`, phone: o.guestPhone ?? null, guestKey: o.guestId,
+    });
+    return created._id;
   }
 
   /** الطلب المقبول يُضاف لتذكرة الطاولة (تُنشأ إن لم تكن)، بأسطر معلّمة أنها وصلت المطبخ */
@@ -6216,22 +6332,24 @@ function createQr(ctx) {
     // السفري: تذكرة جديدة لكل طلب (بلا طاولة) باسم صاحبه
     if (o.takeaway) {
       const dine = settings.diningOptions.find((d) => d.id === 'takeaway') ?? settings.diningOptions[0];
-      await C('tickets').insertOne({ _id: newId(), name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: null,
+      await C('tickets').insertOne({ _id: newId(), name: `سفري · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR سفري #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
         diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
       return;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const t = await C('tickets').findOne({ tableId: o.tableId });
       if (t) {
+        // التذكرة بلا عميل: تأخذ عميل أول طلب QR عليها (نقاط الفاتورة له)
         const r = await C('tickets').updateOne({ _id: t._id, version: t.version }, {
-          $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total }, $set: { updatedAt: now(), updatedBy: actor.name },
+          $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total },
+          $set: { updatedAt: now(), updatedBy: actor.name, ...(!t.customerId && o.customerId ? { customerId: o.customerId } : {}) },
         });
         if (r.matchedCount) return;
         continue;
       }
       const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
       try {
-        await C('tickets').insertOne({ _id: newId(), name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: null,
+        await C('tickets').insertOne({ _id: newId(), name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
           diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
         return;
       } catch (e) { if (!isDup(e)) throw e; }
@@ -6325,7 +6443,8 @@ function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID
   const catalog = createCatalog(ctx);
   const sales = createSales(ctx);
   const reports = createReports(ctx);
-  const qr = createQr({ ...ctx, catalog });
+  // يرث ctx حياً (ctx.plan يتغير مع كل طلب) ويضيف الكتالوج والمبيعات
+  const qr = createQr({ ...ctx, catalog, sales, get plan() { return ctx.plan; } });
   ctx.services = { auth, settings, catalog, sales, reports, qr };
   // النسخة الأساسية: شاشة البيع لا تعرض النقاط ولا طلبات الطاولات
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
@@ -8196,6 +8315,8 @@ const P = {
   minus: '<path d="M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
@@ -8569,6 +8690,39 @@ const field = (label, input, hint = '') => `<label class="field"><span>${label}<
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('');
 
 return { state, setViews, on, can, onRendered, render, set, modalFrame, openModal, closeModal, toast, errorText, fail, busy, bindEvents, runAction, field, initials };
+})();
+
+// ---- public/js/theme.js
+const __m_public_js_theme_js = await (async () => {
+
+// الوضع الليلي: اختيار الموظف على هذا الجهاز (localStorage)، والافتراضي فاتح.
+// الموقع وصفحات الزبون (طلب الطاولة #/q والبيجر #/p) فاتحة دائماً.
+const KEY = 'mc_theme';
+const PUBLIC = new Set(['q', 'p', 'site', 'book']);
+
+function userTheme() {
+  try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+}
+
+function setUserTheme(t) {
+  try { localStorage.setItem(KEY, t === 'dark' ? 'dark' : 'light'); } catch { /* التخزين ممنوع: يبقى لهذه الجلسة فقط */ }
+  memo = t;
+}
+
+let memo = null;
+/** يُستدعى مع كل رسم: يطبّق الوضع حسب الصفحة (العامة فاتحة) */
+function applyTheme(route, { publicPage = false } = {}) {
+  if (typeof document === 'undefined') return;
+  const want = publicPage || PUBLIC.has(route) ? 'light' : memo ?? (memo = userTheme());
+  const root = document.documentElement;
+  if (want === 'dark') { if (root.dataset.theme !== 'dark') root.dataset.theme = 'dark'; } else if (root.dataset.theme) delete root.dataset.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = want === 'dark' ? '#051c1c' : '#073c3c';
+}
+
+const isDark = () => (memo ?? (memo = userTheme())) === 'dark';
+
+return { userTheme, setUserTheme, applyTheme, isDark };
 })();
 
 // ---- public/js/plan.js
@@ -10636,7 +10790,7 @@ const routes = {
       ${bday ? `<p class="muted small" style="margin:0">أعياد ميلاد الأيام السبعة القادمة. هنّئهم بواتساب${loyalty && L.birthdayPoints ? `، وهديتهم ${L.birthdayPoints} نقطة تنضاف تلقائياً إذا زاروا خلال 3 أيام من عيد ميلادهم` : ''}.</p>` : ''}
       <div class="table-wrap"><table>
         <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}${anyWallet ? '<th class="num">المحفظة</th>' : ''}<th>${bday ? 'عيد الميلاد' : 'آخر زيارة'}</th>${away || bday ? '<th></th>' : ''}</tr></thead>
-        <tbody>${(v.list ?? []).map((c) => `<tr class="click" data-action="customer-edit" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.note ? `<div class="muted small">${esc(c.note)}</div>` : ''}</td>
+        <tbody>${(v.list ?? []).map((c) => `<tr class="click" data-action="customer-edit" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.source === 'qr' ? ' <span class="pill" title="سجّل من طلب بالتلفون">QR</span>' : ''}${c.note ? `<div class="muted small">${esc(c.note)}</div>` : ''}</td>
           <td dir="ltr" style="text-align:end">${esc(c.phone ?? '')}</td><td class="num">${c.visits}</td><td class="num">${money(c.totalSpent)}</td>
           ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}${anyWallet ? `<td class="num">${c.wallet ? money(c.wallet) : '<span class="muted">—</span>'}</td>` : ''}
           <td class="muted small">${bday ? esc(c.birthday ?? '') : c.lastVisitAt ? `${dateTime(c.lastVisitAt, tz)}${away ? `<div>قبل ${days(c.lastVisitAt)} يوم</div>` : ''}` : '—'}</td>
@@ -14653,6 +14807,11 @@ function notifyReady(o) {
   alertReady({ title: `طلبك جاهز ☕ رقم Q${o.number}`, body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, tabTitle: `☕ طلبك جاهز! Q${o.number}` });
 }
 
+// الاسم والرقم يُحفظان على جهاز الزبون: الطلب الجاي بلا كتابة، ونفس العميل عند المقهى
+const ME_KEY = 'mc_guest_me';
+function me() { try { return { name: '', phone: '', ...JSON.parse(localStorage.getItem(ME_KEY) ?? '{}') }; } catch { return { name: '', phone: '' }; } }
+function rememberMe(name, phone) { try { localStorage.setItem(ME_KEY, JSON.stringify({ name: String(name ?? '').trim(), phone: String(phone ?? '').trim() })); } catch { /* التخزين ممنوع */ } }
+
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
@@ -14758,7 +14917,8 @@ function reviewSheet(g) {
       <div class="qg-step sm"><button data-action="qg-line" data-i="${i}" data-d="-1" aria-label="أقل">${icon(l.qty > 1 ? 'minus' : 'trash', 'sm')}</button><b>${l.qty}</b><button data-action="qg-line" data-i="${i}" data-d="1" aria-label="أكثر">${icon('plus', 'sm')}</button></div>
       <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>
     <form data-form="qg-send" class="qg-form" data-keep>
-      <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
+      <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" value="${esc(me().name)}" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
+      <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
       <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'}</p></form></section>`;
@@ -14829,7 +14989,7 @@ on({
     g.clientId ??= uidv();
     try {
       await post('/api/qr/order', {
-        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, note: d.note || null,
+        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, note: d.note || null,
         lines: g.cart.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.options.map((o) => o.id), note: l.note })),
       });
     } catch (e) {
@@ -14837,6 +14997,7 @@ on({
       throw e;
     }
     Object.assign(g, { cart: [], review: false, clientId: null });
+    rememberMe(d.name, d.phone);
     toast('وصل طلبك للكاشير', 'ok');
     await loadStatus();
   }),
@@ -14946,6 +15107,7 @@ const { esc, time } = __m_shared_format_js;
 const { get, post } = __m_public_js_api_js;
 const { icon } = __m_public_js_icons_js;
 const { bindEvents, busy, can, errorText, fail, initials, on, render, set, setViews, state, toast } = __m_public_js_ui_js;
+const { applyTheme, isDark, setUserTheme } = __m_public_js_theme_js;
 const { lockTag, lockedView, locked } = __m_public_js_plan_js;
 const { mark } = __m_public_js_brand_js;
 const { flushSales, initOffline, rememberSession, savedSession } = __m_public_js_offline_js;
@@ -14964,6 +15126,7 @@ const qrGuest = __m_public_js_views_qr_guest_js;
 const pager = __m_public_js_views_pager_js;
 const menuImport = __m_public_js_views_menu_import_js;
 // التشغيل، التوجيه، شاشتا الإعداد والدخول، والهيكل العام.
+
 
 
 
@@ -15036,6 +15199,8 @@ async function navigate() {
 // ---------------------------------------------------------------- العرض
 const views = {
   app(s) {
+    // الوضع الليلي لشاشات المقهى فقط؛ الموقع (جهاز بلا مقهى) وصفحات الزبون فاتحة
+    applyTheme(parseHash().route, { publicPage: !s.shop });
     if (!s.ready) return '<div class="auth-panel" style="height:100%"><p class="muted">جارٍ التحميل…</p></div>';
     if (s.fatal) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
     if (parseHash().route === 'platform') return platform.platformView(s);
@@ -15079,6 +15244,7 @@ function topbarView(s) {
       ${hr.clockButton(s)}
       ${canFullscreen() ? `<button class="tb-btn" data-action="fullscreen" title="${isFullscreen() ? 'تصغير' : 'ملء الشاشة'}" aria-label="${isFullscreen() ? 'تصغير' : 'ملء الشاشة'}">${icon(isFullscreen() ? 'shrink' : 'expand', 'sm')}</button>` : ''}
       <span class="tb-me"><span class="avatar">${esc(initials(s.employee.name))}</span><span class="tb-name"><b>${esc(s.employee.name)}</b><small>${ROLE_NAMES[s.employee.role] ?? ''}</small></span></span>
+      <button class="tb-btn" data-action="theme-toggle" title="${isDark() ? 'الوضع النهاري' : 'الوضع الليلي'}" aria-label="${isDark() ? 'الوضع النهاري' : 'الوضع الليلي'}" aria-pressed="${isDark()}">${icon(isDark() ? 'sun' : 'moon', 'sm')}</button>
       <button class="tb-btn" data-action="lock" title="قفل الشاشة" aria-label="قفل الشاشة">${icon('lock', 'sm')}<span>قفل</span></button>
     </div>
   </header>`;
@@ -15132,6 +15298,7 @@ async function loadSession(employee) {
 }
 
 on({
+  'theme-toggle': () => { setUserTheme(isDark() ? 'light' : 'dark'); render(); },
   'pin-key': (el) => {
     const pin = state.view.pin ?? '';
     if (pin.length < 6) set({ view: { ...state.view, pin: pin + el.dataset.k, pinShake: false } });

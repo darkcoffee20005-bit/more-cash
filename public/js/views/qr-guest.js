@@ -101,6 +101,11 @@ function notifyReady(o) {
   alertReady({ title: `طلبك جاهز ☕ رقم Q${o.number}`, body: takeaway ? 'تكدر تستلمه من الكاشير هسه.' : `من ${g.menu?.shop?.name ?? 'المقهى'} — بالعافية!`, tag: `qr-${o.id}`, tabTitle: `☕ طلبك جاهز! Q${o.number}` });
 }
 
+// الاسم والرقم يُحفظان على جهاز الزبون: الطلب الجاي بلا كتابة، ونفس العميل عند المقهى
+const ME_KEY = 'mc_guest_me';
+function me() { try { return { name: '', phone: '', ...JSON.parse(localStorage.getItem(ME_KEY) ?? '{}') }; } catch { return { name: '', phone: '' }; } }
+function rememberMe(name, phone) { try { localStorage.setItem(ME_KEY, JSON.stringify({ name: String(name ?? '').trim(), phone: String(phone ?? '').trim() })); } catch { /* التخزين ممنوع */ } }
+
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
@@ -206,7 +211,8 @@ function reviewSheet(g) {
       <div class="qg-step sm"><button data-action="qg-line" data-i="${i}" data-d="-1" aria-label="أقل">${icon(l.qty > 1 ? 'minus' : 'trash', 'sm')}</button><b>${l.qty}</b><button data-action="qg-line" data-i="${i}" data-d="1" aria-label="أكثر">${icon('plus', 'sm')}</button></div>
       <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>
     <form data-form="qg-send" class="qg-form" data-keep>
-      <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
+      <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" value="${esc(me().name)}" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
+      <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
       <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'}</p></form></section>`;
@@ -277,7 +283,7 @@ on({
     g.clientId ??= uidv();
     try {
       await post('/api/qr/order', {
-        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, note: d.note || null,
+        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, note: d.note || null,
         lines: g.cart.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.options.map((o) => o.id), note: l.note })),
       });
     } catch (e) {
@@ -285,6 +291,7 @@ on({
       throw e;
     }
     Object.assign(g, { cart: [], review: false, clientId: null });
+    rememberMe(d.name, d.phone);
     toast('وصل طلبك للكاشير', 'ok');
     await loadStatus();
   }),

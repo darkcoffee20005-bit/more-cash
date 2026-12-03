@@ -71,15 +71,19 @@
   color-scheme: light;
 }
 
-/* الألوان فاتحة دائماً (أخضر داكن + أبيض) مهما كان وضع الجهاز؛ الوضع الداكن فقط عند طلبه صراحة */
+/* الوضع الليلي (2026-12، طلب المالك): يختاره الموظف من زر القمر في الشريط العلوي (يُحفظ على الجهاز، public/js/theme.js).
+   الافتراضي فاتح دائماً مهما كان وضع الجهاز. الموقع وصفحات الزبون (طلب الطاولة والبيجر) تبقى فاتحة. */
 :root[data-theme="dark"] {
-  --bg: #0e1815; --surface: #14211d; --surface-2: #192a25; --surface-3: #20332d; --line: #2a3f38; --line-strong: #375049;
-  --ink: #e9efec; --ink-2: #c6d3ce; --muted: #93a39d; --heading: #e6efe9;
-  --brand-900: #0a1a15; --brand-100: #163a2e; --gold-soft: #33291a; --gold-ink: #e2c27d; --tile-petrol: #3f7a68; --tile-mocha: #8a6450; --tile-slate: #7b8784;
-  --primary: #00a862; --primary-ink: #04150e; --primary-hover: #2bbd7e;
-  --accent: #6fd3a8; --accent-soft: #163a2e;
-  --ok: #5cc184; --ok-soft: #14301f; --warn: #e3a54a; --warn-soft: #36290f; --bad: #ef7a6c; --bad-soft: #3a1a17;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 35%); --shadow-2: 0 14px 44px rgb(0 0 0 / 50%);
+  --bg: #0b1614; --bg-grad: linear-gradient(135deg, #0f1d1b 0%, #091210 100%);
+  --surface: #13211f; --surface-2: #192927; --surface-3: #21322f; --line: #2a3c39; --line-strong: #39504b;
+  --ink: #e7efec; --ink-2: #c2d0cb; --muted: #8ea19b; --heading: #e9f1d4;
+  --brand-900: #051c1c; --brand-800: #041719; --brand-700: #0b4f55; --brand-100: #283214;
+  --gold-soft: #283214; --gold-ink: #cfdc79; --price: #cfdc79;
+  --primary: #a9bb3a; --primary-ink: #0b1302; --primary-hover: #bccd4c;
+  --accent: #cfdc79; --accent-soft: #283214;
+  --ok: #5cc184; --ok-soft: #12301f; --warn: #e3a54a; --warn-soft: #33270f; --bad: #ef7a6c; --bad-soft: #3a1a17;
+  --shadow-1: 0 2px 10px rgb(0 0 0 / 35%); --shadow-2: 0 18px 48px rgb(0 0 0 / 55%);
+  --scrim: rgb(0 0 0 / 62%);
   color-scheme: dark;
 }
 
@@ -1448,3 +1452,57 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .pg-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #2b7a4b; font-size: .9rem; }
 .pg-foot { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: #8a958f; font-size: .8rem; }
 .pg-foot .mark { width: 16px; height: 16px; }
+
+/* ---------------------------------------------------------------- الوضع الليلي: ما كُتب بلون فاتح ثابت */
+:root[data-theme="dark"] {
+  .admin-nav { background: rgb(255 255 255 / 3%); }
+  .line { background: var(--surface-2); border-color: var(--line); }
+  .l-step { background: var(--surface-3); border-color: var(--line-strong); }
+  .l-step button:hover { background: var(--surface); }
+  .search-box input { background: var(--surface-2); border-color: var(--line); }
+  .cat-chip { background: var(--surface-2); border-color: var(--line); color: var(--ink-2); }
+  .pill.petrol { background: #0f3a3c; color: #9fd6d2; }
+  .ticket-fab .fab-count { background: var(--surface); }
+  .pw-hint { background: #33270f; color: #e3a54a; }
+  .emoji-pick button.on { background: #283214; }
+  .tb-btn.warn { background: #33270f; color: #e3a54a; }
+  /* خريطة الطاولات */
+  .ft { background: var(--surface-2); border-color: #4b6b62; color: var(--ink); }
+  .ft.busy, .floor-key.busy { background: #3a2a12; border-color: #c48a3a; }
+  .floor.pick button.ft:not(.busy):not(:disabled), .floor.move-to button.ft:not(.busy):not(:disabled), .floor-key { background: #263214; border-color: #9fb034; }
+  .kiosk-emp.in { background: #263214; }
+  /* شاشة التحضير */
+  .kd { background: var(--bg); }
+  .kd-head, .kd-chips button, .kd-card, .kd-pager span { background: var(--surface); }
+  .kd-box { background: var(--surface-2); }
+  .kd-box.note { background: #33270f; }
+  .kd-tag { background: var(--surface-3); }
+  .kd-box.note .kd-tag, .kd-tools .icon-btn.on, .kd-sub .kd-flag, .btn.qr-alert { background: #3a2a12; color: #e3b36a; border-color: #6b4f1e; }
+  .kd-sub .kd-flag.qr { background: #0f3a3c; color: #9fd6d2; }
+  .kd-pager .icon-btn:disabled { background: var(--surface-3); color: var(--muted); }
+  .kd-prefs, .cust-hint span.warn { background: #33270f; color: #e3b36a; }
+  /* مستويات الولاء */
+  .pill.tier-bronze { background: #3a2718; color: #e0a77a; }
+  .pill.tier-silver { background: #26303a; color: #b9c6d2; }
+  .pill.tier-gold { background: #3a3110; color: #e8c95a; }
+  .pill.tier-diamond { background: #0f3340; color: #8fd0e4; }
+  .line .l-sent { background: #12301f; color: #5cc184; }
+  /* بطاقات الولاء والاشتراك والمحفظة */
+  .loy-card, .plan-compare .full, .sp-card.full, .sub-ref, .coupon-on, .move-step, .pager-qr, .sub-drop.has, .sub-alert.ok { background: linear-gradient(100deg, #222c12, var(--surface) 75%); border-color: #4f5e1a; }
+  .loy-card.off { background: var(--surface); border-color: var(--line); }
+  .cust-hint span, .sp-current { background: #283214; color: #cfdc79; }
+  .sp-current.muted-cur { background: var(--surface-3); color: var(--muted); }
+  .sub-ref .ref-code { background: var(--surface-2); border-color: #4f5e1a; color: #cfdc79; }
+  .sp-card.full .sp-price b, .sp-amt, .pager-qr b, .sub-alert.ok > svg { color: #cfdc79; }
+  .sub-alert.bad { background: #3a1a17; border-color: #6b2e27; }
+  .sub-drop:hover { background: #222c12; }
+  .wallet-box { background: var(--surface-2); }
+  .pager-qr svg { background: #fff; }
+  .pf-ready { background: var(--surface-2); }
+  .plan-note { background: linear-gradient(100deg, #222c12, var(--surface)); color: #cfdc79; border-color: #4f5e1a; }
+  .sub-banner { --bn-bg: linear-gradient(100deg, #222c12, #1a2410); --bn-ink: #cfdc79; --bn-line: #4f5e1a; }
+  .sub-banner.warn { --bn-bg: linear-gradient(100deg, #33270f, #2a200c); --bn-ink: #e3b36a; --bn-line: #6b4f1e; }
+  .sub-banner.bad { --bn-bg: linear-gradient(100deg, #3a1a17, #2e1412); --bn-ink: #ef9a8e; --bn-line: #6b2e27; }
+  /* الإيصال للطباعة يبقى أبيض */
+  .paper80 { background: #fff; color: #000; }
+}

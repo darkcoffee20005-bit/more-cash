@@ -58,6 +58,7 @@ export async function ensureIndexes(db) {
     ix('payrolls', t({ month: 1, employeeId: 1 }), { unique: true, name: 'uniq_month_employee' }),
     ix('customers', t({ phone: 1 }), { unique: true, name: 'uniq_phone', partialFilterExpression: { phone: { $type: 'string' } } }),
     ix('customers', t({ name: 1 }), { name: 'by_name' }),
+    ix('customers', t({ guestKey: 1 }), { unique: true, name: 'uniq_guest', partialFilterExpression: { guestKey: { $type: 'string' } } }),
     ix('categories', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('modifiers', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('discounts', t({ name: 1 }), { unique: true, name: 'uniq_name' }),

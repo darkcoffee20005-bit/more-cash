@@ -164,3 +164,58 @@ test('الطلب المعلّق ينتهي بعد 3 ساعات: يخرج من ص
   assert.equal((await send()).status, 200, 'الزبون يطلب من جديد');
   assert.equal((await ok('pos', 'GET', '/api/pos/qr')).length, 1);
 });
+
+test('كل من يطلب من تلفونه يصير عميلاً: بالرقم أو بجهازه، بلا تكرار، والتذكرة والنقاط له، والمرفوض لا يُحفظ', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true }, loyalty: { enabled: true, rateBp: 1000, welcomePoints: 500 } });
+  const links = await ok('pos', 'GET', '/api/admin/qr-links');
+  const t1 = links.find((l) => l.tableId === 't1').token;
+  const tw = links.find((l) => l.takeaway).token;
+  const menu = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body;
+  assert.equal(menu.loyalty, true, 'الصفحة تعرف أن الرقم يجمع نقاطاً');
+  const water = menu.items.find((i) => i.name === 'ماء').variants[0];
+  const send = (t, guestId, extra = {}) => call('g', 'POST', '/api/qr/order', { t, guestId, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], ...extra });
+  const count = () => db.collection('customers').countDocuments({});
+  const before = await count();
+
+  assert.equal((await send(t1, 'g-noor', { phone: '123' })).body.error, 'INVALID_PHONE');
+  // مرفوض: لا عميل
+  const rej = (await send(t1, 'g-spam', { name: 'مزعج' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${rej.id}/reject`, { reason: 'خطأ' });
+  assert.equal(await count(), before, 'الطلب المرفوض لا يُنشئ عميلاً');
+
+  // نور: اسم ورقم بالأرقام العربية → عميل جديد بنقاط الترحيب، والتذكرة باسمها
+  const o1 = (await send(t1, 'g-noor', { name: 'نور', phone: '٠٧٧٠ ١٢٣ ٤٥٦٧' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o1.id}/accept`);
+  const noor = await db.collection('customers').findOne({ phone: '07701234567' });
+  assert.ok(noor, 'عميل بالرقم');
+  assert.deepEqual([noor.name, noor.guestKey, noor.points, noor.source], ['نور', 'g-noor', 500, 'qr']);
+  const ticket = (await ok('pos', 'GET', '/api/tickets')).find((t) => t.tableId === 't1');
+  assert.equal(ticket.customerId, noor._id, 'التذكرة للعميل: نقاط الفاتورة له');
+  // نفس الجهاز مرة ثانية بلا رقم → نفس العميل
+  const o2 = (await send(t1, 'g-noor')).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o2.id}/accept`);
+  assert.equal(await count(), before + 1, 'بلا تكرار');
+
+  // زبون بلا رقم ولا اسم (سفري يحتاج اسم) → عميل بجهازه
+  const o3 = (await send(tw, 'g-anon', { name: 'علي' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o3.id}/accept`);
+  const ali = await db.collection('customers').findOne({ guestKey: 'g-anon' });
+  assert.equal(ali.name, 'علي');
+  assert.equal(ali.phone, null);
+  // رجع بجهاز ثانٍ وكتب رقماً مسجلاً عند الكاشير → يرتبط بالعميل الموجود
+  const old = await ok('pos', 'POST', '/api/customers', { name: 'حسين', phone: '07809998877' });
+  const o4 = (await send(tw, 'g-new-phone', { name: 'حسين', phone: '07809998877' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o4.id}/accept`);
+  const h = await db.collection('customers').findOne({ _id: old.id });
+  assert.equal(h.guestKey, 'g-new-phone', 'الجهاز صار مربوطاً بالعميل المسجّل');
+  const tk = (await ok('pos', 'GET', '/api/tickets')).find((t) => t.name === 'سفري · حسين');
+  assert.equal(tk.customerId, old.id);
+
+  // البيع: نقاط الفاتورة لنور
+  await ok('pos', 'POST', '/api/shifts/open', { startingCash: 0 });
+  const t = (await ok('pos', 'GET', '/api/tickets')).find((x) => x.tableId === 't1');
+  const sale = await ok('pos', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'dine_in', ticketId: t.id, customerId: t.customerId, lines: t.lines, clientTotal: t.displayTotal, payments: [{ typeId: 'cash', amount: t.displayTotal }] });
+  assert.ok(sale.receipt.pointsEarned > 0);
+  assert.equal((await db.collection('customers').findOne({ _id: noor._id })).points, 500 + sale.receipt.pointsEarned);
+});
