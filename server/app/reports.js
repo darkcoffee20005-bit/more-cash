@@ -1,7 +1,7 @@
 // التقارير ولوحة المتابعة: تُبنى من الإيصالات في الفترة (فهرس createdAt) عبر shared/reports.js.
 import { costOf } from '../../shared/calc.js';
 import { dayRange, localDate } from '../../shared/format.js';
-import { buildReport } from '../../shared/reports.js';
+import { buildReport, noCostItems, withNetProfit } from '../../shared/reports.js';
 import { AppError, bad, getSettings, requirePerm } from './core.js';
 import { BASIC } from './plans.js';
 
@@ -43,9 +43,7 @@ export function createReports(ctx) {
     const rep = buildReport(receipts, { tzOffsetMin: r.settings.tzOffsetMin });
     const exp = await ctx.expenses.totalBetween(r.fromDay, to);
     // صافي الربح = الربح الإجمالي − المصروفات − نقص المخزون (هدر وفروقات جرد)
-    rep.summary.expenses = exp.total;
-    rep.summary.stockLoss = await stockLossBetween(db, r.from, r.to);
-    rep.summary.netProfit = rep.summary.profit - exp.total - rep.summary.stockLoss;
+    withNetProfit(rep, { expenses: exp.total, stockLoss: await stockLossBetween(db, r.from, r.to) });
     return { from: r.fromDay, to, ...(r.limitedFrom ? { limitedFrom: r.limitedFrom } : {}), ...rep };
   }
 
@@ -86,9 +84,11 @@ export function createReports(ctx) {
     return {
       from, to,
       cash: { operating, byCategory, salaries, advances, purchases, purchasesFromDrawer, purchasesNoCost: noCost, total: operating + salaries + purchases },
-      costs: { cogs: S.cogs, waste: S.wasteCost ?? 0, stockLoss, discounts: S.discounts },
+      costs: { cogs: S.cogs, waste: S.wasteCost ?? 0, stockLoss, discounts: S.discounts, noCost: noCostItems(rep.byItem) },
       hr: { bonuses: sum(adj.filter((a) => a.type === 'bonus')), fines: sum(adj.filter((a) => a.type === 'fine')) },
-      profit: { net: S.net, profit: S.profit, expenses: expensesTotal, stockLoss, netProfit: S.profit - expensesTotal - stockLoss },
+      // من صافي المبيعات إلى صافي الربح: كلفة المبيعات + الضريبة المشمولة + المصروفات (تشغيل/رواتب) + نقص المخزون
+      profit: { net: S.net, cogs: S.cogs, taxIncluded: S.net - S.cogs - S.profit, profit: S.profit, expenses: expensesTotal, operating, salaries: expensesTotal - operating,
+        stockLoss, netProfit: S.profit - expensesTotal - stockLoss },
     };
   }
 
@@ -119,9 +119,7 @@ export function createReports(ctx) {
     const consumption = rows.filter((x) => x.used || x.loss)
       .sort((a, b) => Number(b.ingredient) - Number(a.ingredient) || b.cost - a.cost || a.name.localeCompare(b.name, 'ar'));
     const exp = await ctx.expenses.totalBetween(date, date);
-    rep.summary.expenses = exp.total;
-    rep.summary.stockLoss = await stockLossBetween(db, r.from, r.to);
-    rep.summary.netProfit = rep.summary.profit - exp.total - rep.summary.stockLoss;
+    withNetProfit(rep, { expenses: exp.total, stockLoss: await stockLossBetween(db, r.from, r.to) });
     const cancelled = (await db.collection('receipts').find({ type: 'refund', cancel: true, createdAt: { $gte: r.from, $lt: r.to } }).sort({ createdAt: 1 }).toArray())
       .map((x) => ({ number: x.number, saleNumber: x.refundOfNumber, at: x.createdAt, total: x.totals.total, wasteCost: x.wasteCost ?? 0, reason: x.reason, by: x.employeeName,
         items: x.lines.map((l) => `${l.qty}× ${l.itemName}${l.variantName ? ` ${l.variantName}` : ''}`).join('، ') }));
@@ -172,6 +170,8 @@ export function createReports(ctx) {
     const todayRep = buildReport(todayR, opts);
     const weekRep = buildReport(weekR, opts);
     const yesterdayRep = buildReport(yesterdayR, opts);
+    // صافي ربح اليوم (المتابعة): بعد كلفة المبيعات ومصروفات اليوم ونقصه
+    withNetProfit(todayRep, { expenses: (await ctx.expenses.totalBetween(today, today)).total, stockLoss: await stockLossBetween(db, t.from, t.to) });
     const fortnight = fillDays(weekRep.byDay, twoWeeksAgo, 14);
     const tracked = await db.collection('variants').find({ active: true, trackStock: true }).project({ stock: 1, lowStock: 1 }).toArray();
     return {

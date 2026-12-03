@@ -526,6 +526,12 @@ async function simulate(seed, steps) {
     assert.equal(sp.profit.netProfit, range.summary.netProfit, 'الملخص: صافي الربح = التقرير');
     assert.equal(sp.costs.stockLoss, agg.loss);
     assert.equal(sp.cash.operating + sp.cash.salaries, agg.expenses, 'الملخص: المصروفات بأنواعها = مجموعها');
+    // السلسلة من صافي المبيعات للربح الصافي تنجمع بالضبط (الحلقة والأسطر)
+    const P = sp.profit;
+    assert.equal(P.net, agg.net); assert.equal(P.cogs, agg.cogs, 'الملخص: كلفة المبيعات');
+    assert.equal(P.net - P.cogs - P.taxIncluded, P.profit, 'الملخص: الربح الإجمالي = المبيعات − الكلفة − الضريبة المشمولة');
+    assert.equal(P.profit - P.operating - P.salaries - P.stockLoss, P.netProfit, 'الملخص: صافي الربح = الإجمالي − التشغيل − الرواتب − النقص');
+    assert.equal(range.summary.taxIncluded, P.taxIncluded);
     assert.equal(range.summary.wasteCost, agg.waste, 'الفترة: الهدر');
     assert.equal(range.byCategory.reduce((a, c) => a + c.net, 0), agg.net, 'الفترة: التصنيفات = الصافي');
     assert.equal(range.byEmployee.reduce((a, c) => a + c.net, 0), agg.net, 'الفترة: الموظفون = الصافي');

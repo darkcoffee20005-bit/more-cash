@@ -111,3 +111,22 @@ export function buildReport(receipts, { tzOffsetMin = 180 } = {}) {
     byHour,
   };
 }
+
+/**
+ * صافي الربح على ملخص تقرير: الربح الإجمالي (بعد كلفة المبيعات والضريبة المشمولة) − المصروفات − نقص المخزون.
+ * taxIncluded = الضريبة المشمولة بالأسعار (صافي المبيعات − كلفة المبيعات − الربح الإجمالي)، و noCost = أصناف انباعت بلا كلفة
+ * (ربحها يُحسب كامل سعرها فيضخّم الربح) حتى ينبَّه صاحب المقهى.
+ */
+export function withNetProfit(rep, { expenses = 0, stockLoss = 0 } = {}) {
+  const sm = rep.summary;
+  sm.expenses = expenses;
+  sm.stockLoss = stockLoss;
+  sm.taxIncluded = sm.net - sm.cogs - sm.profit;
+  sm.netProfit = sm.profit - expenses - stockLoss;
+  sm.noCost = noCostItems(rep.byItem);
+  return rep;
+}
+export function noCostItems(byItem = []) {
+  return byItem.filter((x) => x.qty - x.refundedQty > 0 && x.net > 0 && x.cogs <= 0)
+    .map((x) => ({ label: x.label, qty: x.qty - x.refundedQty, net: x.net })).slice(0, 12);
+}

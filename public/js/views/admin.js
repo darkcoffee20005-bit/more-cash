@@ -336,10 +336,11 @@ const PAGES = {
     return `${head}
       <div class="kpis">
         ${kpi('صافي المبيعات', money(sm.net), `${sm.salesCount} إيصال · متوسط ${money(sm.avgSale)}`)}
-        ${kpi('الربح الإجمالي', money(sm.profit), `تكلفة الموارد ${money(d.consumptionCost)}`)}
+        ${kpi('الربح الإجمالي', money(sm.profit), `بعد كلفة المبيعات ${money(sm.cogs)}`)}
         ${kpi('المصروفات', money(sm.expenses), d.expenses.length ? d.expenses.map((x) => esc(EXPENSE_NAMES[x.category] ?? x.category)).join('، ') : 'لا مصروفات')}
         ${kpi('صافي الربح', `<span style="color:${sm.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sm.netProfit)}</span>`, sm.stockLoss ? `بعد المصروفات ونقص المخزون ${money(sm.stockLoss)}` : 'بعد المصروفات')}
       </div>
+      ${noCostNote(sm.noCost)}
       <div class="grid-2" style="align-items:start">
         <section class="card pad stack"><h2>طرق الدفع</h2>
           ${d.byPayment.length ? d.byPayment.map((p) => `<div class="r-line"><span>${esc(p.label)} <span class="muted small">${p.count} عملية</span></span><span class="num">${money(p.net)}</span></div>`).join('') : '<p class="muted">لا مدفوعات</p>'}
@@ -375,7 +376,7 @@ const PAGES = {
         <div class="kpi lead"><span class="k-ic">${icon('cash')}</span><span class="label">صافي المبيعات</span><b>${money(t.net)}</b>${delta(t.net, y.net)}</div>
         <div class="kpi"><span class="k-ic">${icon('receipt')}</span><span class="label">الإيصالات</span><b class="num">${t.salesCount}</b>${delta(t.salesCount, y.salesCount)}</div>
         <div class="kpi"><span class="k-ic">${icon('tag')}</span><span class="label">متوسط الفاتورة</span><b>${money(t.avgSale)}</b>${delta(t.avgSale, y.avgSale)}</div>
-        <div class="kpi"><span class="k-ic">${icon('chart')}</span><span class="label">الربح الإجمالي</span><b>${money(t.profit)}</b><span class="muted small">بعد تكلفة المكونات ${money(t.cogs)}</span></div>
+        <div class="kpi"><span class="k-ic">${icon('chart')}</span><span class="label">صافي الربح</span><b style="color:${t.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(t.netProfit ?? t.profit)}</b><span class="muted small">بعد كلفة المبيعات ${money(t.cogs)}${t.expenses ? ' والمصروفات' : ''}</span></div>
       </div>
       <div class="row wrap">
         ${d.openShift ? `<span class="pill ok">${icon('clock', 'sm')} وردية #${d.openShift.number} مفتوحة · ${esc(d.openShift.openedByName)}</span>` : '<span class="pill">لا وردية مفتوحة</span>'}
@@ -410,11 +411,11 @@ const PAGES = {
       <tr><td>المرتجعات</td><td class="num">${neg(sm.refunds)}</td><td>عمليات الاسترجاع</td><td class="num">${sm.refundsCount}</td></tr>
       <tr><td>الخصومات</td><td class="num">${neg(sm.discounts)}</td><td>متوسط الفاتورة</td><td class="num">${money(sm.avgSale)}</td></tr>
       <tr><td><b>صافي المبيعات</b></td><td class="num"><b>${money(sm.net)}</b></td><td>صافي النقد</td><td class="num">${money(sm.cashNet)}</td></tr>
-      <tr><td>تكلفة البضاعة</td><td class="num">${neg(sm.cogs)}</td><td>الضريبة</td><td class="num">${money(sm.tax)}</td></tr>
+      <tr><td>كلفة المبيعات</td><td class="num">${neg(sm.cogs)}</td><td>الضريبة</td><td class="num">${money(sm.tax)}</td></tr>
       <tr><td><b>الربح الإجمالي</b></td><td class="num"><b>${money(sm.profit)}</b></td><td>هامش الربح</td><td class="num">${sm.net ? `${Math.round((sm.profit / sm.net) * 100)}%` : '—'}</td></tr>
       <tr><td>المصروفات</td><td class="num">${neg(sm.expenses ?? 0)}</td><td>نقص المخزون (هدر وجرد)</td><td class="num">${neg(sm.stockLoss ?? 0)}</td></tr>
-      <tr><td><b>صافي الربح</b></td><td class="num"><b>${money(sm.netProfit ?? sm.profit)}</b></td><td></td><td></td></tr>
-    </tbody></table></div>`;
+      <tr><td><b>صافي الربح</b></td><td class="num"><b style="color:${sm.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sm.netProfit ?? sm.profit)}</b></td><td></td><td></td></tr>
+    </tbody></table></div>${noCostNote(sm.noCost)}`;
     const table = reportTable(tab, r);
     return `${head}${trendChart(r, a)}${summary}
       <div class="seg" style="overflow-x:auto;max-width:100%">${Object.entries(TABS).map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-action="report-tab" data-k="${k}">${l}</button>`).join('')}</div>
@@ -619,16 +620,57 @@ function spendingPanel(sp) {
     <span class="num" style="${neg && value ? 'color:var(--bad)' : ''}">${neg && value ? '− ' : ''}${money(value)}</span></div>`;
   const c = sp.cash;
   return `<div class="grid-2" style="align-items:start">
+    <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من المبيعات للربح الصافي</h2><b class="num" style="color:${sp.profit.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sp.profit.netProfit)}</b></div>
+      ${profitRing(sp.profit)}
+      ${line('صافي المبيعات', sp.profit.net, { href: '#/admin/reports', note: 'بعد الخصومات والمرتجعات' })}
+      ${line('كلفة المبيعات', sp.profit.cogs, { neg: true, note: 'كلفة المكونات والأصناف اللي انباعت' })}
+      ${sp.profit.taxIncluded ? line('الضريبة المشمولة بالأسعار', sp.profit.taxIncluded, { neg: true }) : ''}
+      <div class="r-line sub"><b>الربح الإجمالي</b><b class="num">${money(sp.profit.profit)}</b></div>
+      ${line('مصروفات التشغيل', sp.profit.operating, { neg: true })}
+      ${line('الرواتب', sp.profit.salaries, { href: '#/admin/hr', neg: true })}
+      ${line('نقص المخزون', sp.costs.stockLoss, { href: '#/admin/inventory', neg: true, note: 'هدر وفروقات جرد بتكلفتها' })}
+      <div class="r-line total"><b>صافي الربح</b><b class="num" style="color:${sp.profit.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sp.profit.netProfit)}</b></div>
+      ${noCostNote(sp.costs.noCost)}
+      <p class="muted small" style="margin:0">ومن غير نقد: خصومات للزبائن ${money(sp.costs.discounts)} (مطروحة من المبيعات)، هدر الطلبات الملغاة ${money(sp.costs.waste)} (ضمن التكلفة)، حوافز مسجّلة ${money(sp.hr.bonuses)} وغرامات ${money(sp.hr.fines)} (تدخل الرواتب عند الصرف). المشتريات لا تُطرح من الربح مرة ثانية: الربح يحسب تكلفة المكونات التي بيعت فعلاً.</p></section>
     <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">خرج من المقهى</h2><b class="num">${money(c.total)}</b></div>
       ${line('مصروفات التشغيل', c.operating, { note: Object.entries(c.byCategory).map(([k, v]) => `${EXPENSE_NAMES[k] ?? k} ${money(v)}`).join('، ') })}
       ${line('الرواتب', c.salaries, { href: '#/admin/hr', note: `تشمل الحوافز ناقص الغرامات${c.advances ? `، ومنها سحوبات خلال الشهر ${money(c.advances)}` : ''}` })}
-      ${line('مشتريات المخزون', c.purchases, { href: '#/admin/inventory', note: [c.purchasesFromDrawer ? `منها ${money(c.purchasesFromDrawer)} من الدرج` : 'من الاستلام وتصحيحاته', c.purchasesNoCost ? `و${c.purchasesNoCost} استلام بلا سعر` : ''].filter(Boolean).join(' · ') })}</section>
-    <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من الربح</h2><b class="num" style="color:${sp.profit.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sp.profit.netProfit)}</b></div>
-      ${line('الربح الإجمالي', sp.profit.profit, { href: '#/admin/reports', note: `بعد تكلفة ما بيع ${money(sp.costs.cogs)}` })}
-      ${line('المصروفات والرواتب', sp.profit.expenses, { neg: true })}
-      ${line('نقص المخزون', sp.costs.stockLoss, { href: '#/admin/inventory', neg: true, note: 'هدر وفروقات جرد بتكلفتها' })}
-      <div class="r-line"><b>صافي الربح</b><b class="num">${money(sp.profit.netProfit)}</b></div>
-      <p class="muted small" style="margin:0">ومن غير نقد: خصومات للزبائن ${money(sp.costs.discounts)} (مطروحة من المبيعات)، هدر الطلبات الملغاة ${money(sp.costs.waste)} (ضمن التكلفة)، حوافز مسجّلة ${money(sp.hr.bonuses)} وغرامات ${money(sp.hr.fines)} (تدخل الرواتب عند الصرف). المشتريات لا تُطرح من الربح مرة ثانية: الربح يحسب تكلفة المكونات التي بيعت فعلاً.</p></section></div>`;
+      ${line('مشتريات المخزون', c.purchases, { href: '#/admin/inventory', note: [c.purchasesFromDrawer ? `منها ${money(c.purchasesFromDrawer)} من الدرج` : 'من الاستلام وتصحيحاته', c.purchasesNoCost ? `و${c.purchasesNoCost} استلام بلا سعر` : ''].filter(Boolean).join(' · ') })}</section></div>`;
+}
+
+/**
+ * حلقة «وين راحت فلوس المبيعات»: كل دينار من صافي المبيعات راح لكلفة المبيعات أو المصروفات أو الرواتب أو النقص أو الضريبة،
+ * والباقي صافي الربح. بالخسارة: الحلقة = التكاليف، والوسط يقول «خسارة». الألوان مفحوصة لعمى الألوان (فاتح وداكن).
+ */
+const RING = [
+  ['cogs', 'كلفة المبيعات', 'var(--ring-1)'], ['operating', 'المصروفات', 'var(--ring-2)'], ['salaries', 'الرواتب', 'var(--ring-3)'],
+  ['taxIncluded', 'الضريبة', 'var(--ring-4)'], ['stockLoss', 'نقص المخزون', 'var(--ring-5)'], ['keep', 'صافي الربح', 'var(--ring-6)'],
+];
+function profitRing(p) {
+  const vals = { ...p, keep: Math.max(0, p.netProfit) };
+  const parts = RING.map(([k, label, color]) => ({ k, label, color, v: Math.max(0, vals[k] ?? 0) })).filter((x) => x.v > 0);
+  const total = parts.reduce((a, x) => a + x.v, 0);
+  if (!total || p.net <= 0) return '';
+  const R = 52, C = 2 * Math.PI * R, gap = parts.length > 1 ? 2 : 0;
+  let at = 0;
+  const arcs = parts.map((x) => {
+    const len = (x.v / total) * C;
+    const seg = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${x.color}" stroke-width="20" stroke-dasharray="${Math.max(0.5, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 70 70)"><title>${x.label}: ${money(x.v)}</title></circle>`;
+    at += len;
+    return seg;
+  }).join('');
+  const pct = (v) => `${Math.round((v / p.net) * 100)}%`;
+  const loss = p.netProfit < 0;
+  return `<div class="ring-wrap"><svg class="ring" viewBox="0 0 140 140" role="img" aria-label="وين راحت فلوس المبيعات">${arcs}
+      <text x="70" y="64" text-anchor="middle" class="ring-k">${loss ? 'خسارة' : 'صافي الربح'}</text>
+      <text x="70" y="84" text-anchor="middle" class="ring-v" style="${loss ? 'fill:var(--bad)' : ''}">${loss ? money(-p.netProfit, { symbol: false }) : pct(p.netProfit)}</text></svg>
+    <ul class="ring-legend">${parts.map((x) => `<li><i style="background:${x.color}"></i><span>${x.label}</span><b class="num">${money(x.v)}</b><span class="muted small num">${pct(x.v)}</span></li>`).join('')}</ul>
+    <p class="muted small ring-note">من كل 100 دينار مبيعات: وين راحت؟ (النسب من صافي المبيعات)</p></div>`;
+}
+/** أصناف انباعت بلا كلفة: ربحها محسوب كامل سعرها، فصافي الربح يطلع أكبر من الحقيقة */
+function noCostNote(list = []) {
+  if (!list.length) return '';
+  return `<div class="plan-note" style="margin:0"><span class="bn-ic">${icon('alert', 'sm')}</span><span>صافي الربح أكبر من الحقيقي: ${list.length} صنف انباع بلا كلفة (${list.slice(0, 4).map((x) => esc(x.label)).join('، ')}${list.length > 4 ? '…' : ''}). حدد كلفته أو وصفته من «الأصناف» حتى تنحسب كلفة المبيعات صح.</span><a class="btn sm" href="#/admin/items">الأصناف</a></div>`;
 }
 
 // ---------------------------------------------------------------- التقرير اليومي: نص للمشاركة وورقة للطباعة
@@ -636,7 +678,7 @@ function dailyText(d) {
   const sm = d.summary;
   const lines = [
     `📊 التقرير اليومي — ${d.shopName}`, `📅 ${d.date}`, '',
-    `صافي المبيعات: ${money(sm.net)}`, `عدد الإيصالات: ${sm.salesCount}`, `متوسط الفاتورة: ${money(sm.avgSale)}`, `الربح الإجمالي: ${money(sm.profit)}`,
+    `صافي المبيعات: ${money(sm.net)}`, `عدد الإيصالات: ${sm.salesCount}`, `متوسط الفاتورة: ${money(sm.avgSale)}`, `كلفة المبيعات: ${money(sm.cogs)}`, `الربح الإجمالي: ${money(sm.profit)}`,
     ...(sm.expenses ? [`المصروفات: ${money(sm.expenses)}`] : []), ...(sm.stockLoss ? [`نقص المخزون (هدر وجرد): ${money(sm.stockLoss)}`] : []), `💰 صافي الربح: ${money(sm.netProfit)}`,
     ...(sm.refundsCount ? [`المرتجعات: ${money(sm.refunds)} (${sm.refundsCount})`] : []),
     ...(sm.discounts ? [`الخصومات: ${money(sm.discounts)}`] : []),
@@ -646,7 +688,7 @@ function dailyText(d) {
   ];
   if (d.consumption.length) {
     lines.push('', '📦 الموارد المصروفة:', ...d.consumption.map((c) => `• ${c.name}: ${Number(c.used).toLocaleString('en-US')} ${c.unit}${c.loss ? ` (+هدر ${c.loss})` : ''} — المتبقي ${Number(c.stock).toLocaleString('en-US')}`));
-    lines.push(`تكلفة الموارد: ${money(d.consumptionCost)}`);
+    lines.push(`قيمة الموارد المصروفة (بسعرها الحالي): ${money(d.consumptionCost)}`);
   }
   if (d.lowStock.length) lines.push('', '⚠️ تحت حد التنبيه:', ...d.lowStock.map((c) => `• ${c.name}: ${Number(c.stock).toLocaleString('en-US')} ${c.unit}`));
   return lines.join('\n');
@@ -658,7 +700,7 @@ function dailyHtml(d) {
   const row = (a, b) => `<div class="row80"><span>${a}</span><span>${b}</span></div>`;
   return `<div class="paper80">
     <div class="c big">${esc(d.shopName)}</div><div class="c">التقرير اليومي · ${esc(d.date)}</div><hr>
-    ${row('<b>صافي المبيعات د.ع</b>', `<b>${m(sm.net)}</b>`)}${row('الإيصالات', sm.salesCount)}${row('متوسط الفاتورة', m(sm.avgSale))}${row('الربح الإجمالي', m(sm.profit))}
+    ${row('<b>صافي المبيعات د.ع</b>', `<b>${m(sm.net)}</b>`)}${row('الإيصالات', sm.salesCount)}${row('متوسط الفاتورة', m(sm.avgSale))}${row('كلفة المبيعات', `-${m(sm.cogs)}`)}${row('الربح الإجمالي', m(sm.profit))}
     ${sm.expenses ? row('المصروفات', `-${m(sm.expenses)}`) : ''}${sm.stockLoss ? row('نقص المخزون', `-${m(sm.stockLoss)}`) : ''}${row('<b>صافي الربح</b>', `<b>${m(sm.netProfit)}</b>`)}
     ${sm.refundsCount ? row(`المرتجعات (${sm.refundsCount})`, `-${m(sm.refunds)}`) : ''}${sm.discounts ? row('الخصومات', `-${m(sm.discounts)}`) : ''}
     ${(d.cancelled ?? []).length ? `<hr><b>الإيصالات الملغاة</b>${d.cancelled.map((c) => row(`#${c.saleNumber} ${esc(c.reason)}`, `-${m(c.total)}`)).join('')}${sm.wasteCost ? row('الهدر', m(sm.wasteCost)) : ''}` : ''}
