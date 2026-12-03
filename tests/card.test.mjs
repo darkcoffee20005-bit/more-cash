@@ -49,11 +49,27 @@ test('بطاقة الولاء: الرابط العام، البيجر، وصفح
   assert.equal(card.wallet, 15_000);
   assert.ok(card.birthday, 'عيد ميلادها قريب');
   assert.equal(card.birthday.received, true, 'الهدية وصلت مع أول فاتورة بالأيام القريبة');
-  assert.equal(card.reward.name.startsWith('ماء'), true, 'المشروب المجاني من طلبها المعتاد');
-  assert.equal(card.reward.free, pts >= card.reward.price);
+  assert.equal(card.reward, null, 'لا «مشروب مجاني» إلا إذا حدده المقهى');
+  await ok('a', 'PUT', '/api/admin/settings', { loyalty: { enabled: true, rateBp: 1000, reward: { variantId: v.id } } });
+  const withReward = await ok('phone', 'GET', '/api/card', null, { t: token });
+  assert.equal(withReward.reward.name.startsWith('ماء'), true, 'المشروب الذي حدده المقهى');
+  assert.equal(withReward.reward.price, v.price);
+  assert.equal(withReward.reward.free, pts >= v.price);
   assert.deepEqual(card.offers.map((o) => o.code), ['HALA10'], 'العروض الظاهرة فقط، لا الرموز الخاصة');
   const raw = JSON.stringify(card);
   for (const secret of ['07701234567', 'SECRET', 'totalSpent']) assert.equal(raw.includes(secret), false, `بلا ${secret}`);
+
+  // كل ما صعد المستوى يزيد الخصم: نور تصير فضية (100,000) فتاخذ خصم المستوى، ولا يُقبل مستوى أعلى من مستواها
+  await ok('a', 'PUT', '/api/admin/settings', { loyalty: { enabled: true, rateBp: 1000, tiers: [{ id: 'silver', name: 'فضي', minSpent: 100_000, bonusBp: 2500, discountBp: 500 }, { id: 'gold', name: 'ذهبي', minSpent: 900_000, bonusBp: 5000, discountBp: 1000 }] } });
+  await db.collection('customers').updateOne({ _id: noor.id }, { $set: { totalSpent: 120_000 } });
+  const silver = await ok('phone', 'GET', '/api/card', null, { t: token });
+  assert.deepEqual([silver.tier.name, silver.tier.discountBp, silver.next.name, silver.next.discountBp], ['فضي', 500, 'ذهبي', 1000]);
+  const gross = v.price * 10; const disc = gross * 5 / 100;
+  const tierSale = await ok('a', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'takeaway', customerId: noor.id, tierId: 'silver', lines: [{ variantId: v.id, qty: 10, modifierOptionIds: [] }], clientTotal: gross - disc, payments: [{ typeId: 'cash', amount: gross - disc }] });
+  assert.equal(tierSale.receipt.totals.total, gross - disc, 'خصم الفضي 5% على الفاتورة');
+  assert.ok(tierSale.receipt.discounts.some((d) => d.name === 'خصم فضي'));
+  const cheat = await call('a', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'takeaway', customerId: noor.id, tierId: 'gold', lines: [{ variantId: v.id, qty: 10, modifierOptionIds: [] }], clientTotal: gross * 0.9, payments: [{ typeId: 'cash', amount: gross * 0.9 }] });
+  assert.equal(cheat.body.error, 'TIER_NOT_REACHED', 'لا خصم مستوى ما وصله');
 
   // البيجر يحمل البطاقة إن كان الطلب لعميل
   const pager = await ok('a', 'POST', `/api/pos/pager/${sale.id}`, {});

@@ -1,6 +1,6 @@
 // شاشة البيع: الأصناف ← التذكرة ← الدفع. الحساب للعرض بنفس كود الخادم (shared/calc.js).
 import { calculateTicket, unitPrice } from '../../../shared/calc.js';
-import { loyaltyOf, nearBirthday, nextTier, tierOf } from '../../../shared/loyalty.js';
+import { loyaltyOf, nearBirthday, nextTier, tierDiscountOf, tierOf } from '../../../shared/loyalty.js';
 import { isBasic } from '../plan.js';
 import { qrSvg } from '../../../shared/qrcode.js';
 import { esc, money, parseAmount, pct, time } from '../../../shared/format.js';
@@ -46,12 +46,21 @@ const discountById = (id) => state.catalog.discounts.find((d) => d.id === id);
 const modifierById = (id) => state.catalog.modifiers.find((m) => m.id === id);
 const lineUnit = (l) => unitPrice(l.price, l.modifiers.map((m) => m.price));
 
+/** مستوى زبون الفاتورة إن كان له خصم (الولاء مفعّل وليس الأساسي)؛ يُرسل tierId للخادم فيطبّق نفس الخصم */
+export function cartTier(cart = state.pos.cart) {
+  if (!cart.customer || isBasic()) return null;
+  const L = loyaltyOf(state.settings);
+  if (!L.enabled) return null;
+  const t = tierOf(cart.customer.totalSpent ?? 0, L.tiers);
+  return t.discountBp > 0 ? t : null;
+}
+
 export function cartTotals(cart = state.pos.cart) {
   if (!cart.lines.length) return { gross: 0, discountTotal: 0, net: 0, tax: 0, total: 0, lines: [], appliedDiscounts: [], lineDiscount: 0, ticketDiscount: 0, pointsDiscount: 0 };
   return calculateTicket(
     cart.lines.map((l) => ({ qty: l.qty, unitPrice: lineUnit(l), discounts: l.discountIds.map(discountById).filter(Boolean) })),
     // الكوبون آخر خصومات الفاتورة (نفس ترتيب الخادم)
-    { discounts: [...cart.discountIds.map(discountById).filter(Boolean), ...(cart.coupon ? [{ id: `coupon:${cart.coupon.id}`, name: `كوبون ${cart.coupon.code}`, type: cart.coupon.type, value: cart.coupon.value }] : [])], pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
+    { discounts: [...cart.discountIds.map(discountById).filter(Boolean), ...(cartTier(cart) ? [tierDiscountOf(cartTier(cart))] : []), ...(cart.coupon ? [{ id: `coupon:${cart.coupon.id}`, name: `كوبون ${cart.coupon.code}`, type: cart.coupon.type, value: cart.coupon.value }] : [])], pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
   );
 }
 
@@ -279,7 +288,7 @@ function ticketPane(s) {
       </div>
     </li>`;
   }).join('');
-  const ticketDiscNames = [...cart.discountIds.map((d) => discountById(d)?.name), cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
+  const ticketDiscNames = [...cart.discountIds.map((d) => discountById(d)?.name), cartTier(cart) ? `خصم ${cartTier(cart).name} ${cartTier(cart).discountBp / 100}%` : null, cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
   const dining = s.settings.diningOptions;
 
   return `<aside class="ticket ${cart.lines.length ? '' : 'is-empty'}" aria-label="التذكرة">
@@ -324,7 +333,7 @@ function tierInfo(s, c) {
   const L = loyaltyOf(s.settings);
   const t = tierOf(c.totalSpent ?? 0, L.tiers);
   const n = nextTier(c.totalSpent ?? 0, L.tiers);
-  return { pill: `<span class="pill tier-${esc(t.id)}">${esc(t.name)}${t.bonusBp ? ` +${t.bonusBp / 100}%` : ''}</span>`, next: n ? ` · باقي ${money(n.remaining)} للمستوى ${esc(n.tier.name)}` : '' };
+  return { pill: `<span class="pill tier-${esc(t.id)}">${esc(t.name)}${t.bonusBp ? ` +${t.bonusBp / 100}%` : ''}${t.discountBp ? ` · خصم ${t.discountBp / 100}%` : ''}</span>`, next: n ? ` · باقي ${money(n.remaining)} للمستوى ${esc(n.tier.name)}` : '' };
 }
 
 export const modals = {
@@ -501,7 +510,7 @@ export const modals = {
         <div class="row"><button class="icon-btn" style="color:#fff" data-action="close-modal" aria-label="رجوع">${icon('arrow')}</button><span class="label" style="color:#b8bf98">${s.pos.cart.ticket ? esc(s.pos.cart.ticket.name) : 'طلب جديد'}</span></div>
         <div><div class="due-label">المستحق</div><div class="due num">${money(total)}</div></div>
         <div class="pay-summary">${s.pos.cart.lines.map((l) => `<div><span>${l.qty}× ${esc(l.itemName)}${l.variantName ? ` ${esc(l.variantName)}` : ''}</span><span class="num">${money(lineUnit(l) * l.qty, { symbol: false })}</span></div>`).join('')}
-          ${(() => { const t = safeTotals(); return t.discountTotal ? `<div><span>الخصم${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
+          ${(() => { const t = safeTotals(); const tier = cartTier(); return t.discountTotal ? `<div><span>الخصم${tier ? ` (${esc(tier.name)} ${tier.discountBp / 100}%)` : ''}${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
           ${s.pos.cart.customer ? `<div><span>${icon('user', 'sm')} ${esc(s.pos.cart.customer.name)}</span></div>` : ''}</div>
         ${m.payments.length ? `<div class="split">${m.payments.map((p, i) => `<div class="split-row"><span>${esc(p.typeName)}</span><span class="num">${money(p.amount)}</span>
           <button class="icon-btn" style="width:28px;height:28px;color:#dde2c8" data-action="pay-remove" data-i="${i}" aria-label="حذف الدفعة">${icon('x', 'sm')}</button></div>`).join('')}
@@ -882,6 +891,7 @@ on({
       lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifiers.map((x) => x.id), note: l.note || null, discountIds: l.discountIds, ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) })),
       discountIds: cart.discountIds, customerId: cart.customer?.id ?? null, pointsRedeemed: cart.pointsRedeemed,
       ...(cart.coupon ? { couponCode: cart.coupon.code } : {}),
+      ...(cartTier(cart) ? { tierId: cartTier(cart).id } : {}),
       diningOption: cart.diningOption, ticketId: cart.ticket?.id ?? null, ticketName: cart.ticket?.name ?? null,
       clientTotal: m.total, payments: payments.map((p) => ({ typeId: p.typeId, amount: p.amount, tendered: p.tendered })),
     };

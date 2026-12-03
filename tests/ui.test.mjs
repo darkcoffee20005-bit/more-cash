@@ -153,7 +153,9 @@ test('شاشة الرمز ثم الكاشير: طلب بإضافات وخصم و
 
   await runAction('pos-charge');
   html = screen(); clean(html, 'الدفع');
-  assert.equal(state.modal.total, 14850);
+  // علي حسن «فضي»: خصم المستوى (3% افتراضياً) ينحسب وحده بعد اختياره
+  assert.match(text(screen()), /خصم فضي/);
+  assert.equal(state.modal.total, 14355);
   await runAction('pay-type', el({ id: 'qi' }));
   await runAction('pay-amount', el({}, { value: '4850' }));
   await runAction('pay-add');
@@ -161,7 +163,7 @@ test('شاشة الرمز ثم الكاشير: طلب بإضافات وخصم و
   await runAction('pay-type', el({ id: 'cash' }));
   assert.doesNotMatch(screen(), /المستلم من العميل|data-action="pay-bill"/, 'لا قسم للمستلم: التأكيد مباشرة');
   html = screen(); clean(html, 'الدفع المقسّم');
-  assert.match(text(html), /المتبقي 10,000 د\.ع/);
+  assert.match(text(html), /المتبقي 9,505 د\.ع/);
   await runAction('pay-confirm');
   assert.equal(state.modal.stage, 'done');
   html = screen(); clean(html, 'تم الدفع');

@@ -196,12 +196,14 @@ export function createSettings(ctx) {
       const tiers = L.tiers === undefined ? cur.tiers : (Array.isArray(L.tiers) && L.tiers.length <= 5 ? L.tiers : (() => { throw bad('INVALID_LIST', 'loyalty.tiers'); })()).map((t) => ({
         id: checkId(t.id, 'loyalty.tiers.id'), name: str(t.name, { field: 'loyalty.tiers.name', min: 1, max: 20 }),
         minSpent: int(t.minSpent, { field: 'loyalty.tiers.minSpent', min: 1, max: 1_000_000_000 }), bonusBp: int(t.bonusBp, { field: 'loyalty.tiers.bonusBp', min: 0, max: 20000 }),
+        discountBp: int(t.discountBp ?? 0, { field: 'loyalty.tiers.discountBp', min: 0, max: 5000 }),
       }));
       set.loyalty = {
         enabled: bool(L.enabled), rateBp, tiers,
         welcomePoints: L.welcomePoints === undefined ? cur.welcomePoints : int(L.welcomePoints, { field: 'loyalty.welcomePoints', min: 0, max: 1_000_000 }),
         awayDays: L.awayDays === undefined ? cur.awayDays : int(L.awayDays, { field: 'loyalty.awayDays', min: 7, max: 365 }),
         birthdayPoints: L.birthdayPoints === undefined ? cur.birthdayPoints : int(L.birthdayPoints, { field: 'loyalty.birthdayPoints', min: 0, max: 1_000_000 }),
+        reward: L.reward === undefined ? cur.reward : L.reward?.variantId ? { variantId: checkId(L.reward.variantId, 'loyalty.reward') } : null,
       };
     }
     if ('paymentTypes' in input) {

@@ -219,11 +219,14 @@ export const modals = {
       </div>
       ${field('هدية عيد الميلاد (نقاط)', `<input name="bdayPts" id="lo-bday" inputmode="numeric" value="${L.birthdayPoints || ''}" placeholder="0" style="max-width:200px">`, 'تنضاف مرة بالسنة إذا زار خلال 3 أيام من عيد ميلاده')}
       <h3 style="margin:4px 0 0">المستويات</h3>
-      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
-      ${tiers.map((t, i) => `<div class="grid-3">
+      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل ما صعد مستواه تزيد نقاطه وخصمه على كل فاتورة (الخصم ينحسب وحده عند الكاشير). «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
+      ${tiers.map((t, i) => `<div class="grid-4">
         ${field(`المستوى ${i + 2}`, `<input name="tier_name_${i}" id="lo-tier-n-${i}" maxlength="20" value="${esc(t?.name ?? '')}" placeholder="${['فضي', 'ذهبي', 'ماسي'][i]}">`)}
         ${field('من صرف (د.ع)', `<input name="tier_min_${i}" id="lo-tier-m-${i}" inputmode="numeric" value="${t?.minSpent ?? ''}" placeholder="${[150000, 500000, 1500000][i]}">`)}
-        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}</div>`).join('')}
+        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}
+        ${field('خصم الفاتورة %', `<input name="tier_disc_${i}" id="lo-tier-d-${i}" inputmode="decimal" value="${t ? (t.discountBp ?? 0) / 100 : ''}" placeholder="${[3, 5, 10][i]}">`)}</div>`).join('')}
+      <h3 style="margin:4px 0 0">مشروب مجاني بالنقاط</h3>
+      ${field('الصنف', `<select name="reward" id="lo-reward"><option value="">بلا (لا يظهر للزبون)</option>${(s.catalog?.items ?? []).filter((it) => it.forSale !== false).flatMap((it) => it.variants.filter((v) => v.price > 0).map((v) => `<option value="${v.id}" ${L.reward?.variantId === v.id ? 'selected' : ''}>${esc(it.name)}${v.name ? ` ${esc(v.name)}` : ''} · ${money(v.price, { symbol: false })} نقطة</option>`)).join('')}</select>`, 'إذا اخترته، الزبون يشوف ببطاقته «باقي X نقطة وتاخذه مجاناً». يُستبدل بسعره نقاطاً عند الكاشير.')}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
   'customer-form'(s) {
@@ -256,10 +259,10 @@ const wholeNum = (v, label) => { const n = parseAmount(String(v ?? '')); if (n =
 function loyaltyCard(L) {
   const edit = can('admin.settings') ? `<button class="btn sm" data-action="loyalty-edit">${icon('gear', 'sm')} إعدادات الولاء</button>` : '';
   if (!L.enabled) return `<div class="loy-card off"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط متوقف ${lockTag('loyalty')}</b><span>فعّله وكل زبون مسجّل يجمع نقاطاً من مشترياته ويستبدلها بخصم، ويترقّى بمستويات حسب صرفه.</span></div>${edit}</div>`;
-  const tiers = [{ name: 'برونزي', minSpent: 0, bonusBp: 0 }, ...L.tiers];
+  const tiers = [{ name: 'برونزي', minSpent: 0, bonusBp: 0, discountBp: 0 }, ...L.tiers];
   return `<div class="loy-card"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط مفعّل</b>
     <span>${L.rateBp / 100}% من كل فاتورة نقاطاً${L.welcomePoints ? ` · ${money(L.welcomePoints, { symbol: false })} نقطة ترحيب` : ''} · الغائب بعد ${L.awayDays} يوم</span>
-    <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · +${t.bonusBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
+    <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · نقاط +${t.bonusBp / 100}%` : ''}${t.discountBp ? ` · خصم ${t.discountBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
 }
 
 // الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
@@ -380,7 +383,9 @@ on({
       tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
         id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
         minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
+        discountBp: percentBp(d[`tier_disc_${i}`] || '0', 'خصم المستوى'),
       })),
+      reward: d.reward ? { variantId: d.reward } : null,
     };
     state.settings = await put('/api/admin/settings', { loyalty });
     state.modal = null;

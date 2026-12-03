@@ -114,6 +114,7 @@ p { margin: 0; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 svg.i { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 svg.i.sm { width: 18px; height: 18px; }
 
@@ -521,7 +522,7 @@ tr.audit-warn td:nth-child(3) b { color: var(--warn); }
   .catalog-head { padding: 12px; }
   .pay-side { padding: 20px; }
   .pay-side .due { font-size: 2.2rem; }
-  .grid-3 { grid-template-columns: 1fr 1fr; }
+  .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) {
   .pos { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
@@ -2824,15 +2825,15 @@ return { unitPrice, discountValue, calculateTicket, settlePayments, refundPortio
 const __m_shared_loyalty_js = await (async () => {
 const { percentOf } = __m_shared_money_js;
 const { pointsEarned } = __m_shared_calc_js;
-// برنامج الولاء: مستويات ترقّي تلقائياً حسب إجمالي صرف الزبون، وكل مستوى يزيد النقاط المكتسبة بنسبة.
+// برنامج الولاء: مستويات ترقّي تلقائياً حسب إجمالي صرف الزبون، وكل مستوى يزيد النقاط المكتسبة بنسبة ويعطي خصماً على فاتورته.
 // يعمل في الخادم (حساب النقاط عند البيع) وفي المتصفح (عرض مستوى الزبون وما يبقى له للترقية).
 
 
 
-const BASE_TIER = { id: 'bronze', name: 'برونزي', minSpent: 0, bonusBp: 0 };
+const BASE_TIER = { id: 'bronze', name: 'برونزي', minSpent: 0, bonusBp: 0, discountBp: 0 };
 const DEFAULT_TIERS = [
-  { id: 'silver', name: 'فضي', minSpent: 150_000, bonusBp: 2500 },
-  { id: 'gold', name: 'ذهبي', minSpent: 500_000, bonusBp: 5000 },
+  { id: 'silver', name: 'فضي', minSpent: 150_000, bonusBp: 2500, discountBp: 300 },
+  { id: 'gold', name: 'ذهبي', minSpent: 500_000, bonusBp: 5000, discountBp: 500 },
 ];
 const DEFAULT_AWAY_DAYS = 30;
 
@@ -2843,6 +2844,8 @@ function loyaltyOf(settings) {
     enabled: !!l.enabled, rateBp: l.rateBp ?? 0, welcomePoints: l.welcomePoints ?? 0,
     tiers: Array.isArray(l.tiers) ? l.tiers : DEFAULT_TIERS, awayDays: l.awayDays ?? DEFAULT_AWAY_DAYS,
     birthdayPoints: l.birthdayPoints ?? 0,
+    // «مشروب مجاني بالنقاط»: لا يظهر للزبون إلا إذا حدد المقهى الصنف (حجم معيّن، يُستبدل بسعره نقاطاً)
+    reward: l.reward?.variantId ? { variantId: l.reward.variantId } : null,
   };
 }
 
@@ -2851,6 +2854,14 @@ function tierOf(totalSpent, tiers = DEFAULT_TIERS) {
   let best = BASE_TIER;
   for (const t of tiers) if ((totalSpent ?? 0) >= t.minSpent && t.minSpent >= best.minSpent) best = t;
   return best;
+}
+
+/**
+ * خصم المستوى على الفاتورة (نسبة من المستوى، بعد خصومات الكاشير وقبل الكوبون). tierId = المستوى الذي طبّقه الجهاز:
+ * يُقبل إن كان الزبون وصله فعلاً (لا أعلى من مستواه)، فلا يختلف الإجمالي إن تغيّر صرف الزبون على جهاز آخر.
+ */
+function tierDiscountOf(tier) {
+  return tier?.discountBp > 0 ? { id: `tier:${tier.id}`, name: `خصم ${tier.name}`, type: 'percent', value: tier.discountBp } : null;
 }
 
 /** المستوى التالي وكم باقٍ عليه (null في أعلى مستوى) */
@@ -2879,7 +2890,7 @@ function nearBirthday(birthday, date, days = 3) {
   return false;
 }
 
-return { BASE_TIER, DEFAULT_TIERS, DEFAULT_AWAY_DAYS, loyaltyOf, tierOf, nextTier, earnPoints, nearBirthday };
+return { BASE_TIER, DEFAULT_TIERS, DEFAULT_AWAY_DAYS, loyaltyOf, tierOf, tierDiscountOf, nextTier, earnPoints, nearBirthday };
 })();
 
 // ---- server/app/auth.js
@@ -3087,12 +3098,14 @@ function createSettings(ctx) {
       const tiers = L.tiers === undefined ? cur.tiers : (Array.isArray(L.tiers) && L.tiers.length <= 5 ? L.tiers : (() => { throw bad('INVALID_LIST', 'loyalty.tiers'); })()).map((t) => ({
         id: checkId(t.id, 'loyalty.tiers.id'), name: str(t.name, { field: 'loyalty.tiers.name', min: 1, max: 20 }),
         minSpent: int(t.minSpent, { field: 'loyalty.tiers.minSpent', min: 1, max: 1_000_000_000 }), bonusBp: int(t.bonusBp, { field: 'loyalty.tiers.bonusBp', min: 0, max: 20000 }),
+        discountBp: int(t.discountBp ?? 0, { field: 'loyalty.tiers.discountBp', min: 0, max: 5000 }),
       }));
       set.loyalty = {
         enabled: bool(L.enabled), rateBp, tiers,
         welcomePoints: L.welcomePoints === undefined ? cur.welcomePoints : int(L.welcomePoints, { field: 'loyalty.welcomePoints', min: 0, max: 1_000_000 }),
         awayDays: L.awayDays === undefined ? cur.awayDays : int(L.awayDays, { field: 'loyalty.awayDays', min: 7, max: 365 }),
         birthdayPoints: L.birthdayPoints === undefined ? cur.birthdayPoints : int(L.birthdayPoints, { field: 'loyalty.birthdayPoints', min: 0, max: 1_000_000 }),
+        reward: L.reward === undefined ? cur.reward : L.reward?.variantId ? { variantId: checkId(L.reward.variantId, 'loyalty.reward') } : null,
       };
     }
     if ('paymentTypes' in input) {
@@ -5302,7 +5315,7 @@ return { WALLET_TYPE, normCode, createWallet };
 const __m_server_app_sales_js = await (async () => {
 const { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } = __m_shared_calc_js;
 const { MoneyError } = __m_shared_money_js;
-const { earnPoints, loyaltyOf, nearBirthday, nextTier, tierOf } = __m_shared_loyalty_js;
+const { earnPoints, loyaltyOf, nearBirthday, nextTier, tierDiscountOf, tierOf } = __m_shared_loyalty_js;
 const { WALLET_TYPE } = __m_server_app_wallet_js;
 const { BASIC } = __m_server_app_plans_js;
 const { can } = __m_shared_perms_js;
@@ -5391,6 +5404,18 @@ function createSales(ctx) {
     if (input.customerId) {
       customer = await C('customers').findOne({ _id: checkId(input.customerId, 'customerId') });
       if (!customer) throw bad('UNKNOWN_CUSTOMER');
+    } else if (input.ticketId) {
+      // تذكرة لعميل (طلب طاولة من تلفون الزبون): البيع له ولو لم يصل اسمه لشاشة الكاشير بعد، فتنضاف نقاطه
+      const tk = await C('tickets').findOne({ _id: checkId(input.ticketId, 'ticketId') }, { projection: { customerId: 1 } });
+      if (tk?.customerId) customer = await C('customers').findOne({ _id: tk.customerId });
+    }
+    // خصم مستوى الزبون: الجهاز يرسل المستوى الذي طبّقه، ولا يُقبل أعلى من مستواه الحالي
+    if (input.tierId && customer) {
+      const L = loyaltyOf(settings);
+      const tier = L.enabled ? L.tiers.find((x) => x.id === input.tierId) : null;
+      if (!tier || tier.minSpent > (customer.totalSpent ?? 0)) throw bad('TIER_NOT_REACHED');
+      const d = tierDiscountOf(tier);
+      if (d) ticketDiscounts.push(d);
     }
     // الكوبون: خصم على الفاتورة كلها، يُتحقق منه هنا فيدخل الإجمالي المقارَن مع الجهاز
     let coupon = null;
@@ -6068,17 +6093,15 @@ function createSales(ctx) {
     const L = loyaltyOf(settings);
     const tz = settings.tzOffsetMin ?? 180;
     const today = new Date(now().getTime() + tz * 60000).toISOString().slice(0, 10);
+    // «مشروب مجاني بالنقاط» فقط إذا حدده المقهى في إعدادات الولاء (الصنف وحجمه، ويُستبدل بسعره نقاطاً: 1 نقطة = 1 د.ع)
     let reward = null;
-    if (L.enabled) {
-      // الأصناف المتاحة للبيع وأسعارها (أصغر حجم)، وطلبه المعتاد أولاً
-      const items = await C('items').find({ forSale: { $ne: false }, active: { $ne: false } }).project({ name: 1 }).toArray();
-      const variants = await C('variants').find({ itemId: { $in: items.map((i) => i._id) }, active: { $ne: false } }).project({ itemId: 1, name: 1, price: 1 }).toArray();
-      const byItem = new Map(items.map((i) => [i._id, i.name]));
-      const priced = variants.filter((v) => v.price > 0).map((v) => ({ variantId: v._id, name: [byItem.get(v.itemId), v.name].filter(Boolean).join(' '), price: v.price }));
-      const usual = usualOrder(await C('receipts').find({ customerId: c._id, type: 'sale' }).sort({ createdAt: -1 }).limit(50).toArray());
-      const fav = usual.map((u) => priced.find((p) => p.variantId === u.variantId)).find(Boolean);
-      const target = fav ?? priced.filter((p) => p.price <= Math.max(c.points, 0)).sort((a, b) => b.price - a.price)[0] ?? priced.sort((a, b) => a.price - b.price)[0];
-      if (target) reward = c.points >= target.price ? { free: true, name: target.name, price: target.price } : { free: false, name: target.name, price: target.price, remaining: target.price - c.points };
+    if (L.enabled && L.reward) {
+      const v = await C('variants').findOne({ _id: L.reward.variantId, active: { $ne: false } });
+      const item = v && await C('items').findOne({ _id: v.itemId, active: { $ne: false } });
+      if (item && v.price > 0) {
+        const name = [item.name, v.name].filter(Boolean).join(' ');
+        reward = c.points >= v.price ? { free: true, name, price: v.price } : { free: false, name, price: v.price, remaining: v.price - c.points };
+      }
     }
     const tier = L.enabled ? tierOf(c.totalSpent ?? 0, L.tiers) : null;
     const next = L.enabled ? nextTier(c.totalSpent ?? 0, L.tiers) : null;
@@ -6088,8 +6111,8 @@ function createSales(ctx) {
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
       shop: settings.name, name: c.name, loyalty: L.enabled,
-      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp } : null,
-      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp } : null,
+      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
+      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0 } : null,
       points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
       birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
         ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
@@ -8744,6 +8767,7 @@ const ERRORS = {
   COUPON_INVALID: 'رمز الكوبون غير صحيح أو موقوف.',
   COUPON_EXPIRED: 'انتهت صلاحية الكوبون.',
   COUPON_USED_UP: 'استُخدم الكوبون بعدد مراته كاملاً.',
+  TIER_NOT_REACHED: 'مستوى الزبون تغيّر — أعد اختيار العميل وحاول مرة ثانية.',
   COUPON_MIN_TOTAL: 'الكوبون لفاتورة أكبر.',
   COUPON_NEEDS_CUSTOMER: 'هذا الكوبون مرة لكل زبون: اربط الزبون بالطلب أولاً.',
   COUPON_ALREADY_USED: 'هذا الزبون استخدم الكوبون من قبل.',
@@ -9940,7 +9964,7 @@ return { FLOOR_W, FLOOR_H, floorTables, hasFloor, floorMap, floorLegend, install
 // ---- public/js/views/pos.js
 const __m_public_js_views_pos_js = await (async () => {
 const { calculateTicket, unitPrice } = __m_shared_calc_js;
-const { loyaltyOf, nearBirthday, nextTier, tierOf } = __m_shared_loyalty_js;
+const { loyaltyOf, nearBirthday, nextTier, tierDiscountOf, tierOf } = __m_shared_loyalty_js;
 const { isBasic } = __m_public_js_plan_js;
 const { qrSvg } = __m_shared_qrcode_js;
 const { esc, money, parseAmount, pct, time } = __m_shared_format_js;
@@ -10000,12 +10024,21 @@ const discountById = (id) => state.catalog.discounts.find((d) => d.id === id);
 const modifierById = (id) => state.catalog.modifiers.find((m) => m.id === id);
 const lineUnit = (l) => unitPrice(l.price, l.modifiers.map((m) => m.price));
 
+/** مستوى زبون الفاتورة إن كان له خصم (الولاء مفعّل وليس الأساسي)؛ يُرسل tierId للخادم فيطبّق نفس الخصم */
+function cartTier(cart = state.pos.cart) {
+  if (!cart.customer || isBasic()) return null;
+  const L = loyaltyOf(state.settings);
+  if (!L.enabled) return null;
+  const t = tierOf(cart.customer.totalSpent ?? 0, L.tiers);
+  return t.discountBp > 0 ? t : null;
+}
+
 function cartTotals(cart = state.pos.cart) {
   if (!cart.lines.length) return { gross: 0, discountTotal: 0, net: 0, tax: 0, total: 0, lines: [], appliedDiscounts: [], lineDiscount: 0, ticketDiscount: 0, pointsDiscount: 0 };
   return calculateTicket(
     cart.lines.map((l) => ({ qty: l.qty, unitPrice: lineUnit(l), discounts: l.discountIds.map(discountById).filter(Boolean) })),
     // الكوبون آخر خصومات الفاتورة (نفس ترتيب الخادم)
-    { discounts: [...cart.discountIds.map(discountById).filter(Boolean), ...(cart.coupon ? [{ id: `coupon:${cart.coupon.id}`, name: `كوبون ${cart.coupon.code}`, type: cart.coupon.type, value: cart.coupon.value }] : [])], pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
+    { discounts: [...cart.discountIds.map(discountById).filter(Boolean), ...(cartTier(cart) ? [tierDiscountOf(cartTier(cart))] : []), ...(cart.coupon ? [{ id: `coupon:${cart.coupon.id}`, name: `كوبون ${cart.coupon.code}`, type: cart.coupon.type, value: cart.coupon.value }] : [])], pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
   );
 }
 
@@ -10233,7 +10266,7 @@ function ticketPane(s) {
       </div>
     </li>`;
   }).join('');
-  const ticketDiscNames = [...cart.discountIds.map((d) => discountById(d)?.name), cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
+  const ticketDiscNames = [...cart.discountIds.map((d) => discountById(d)?.name), cartTier(cart) ? `خصم ${cartTier(cart).name} ${cartTier(cart).discountBp / 100}%` : null, cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
   const dining = s.settings.diningOptions;
 
   return `<aside class="ticket ${cart.lines.length ? '' : 'is-empty'}" aria-label="التذكرة">
@@ -10278,7 +10311,7 @@ function tierInfo(s, c) {
   const L = loyaltyOf(s.settings);
   const t = tierOf(c.totalSpent ?? 0, L.tiers);
   const n = nextTier(c.totalSpent ?? 0, L.tiers);
-  return { pill: `<span class="pill tier-${esc(t.id)}">${esc(t.name)}${t.bonusBp ? ` +${t.bonusBp / 100}%` : ''}</span>`, next: n ? ` · باقي ${money(n.remaining)} للمستوى ${esc(n.tier.name)}` : '' };
+  return { pill: `<span class="pill tier-${esc(t.id)}">${esc(t.name)}${t.bonusBp ? ` +${t.bonusBp / 100}%` : ''}${t.discountBp ? ` · خصم ${t.discountBp / 100}%` : ''}</span>`, next: n ? ` · باقي ${money(n.remaining)} للمستوى ${esc(n.tier.name)}` : '' };
 }
 
 const modals = {
@@ -10455,7 +10488,7 @@ const modals = {
         <div class="row"><button class="icon-btn" style="color:#fff" data-action="close-modal" aria-label="رجوع">${icon('arrow')}</button><span class="label" style="color:#b8bf98">${s.pos.cart.ticket ? esc(s.pos.cart.ticket.name) : 'طلب جديد'}</span></div>
         <div><div class="due-label">المستحق</div><div class="due num">${money(total)}</div></div>
         <div class="pay-summary">${s.pos.cart.lines.map((l) => `<div><span>${l.qty}× ${esc(l.itemName)}${l.variantName ? ` ${esc(l.variantName)}` : ''}</span><span class="num">${money(lineUnit(l) * l.qty, { symbol: false })}</span></div>`).join('')}
-          ${(() => { const t = safeTotals(); return t.discountTotal ? `<div><span>الخصم${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
+          ${(() => { const t = safeTotals(); const tier = cartTier(); return t.discountTotal ? `<div><span>الخصم${tier ? ` (${esc(tier.name)} ${tier.discountBp / 100}%)` : ''}${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
           ${s.pos.cart.customer ? `<div><span>${icon('user', 'sm')} ${esc(s.pos.cart.customer.name)}</span></div>` : ''}</div>
         ${m.payments.length ? `<div class="split">${m.payments.map((p, i) => `<div class="split-row"><span>${esc(p.typeName)}</span><span class="num">${money(p.amount)}</span>
           <button class="icon-btn" style="width:28px;height:28px;color:#dde2c8" data-action="pay-remove" data-i="${i}" aria-label="حذف الدفعة">${icon('x', 'sm')}</button></div>`).join('')}
@@ -10836,6 +10869,7 @@ on({
       lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifiers.map((x) => x.id), note: l.note || null, discountIds: l.discountIds, ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) })),
       discountIds: cart.discountIds, customerId: cart.customer?.id ?? null, pointsRedeemed: cart.pointsRedeemed,
       ...(cart.coupon ? { couponCode: cart.coupon.code } : {}),
+      ...(cartTier(cart) ? { tierId: cartTier(cart).id } : {}),
       diningOption: cart.diningOption, ticketId: cart.ticket?.id ?? null, ticketName: cart.ticket?.name ?? null,
       clientTotal: m.total, payments: payments.map((p) => ({ typeId: p.typeId, amount: p.amount, tendered: p.tendered })),
     };
@@ -10946,7 +10980,7 @@ function startQrPolling() {
   qrTimer = setInterval(() => { if (state.employee && state.settings?.features?.qr) loadQr().catch(() => {}); else clearInterval(qrTimer); }, 10_000);
 }
 
-return { loadBootstrap, cartTotals, routes, modals, enter };
+return { loadBootstrap, cartTier, cartTotals, routes, modals, enter };
 })();
 
 // ---- public/js/views/ops.js
@@ -11180,11 +11214,14 @@ const modals = {
       </div>
       ${field('هدية عيد الميلاد (نقاط)', `<input name="bdayPts" id="lo-bday" inputmode="numeric" value="${L.birthdayPoints || ''}" placeholder="0" style="max-width:200px">`, 'تنضاف مرة بالسنة إذا زار خلال 3 أيام من عيد ميلاده')}
       <h3 style="margin:4px 0 0">المستويات</h3>
-      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل مستوى يزيد نقاطه بنسبة. «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
-      ${tiers.map((t, i) => `<div class="grid-3">
+      <p class="muted small" style="margin:0">الزبون يترقّى وحده حسب إجمالي صرفه، وكل ما صعد مستواه تزيد نقاطه وخصمه على كل فاتورة (الخصم ينحسب وحده عند الكاشير). «برونزي» للجميع. اترك الاسم فارغاً لحذف المستوى.</p>
+      ${tiers.map((t, i) => `<div class="grid-4">
         ${field(`المستوى ${i + 2}`, `<input name="tier_name_${i}" id="lo-tier-n-${i}" maxlength="20" value="${esc(t?.name ?? '')}" placeholder="${['فضي', 'ذهبي', 'ماسي'][i]}">`)}
         ${field('من صرف (د.ع)', `<input name="tier_min_${i}" id="lo-tier-m-${i}" inputmode="numeric" value="${t?.minSpent ?? ''}" placeholder="${[150000, 500000, 1500000][i]}">`)}
-        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}</div>`).join('')}
+        ${field('زيادة النقاط %', `<input name="tier_bonus_${i}" id="lo-tier-b-${i}" inputmode="decimal" value="${t ? t.bonusBp / 100 : ''}" placeholder="${[25, 50, 100][i]}">`)}
+        ${field('خصم الفاتورة %', `<input name="tier_disc_${i}" id="lo-tier-d-${i}" inputmode="decimal" value="${t ? (t.discountBp ?? 0) / 100 : ''}" placeholder="${[3, 5, 10][i]}">`)}</div>`).join('')}
+      <h3 style="margin:4px 0 0">مشروب مجاني بالنقاط</h3>
+      ${field('الصنف', `<select name="reward" id="lo-reward"><option value="">بلا (لا يظهر للزبون)</option>${(s.catalog?.items ?? []).filter((it) => it.forSale !== false).flatMap((it) => it.variants.filter((v) => v.price > 0).map((v) => `<option value="${v.id}" ${L.reward?.variantId === v.id ? 'selected' : ''}>${esc(it.name)}${v.name ? ` ${esc(v.name)}` : ''} · ${money(v.price, { symbol: false })} نقطة</option>`)).join('')}</select>`, 'إذا اخترته، الزبون يشوف ببطاقته «باقي X نقطة وتاخذه مجاناً». يُستبدل بسعره نقاطاً عند الكاشير.')}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
   'customer-form'(s) {
@@ -11217,10 +11254,10 @@ const wholeNum = (v, label) => { const n = parseAmount(String(v ?? '')); if (n =
 function loyaltyCard(L) {
   const edit = can('admin.settings') ? `<button class="btn sm" data-action="loyalty-edit">${icon('gear', 'sm')} إعدادات الولاء</button>` : '';
   if (!L.enabled) return `<div class="loy-card off"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط متوقف ${lockTag('loyalty')}</b><span>فعّله وكل زبون مسجّل يجمع نقاطاً من مشترياته ويستبدلها بخصم، ويترقّى بمستويات حسب صرفه.</span></div>${edit}</div>`;
-  const tiers = [{ name: 'برونزي', minSpent: 0, bonusBp: 0 }, ...L.tiers];
+  const tiers = [{ name: 'برونزي', minSpent: 0, bonusBp: 0, discountBp: 0 }, ...L.tiers];
   return `<div class="loy-card"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط مفعّل</b>
     <span>${L.rateBp / 100}% من كل فاتورة نقاطاً${L.welcomePoints ? ` · ${money(L.welcomePoints, { symbol: false })} نقطة ترحيب` : ''} · الغائب بعد ${L.awayDays} يوم</span>
-    <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · +${t.bonusBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
+    <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · نقاط +${t.bonusBp / 100}%` : ''}${t.discountBp ? ` · خصم ${t.discountBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
 }
 
 // الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
@@ -11341,7 +11378,9 @@ on({
       tiers: [0, 1, 2].filter((i) => String(d[`tier_name_${i}`] ?? '').trim()).map((i) => ({
         id: ['silver', 'gold', 'diamond'][i], name: d[`tier_name_${i}`].trim(),
         minSpent: wholeNum(d[`tier_min_${i}`], `حد المستوى ${i + 2}`), bonusBp: percentBp(d[`tier_bonus_${i}`] || '0', 'زيادة النقاط'),
+        discountBp: percentBp(d[`tier_disc_${i}`] || '0', 'خصم المستوى'),
       })),
+      reward: d.reward ? { variantId: d.reward } : null,
     };
     state.settings = await put('/api/admin/settings', { loyalty });
     state.modal = null;
@@ -15104,13 +15143,17 @@ function loyaltyCard(c, { compact = false } = {}) {
   if (c.loyalty) {
     rows.push(`<div class="lc-points"><div><span class="lc-label">نقاطك</span><b class="lc-big num">${c.points.toLocaleString('en-US')}</b><small>تساوي خصم ${money(c.points)}</small></div>
       ${c.tier ? `<span class="lc-tier">${icon('star', 'sm')} ${esc(c.tier.name)}${c.tier.bonusBp ? ` · نقاط +${pct(c.tier.bonusBp)}` : ''}</span>` : ''}</div>`);
+    if (c.tier?.discountBp) rows.push(`<div class="lc-reward free">${icon('tag', 'sm')}<div><b>خصم ${pct(c.tier.discountBp)} على كل فاتورة</b><span>لأنك ${esc(c.tier.name)} · ينحسب وحده عند الكاشير</span></div></div>`);
     if (c.reward) {
       rows.push(c.reward.free
         ? `<div class="lc-reward free">${icon('cup', 'sm')}<div><b>عندك ${esc(c.reward.name)} مجاناً!</b><span>نقاطك تغطي سعره. كول للكاشير «أريد أستبدل نقاطي».</span></div></div>`
         : `<div class="lc-reward">${icon('cup', 'sm')}<div><b>باقي ${c.reward.remaining.toLocaleString('en-US')} نقطة</b><span>وتاخذ ${esc(c.reward.name)} مجاناً</span></div>
             <i class="lc-bar"><i style="width:${Math.max(4, Math.min(100, Math.round(((c.reward.price - c.reward.remaining) / c.reward.price) * 100)))}%"></i></i></div>`);
     }
-    if (c.next) rows.push(`<p class="lc-next">${icon('arrow', 'sm')} باقي ${money(c.next.remaining)} مشتريات وتصير <b>${esc(c.next.name)}</b>${c.next.bonusBp ? ` (نقاط +${pct(c.next.bonusBp)})` : ''}</p>`);
+    if (c.next) {
+      const perks = [c.next.discountBp ? `خصم ${pct(c.next.discountBp)}` : '', c.next.bonusBp ? `نقاط +${pct(c.next.bonusBp)}` : ''].filter(Boolean).join(' و');
+      rows.push(`<p class="lc-next">${icon('arrow', 'sm')} باقي ${money(c.next.remaining)} مشتريات وتصير <b>${esc(c.next.name)}</b>${perks ? ` (${perks})` : ''}</p>`);
+    }
     if (c.birthday) rows.push(`<div class="lc-reward bday">${icon('star', 'sm')}<div><b>كل عام وانت بخير!</b><span>${c.birthday.received ? `وصلتك هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة، ومحسوبة بنقاطك.` : `هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة تنضاف بزيارتك هالأيام.`}</span></div></div>`);
   }
   if (c.wallet > 0) rows.push(`<div class="lc-wallet">${icon('wallet', 'sm')}<span>رصيد محفظتك</span><b class="num">${money(c.wallet)}</b></div>`);

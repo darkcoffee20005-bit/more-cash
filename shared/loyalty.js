@@ -1,12 +1,12 @@
-// برنامج الولاء: مستويات ترقّي تلقائياً حسب إجمالي صرف الزبون، وكل مستوى يزيد النقاط المكتسبة بنسبة.
+// برنامج الولاء: مستويات ترقّي تلقائياً حسب إجمالي صرف الزبون، وكل مستوى يزيد النقاط المكتسبة بنسبة ويعطي خصماً على فاتورته.
 // يعمل في الخادم (حساب النقاط عند البيع) وفي المتصفح (عرض مستوى الزبون وما يبقى له للترقية).
 import { percentOf } from './money.js';
 import { pointsEarned } from './calc.js';
 
-export const BASE_TIER = { id: 'bronze', name: 'برونزي', minSpent: 0, bonusBp: 0 };
+export const BASE_TIER = { id: 'bronze', name: 'برونزي', minSpent: 0, bonusBp: 0, discountBp: 0 };
 export const DEFAULT_TIERS = [
-  { id: 'silver', name: 'فضي', minSpent: 150_000, bonusBp: 2500 },
-  { id: 'gold', name: 'ذهبي', minSpent: 500_000, bonusBp: 5000 },
+  { id: 'silver', name: 'فضي', minSpent: 150_000, bonusBp: 2500, discountBp: 300 },
+  { id: 'gold', name: 'ذهبي', minSpent: 500_000, bonusBp: 5000, discountBp: 500 },
 ];
 export const DEFAULT_AWAY_DAYS = 30;
 
@@ -17,6 +17,8 @@ export function loyaltyOf(settings) {
     enabled: !!l.enabled, rateBp: l.rateBp ?? 0, welcomePoints: l.welcomePoints ?? 0,
     tiers: Array.isArray(l.tiers) ? l.tiers : DEFAULT_TIERS, awayDays: l.awayDays ?? DEFAULT_AWAY_DAYS,
     birthdayPoints: l.birthdayPoints ?? 0,
+    // «مشروب مجاني بالنقاط»: لا يظهر للزبون إلا إذا حدد المقهى الصنف (حجم معيّن، يُستبدل بسعره نقاطاً)
+    reward: l.reward?.variantId ? { variantId: l.reward.variantId } : null,
   };
 }
 
@@ -25,6 +27,14 @@ export function tierOf(totalSpent, tiers = DEFAULT_TIERS) {
   let best = BASE_TIER;
   for (const t of tiers) if ((totalSpent ?? 0) >= t.minSpent && t.minSpent >= best.minSpent) best = t;
   return best;
+}
+
+/**
+ * خصم المستوى على الفاتورة (نسبة من المستوى، بعد خصومات الكاشير وقبل الكوبون). tierId = المستوى الذي طبّقه الجهاز:
+ * يُقبل إن كان الزبون وصله فعلاً (لا أعلى من مستواه)، فلا يختلف الإجمالي إن تغيّر صرف الزبون على جهاز آخر.
+ */
+export function tierDiscountOf(tier) {
+  return tier?.discountBp > 0 ? { id: `tier:${tier.id}`, name: `خصم ${tier.name}`, type: 'percent', value: tier.discountBp } : null;
 }
 
 /** المستوى التالي وكم باقٍ عليه (null في أعلى مستوى) */

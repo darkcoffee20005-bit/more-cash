@@ -215,7 +215,9 @@ test('كل من يطلب من تلفونه يصير عميلاً: بالرقم �
   // البيع: نقاط الفاتورة لنور
   await ok('pos', 'POST', '/api/shifts/open', { startingCash: 0 });
   const t = (await ok('pos', 'GET', '/api/tickets')).find((x) => x.tableId === 't1');
-  const sale = await ok('pos', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'dine_in', ticketId: t.id, customerId: t.customerId, lines: t.lines, clientTotal: t.displayTotal, payments: [{ typeId: 'cash', amount: t.displayTotal }] });
+  // الكاشير دفع قبل ما يوصل اسم العميل لشاشته (بلا customerId): البيع يبقى للعميل من التذكرة وتنضاف نقاطه
+  const sale = await ok('pos', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'dine_in', ticketId: t.id, lines: t.lines, clientTotal: t.displayTotal, payments: [{ typeId: 'cash', amount: t.displayTotal }] });
+  assert.equal(sale.receipt.customerId, noor._id);
   assert.ok(sale.receipt.pointsEarned > 0);
   assert.equal((await db.collection('customers').findOne({ _id: noor._id })).points, 500 + sale.receipt.pointsEarned);
 });

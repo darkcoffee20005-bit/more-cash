@@ -7,7 +7,7 @@
 //    حتى تكتمل؛ أي إيصال بقي معلقاً (انقطاع كهرباء) يُستكمل عند تشغيل الخادم.
 import { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } from '../../shared/calc.js';
 import { MoneyError } from '../../shared/money.js';
-import { earnPoints, loyaltyOf, nearBirthday, nextTier, tierOf } from '../../shared/loyalty.js';
+import { earnPoints, loyaltyOf, nearBirthday, nextTier, tierDiscountOf, tierOf } from '../../shared/loyalty.js';
 import { WALLET_TYPE } from './wallet.js';
 import { BASIC } from './plans.js';
 import { can } from '../../shared/perms.js';
@@ -82,6 +82,18 @@ export function createSales(ctx) {
     if (input.customerId) {
       customer = await C('customers').findOne({ _id: checkId(input.customerId, 'customerId') });
       if (!customer) throw bad('UNKNOWN_CUSTOMER');
+    } else if (input.ticketId) {
+      // تذكرة لعميل (طلب طاولة من تلفون الزبون): البيع له ولو لم يصل اسمه لشاشة الكاشير بعد، فتنضاف نقاطه
+      const tk = await C('tickets').findOne({ _id: checkId(input.ticketId, 'ticketId') }, { projection: { customerId: 1 } });
+      if (tk?.customerId) customer = await C('customers').findOne({ _id: tk.customerId });
+    }
+    // خصم مستوى الزبون: الجهاز يرسل المستوى الذي طبّقه، ولا يُقبل أعلى من مستواه الحالي
+    if (input.tierId && customer) {
+      const L = loyaltyOf(settings);
+      const tier = L.enabled ? L.tiers.find((x) => x.id === input.tierId) : null;
+      if (!tier || tier.minSpent > (customer.totalSpent ?? 0)) throw bad('TIER_NOT_REACHED');
+      const d = tierDiscountOf(tier);
+      if (d) ticketDiscounts.push(d);
     }
     // الكوبون: خصم على الفاتورة كلها، يُتحقق منه هنا فيدخل الإجمالي المقارَن مع الجهاز
     let coupon = null;
@@ -759,17 +771,15 @@ export function createSales(ctx) {
     const L = loyaltyOf(settings);
     const tz = settings.tzOffsetMin ?? 180;
     const today = new Date(now().getTime() + tz * 60000).toISOString().slice(0, 10);
+    // «مشروب مجاني بالنقاط» فقط إذا حدده المقهى في إعدادات الولاء (الصنف وحجمه، ويُستبدل بسعره نقاطاً: 1 نقطة = 1 د.ع)
     let reward = null;
-    if (L.enabled) {
-      // الأصناف المتاحة للبيع وأسعارها (أصغر حجم)، وطلبه المعتاد أولاً
-      const items = await C('items').find({ forSale: { $ne: false }, active: { $ne: false } }).project({ name: 1 }).toArray();
-      const variants = await C('variants').find({ itemId: { $in: items.map((i) => i._id) }, active: { $ne: false } }).project({ itemId: 1, name: 1, price: 1 }).toArray();
-      const byItem = new Map(items.map((i) => [i._id, i.name]));
-      const priced = variants.filter((v) => v.price > 0).map((v) => ({ variantId: v._id, name: [byItem.get(v.itemId), v.name].filter(Boolean).join(' '), price: v.price }));
-      const usual = usualOrder(await C('receipts').find({ customerId: c._id, type: 'sale' }).sort({ createdAt: -1 }).limit(50).toArray());
-      const fav = usual.map((u) => priced.find((p) => p.variantId === u.variantId)).find(Boolean);
-      const target = fav ?? priced.filter((p) => p.price <= Math.max(c.points, 0)).sort((a, b) => b.price - a.price)[0] ?? priced.sort((a, b) => a.price - b.price)[0];
-      if (target) reward = c.points >= target.price ? { free: true, name: target.name, price: target.price } : { free: false, name: target.name, price: target.price, remaining: target.price - c.points };
+    if (L.enabled && L.reward) {
+      const v = await C('variants').findOne({ _id: L.reward.variantId, active: { $ne: false } });
+      const item = v && await C('items').findOne({ _id: v.itemId, active: { $ne: false } });
+      if (item && v.price > 0) {
+        const name = [item.name, v.name].filter(Boolean).join(' ');
+        reward = c.points >= v.price ? { free: true, name, price: v.price } : { free: false, name, price: v.price, remaining: v.price - c.points };
+      }
     }
     const tier = L.enabled ? tierOf(c.totalSpent ?? 0, L.tiers) : null;
     const next = L.enabled ? nextTier(c.totalSpent ?? 0, L.tiers) : null;
@@ -779,8 +789,8 @@ export function createSales(ctx) {
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
       shop: settings.name, name: c.name, loyalty: L.enabled,
-      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp } : null,
-      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp } : null,
+      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
+      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0 } : null,
       points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
       birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
         ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
