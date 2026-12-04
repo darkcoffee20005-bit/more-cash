@@ -296,19 +296,21 @@ const PAGES = {
   expenses(s, a) {
     const e = a.expenses;
     const presets = [['today', 'اليوم'], ['week', '7 أيام'], ['month', 'هذا الشهر'], ['lastmonth', 'الشهر الماضي']];
-    const head = `<div class="page-head"><h1>المصروفات</h1><button class="btn primary" data-action="exp-new">${icon('plus', 'sm')} مصروف</button></div>
+    const head = `<div class="page-head"><div><h1>المصروفات والربح</h1><p class="muted small" style="margin:2px 0 0">شكد بعت، وين راحت الفلوس، وشكد بقى ربح</p></div><button class="btn primary" data-action="exp-new">${icon('plus', 'sm')} مصروف</button></div>
       <div class="toolbar"><div class="seg">${presets.map(([k, l]) => `<button class="${a.expPreset === k ? 'on' : ''}" data-action="exp-preset" data-k="${k}">${l}</button>`).join('')}</div></div>`;
     if (!e) return `${head}<p class="muted">جارٍ التحميل…</p>`;
     const cats = Object.entries(e.byCategory).sort((x, y) => y[1] - x[1]);
     return `${head}${spendingPanel(a.spending)}
-      <div class="kpis"><div class="kpi lead"><span class="label">مجموع المصروفات</span><b>${money(e.total)}</b><span class="muted small">${e.rows.length} مصروف</span></div>
-        ${cats.slice(0, 3).map(([k, v]) => `<div class="kpi"><span class="label">${esc(EXPENSE_NAMES[k] ?? k)}</span><b>${money(v)}</b></div>`).join('')}</div>
-      <div class="table-wrap"><table><thead><tr><th>اليوم</th><th>البند</th><th>ملاحظة</th><th>بواسطة</th><th class="num">المبلغ</th><th></th></tr></thead>
-      <tbody>${e.rows.map((x) => `<tr><td class="small">${esc(x.day)}</td><td><b>${esc(x.categoryName)}</b>${x.fromDrawer ? ' <span class="pill">من الدرج</span>' : ''}</td>
-        <td class="small">${esc(x.note ?? '')}</td><td class="small">${esc(x.byName ?? '')}</td><td class="num">${money(x.amount)}</td>
-        <td>${x.ref ? `<a class="pill" href="#/admin/hr" title="يُلغى من الموارد البشرية">${x.ref === 'payroll' ? 'راتب' : 'سحب من الراتب'}</a>` : `<button class="icon-btn" data-action="exp-delete" data-id="${x.id}" aria-label="حذف">${icon('trash', 'sm')}</button>`}</td></tr>`).join('')
-        || '<tr><td colspan="6" class="muted">لا مصروفات في هذه الفترة</td></tr>'}</tbody></table></div>
-      <p class="muted small">المصروفات تُطرح من الربح الإجمالي في التقرير اليومي والتقارير ليظهر صافي الربح. المصروف المدفوع من الدرج يُسجَّل أيضاً كسحب من الوردية.</p>`;
+      <section class="card pad stack">
+        <div class="pf-head"><h2>سجل المصروفات</h2><span class="muted small">${e.rows.length} مصروف</span><b class="num pf-big">${money(e.total)}</b></div>
+        ${cats.length ? `<div class="row wrap pf-cats">${cats.map(([k, v]) => `<span class="chip">${esc(EXPENSE_NAMES[k] ?? k)} <b class="num">${money(v)}</b></span>`).join('')}</div>` : ''}
+        <div class="table-wrap"><table><thead><tr><th>اليوم</th><th>البند</th><th>ملاحظة</th><th>بواسطة</th><th class="num">المبلغ</th><th></th></tr></thead>
+        <tbody>${e.rows.map((x) => `<tr><td class="small">${esc(x.day)}</td><td><b>${esc(x.categoryName)}</b>${x.fromDrawer ? ' <span class="pill">من الدرج</span>' : ''}</td>
+          <td class="small">${esc(x.note ?? '')}</td><td class="small">${esc(x.byName ?? '')}</td><td class="num">${money(x.amount)}</td>
+          <td>${x.ref ? `<a class="pill" href="#/admin/hr" title="يُلغى من الموارد البشرية">${x.ref === 'payroll' ? 'راتب' : 'سحب من الراتب'}</a>` : `<button class="icon-btn" data-action="exp-delete" data-id="${x.id}" aria-label="حذف">${icon('trash', 'sm')}</button>`}</td></tr>`).join('')
+          || `<tr><td colspan="6" class="muted">لا مصروفات في هذه الفترة. <button class="btn sm" data-action="exp-new">${icon('plus', 'sm')} سجّل مصروف</button></td></tr>`}</tbody></table></div>
+        <p class="muted small" style="margin:0">المصروفات تنطرح من الربح الإجمالي بالتقارير حتى يطلع صافي الربح. المصروف المدفوع من الدرج ينسجل هم كسحب من الوردية.</p>
+      </section>`;
   },
 
   audit(s, a) {
@@ -616,28 +618,70 @@ function auditDetails(x) {
 const qty = (n, unit) => `${Number(n).toLocaleString('en-US')} ${esc(unit ?? '')}`;
 
 // ---------------------------------------------------------------- إلى أين ذهبت الفلوس: ملخص مرتبط بمصادره (بلا قيود مكررة)
+// الترتيب (2026-12-04، طلب المالك): أرقام سريعة ← السلسلة بأشرطة بألوان الحلقة + الحلقة ← خرج من المقهى ← سجل المصروفات
+const share = (v, base) => (base > 0 ? Math.round((v / base) * 100) : 0);
+function profitKpis(p) {
+  const loss = p.netProfit < 0;
+  const costs = p.operating + p.salaries + p.stockLoss;
+  return `<div class="kpis pf-kpis">
+    <div class="kpi"><span class="label">صافي المبيعات</span><b>${money(p.net)}</b><span class="muted small">بعد الخصومات والمرتجعات</span></div>
+    <div class="kpi"><span class="label">الربح الإجمالي</span><b>${money(p.profit)}</b><span class="muted small">${p.net > 0 ? `هامش ${share(p.profit, p.net)}% بعد كلفة المبيعات` : 'بعد كلفة المبيعات'}</span></div>
+    <div class="kpi"><span class="label">المصاريف والرواتب والنقص</span><b>${money(costs)}</b><span class="muted small">${p.net > 0 ? `${share(costs, p.net)}% من المبيعات` : '—'}</span></div>
+    <div class="kpi lead ${loss ? 'pf-loss' : ''}"><span class="label">${loss ? 'خسارة الفترة' : 'صافي الربح'}</span><b>${money(p.netProfit)}</b><span class="small" style="opacity:.8">${p.net > 0 ? (loss ? 'التكاليف أكثر من المبيعات' : `${share(p.netProfit, p.net)}% من كل مبيعات`) : 'ما أكو مبيعات بهالفترة'}</span></div>
+  </div>`;
+}
+/** سطر بالسلسلة: الاسم والمبلغ وشريط بطول حصته من صافي المبيعات وبلون الحلقة */
+function chainStep(label, value, { base, color = null, href = null, note = '', minus = false, kind = '' } = {}) {
+  const w = base > 0 ? Math.min(100, Math.max(value > 0 ? 1.5 : 0, (Math.abs(value) / base) * 100)) : 0;
+  return `<li class="pf-step ${kind}">
+    <span class="pf-label">${color ? `<i style="background:${color}"></i>` : ''}${href ? `<a href="${href}">${label}</a>` : label}${note ? `<small>${note}</small>` : ''}</span>
+    <b class="num ${minus && value ? 'pf-minus' : ''} ${kind === 'total' && value < 0 ? 'pf-minus' : ''}">${minus && value ? '− ' : ''}${money(value)}</b>
+    ${color || kind ? `<span class="pf-bar"><span style="width:${w.toFixed(1)}%;background:${color ?? 'var(--ink-2)'}"></span></span>` : ''}
+  </li>`;
+}
 function spendingPanel(sp) {
   if (!sp) return '';
-  const line = (label, value, { href = null, note = '', neg = false } = {}) => `<div class="r-line"><span>${href ? `<a href="${href}">${label}</a>` : label}${note ? ` <span class="muted small">${note}</span>` : ''}</span>
-    <span class="num" style="${neg && value ? 'color:var(--bad)' : ''}">${neg && value ? '− ' : ''}${money(value)}</span></div>`;
+  const p = sp.profit;
   const c = sp.cash;
-  return `<div class="grid-2" style="align-items:start">
-    <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من المبيعات للربح الصافي</h2><b class="num" style="color:${sp.profit.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sp.profit.netProfit)}</b></div>
-      ${profitRing(sp.profit)}
-      ${line('صافي المبيعات', sp.profit.net, { href: '#/admin/reports', note: 'بعد الخصومات والمرتجعات' })}
-      ${line('كلفة المبيعات', sp.profit.cogs, { neg: true, note: 'كلفة المكونات والأصناف اللي انباعت' })}
-      ${sp.profit.taxIncluded ? line('الضريبة المشمولة بالأسعار', sp.profit.taxIncluded, { neg: true }) : ''}
-      <div class="r-line sub"><b>الربح الإجمالي</b><b class="num">${money(sp.profit.profit)}</b></div>
-      ${line('مصروفات التشغيل', sp.profit.operating, { neg: true })}
-      ${line('الرواتب', sp.profit.salaries, { href: '#/admin/hr', neg: true })}
-      ${line('نقص المخزون', sp.costs.stockLoss, { href: '#/admin/inventory', neg: true, note: 'هدر وفروقات جرد بتكلفتها' })}
-      <div class="r-line total"><b>صافي الربح</b><b class="num" style="color:${sp.profit.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(sp.profit.netProfit)}</b></div>
-      ${costIssueNote(sp.costs.issues)}${noCostNote(sp.costs.noCost)}
-      <p class="muted small" style="margin:0">ومن غير نقد: خصومات للزبائن ${money(sp.costs.discounts)} (مطروحة من المبيعات)، هدر الطلبات الملغاة ${money(sp.costs.waste)} (ضمن التكلفة)، حوافز مسجّلة ${money(sp.hr.bonuses)} وغرامات ${money(sp.hr.fines)} (تدخل الرواتب عند الصرف). المشتريات لا تُطرح من الربح مرة ثانية: الربح يحسب تكلفة المكونات التي بيعت فعلاً.</p></section>
-    <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">خرج من المقهى</h2><b class="num">${money(c.total)}</b></div>
-      ${line('مصروفات التشغيل', c.operating, { note: Object.entries(c.byCategory).map(([k, v]) => `${EXPENSE_NAMES[k] ?? k} ${money(v)}`).join('، ') })}
-      ${line('الرواتب', c.salaries, { href: '#/admin/hr', note: `تشمل الحوافز ناقص الغرامات${c.advances ? `، ومنها سحوبات خلال الشهر ${money(c.advances)}` : ''}` })}
-      ${line('مشتريات المخزون', c.purchases, { href: '#/admin/inventory', note: [c.purchasesFromDrawer ? `منها ${money(c.purchasesFromDrawer)} من الدرج` : 'من الاستلام وتصحيحاته', c.purchasesNoCost ? `و${c.purchasesNoCost} استلام بلا سعر` : ''].filter(Boolean).join(' · ') })}</section></div>`;
+  const base = p.net;
+  const col = Object.fromEntries(RING.map(([k, , color]) => [k, color]));
+  const step = (label, v, o = {}) => (v || o.always ? chainStep(label, v, { base, ...o }) : '');
+  const cashRows = [
+    ['مصروفات التشغيل', c.operating, null, Object.entries(c.byCategory).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${EXPENSE_NAMES[k] ?? k} ${money(v)}`).join('، ')],
+    ['الرواتب', c.salaries, '#/admin/hr', `تشمل الحوافز ناقص الغرامات${c.advances ? `، ومنها سحوبات خلال الشهر ${money(c.advances)}` : ''}`],
+    ['مشتريات المخزون', c.purchases, '#/admin/inventory', [c.purchasesFromDrawer ? `منها ${money(c.purchasesFromDrawer)} من الدرج` : 'من الاستلام وتصحيحاته', c.purchasesNoCost ? `و${c.purchasesNoCost} استلام بلا سعر` : ''].filter(Boolean).join(' · ')],
+  ];
+  return `${profitKpis(p)}
+    ${costIssueNote(sp.costs.issues)}${noCostNote(sp.costs.noCost)}
+    <div class="pf-grid">
+      <section class="card pad stack pf-chain-card">
+        <div class="pf-head"><h2>من المبيعات للربح الصافي</h2><span class="muted small">كل شريط = حصته من صافي المبيعات</span></div>
+        <ol class="pf-chain">
+          ${chainStep('صافي المبيعات', p.net, { base, href: '#/admin/reports', note: 'بعد الخصومات والمرتجعات', kind: 'start' })}
+          ${step('كلفة المبيعات', p.cogs, { color: col.cogs, minus: true, note: 'المكونات والأصناف اللي انباعت فعلاً', always: true })}
+          ${step('الضريبة المشمولة بالأسعار', p.taxIncluded, { color: col.taxIncluded, minus: true })}
+          ${chainStep('الربح الإجمالي', p.profit, { base, kind: 'sub' })}
+          ${step('مصروفات التشغيل', p.operating, { color: col.operating, minus: true })}
+          ${step('الرواتب', p.salaries, { color: col.salaries, minus: true, href: '#/admin/hr' })}
+          ${step('نقص المخزون', p.stockLoss, { color: col.stockLoss, minus: true, href: '#/admin/inventory', note: 'هدر وفروقات جرد بتكلفتها' })}
+          ${chainStep('صافي الربح', p.netProfit, { base, color: p.netProfit >= 0 ? col.keep : 'var(--bad)', kind: 'total' })}
+        </ol>
+        ${!p.operating && !p.salaries && !p.stockLoss ? '<p class="muted small" style="margin:0">ما انسجلت مصروفات ولا رواتب ولا نقص مخزون بهالفترة.</p>' : ''}
+        <details class="pf-how"><summary>شلون انحسبت؟</summary>
+          <p>من غير نقد: خصومات للزبائن ${money(sp.costs.discounts)} (مطروحة من المبيعات)، هدر الطلبات الملغاة ${money(sp.costs.waste)} (ضمن الكلفة)، حوافز مسجّلة ${money(sp.hr.bonuses)} وغرامات ${money(sp.hr.fines)} (تدخل الرواتب عند الصرف).</p>
+          <p>المشتريات ما تنطرح من الربح مرة ثانية: الربح يحسب كلفة المكونات اللي انباعت فعلاً، والمشتريات تبين بـ«خرج من المقهى».</p></details>
+      </section>
+      <section class="card pad stack pf-ring-card">
+        <div class="pf-head"><h2>وين راحت فلوس المبيعات؟</h2></div>
+        ${profitRing(p) || '<p class="muted">الحلقة تطلع أول ما تصير مبيعات بهالفترة.</p>'}
+      </section>
+    </div>
+    <section class="card pad stack">
+      <div class="pf-head"><h2>خرج من المقهى</h2><b class="num pf-big">${money(c.total)}</b></div>
+      <p class="muted small" style="margin:0">النقد اللي طلع فعلاً بهالفترة، حتى المشتريات اللي بعدها بالمخزون.</p>
+      ${c.total ? `<div class="pf-stack" role="img" aria-label="توزيع النقد الخارج">${cashRows.filter(([, v]) => v > 0).map(([l, v], i) => `<span style="width:${((v / c.total) * 100).toFixed(1)}%;background:var(--ring-${[2, 3, 1][cashRows.findIndex((r) => r[0] === l)]})" title="${l}: ${money(v)}"></span>`).join('')}</div>` : ''}
+      <ul class="pf-cash">${cashRows.map(([l, v, href, note], i) => (!v && c.total ? '' : `<li><i style="background:var(--ring-${[2, 3, 1][i]})"></i><span>${href ? `<a href="${href}">${l}</a>` : l}${note && v ? `<small>${note}</small>` : ''}</span><b class="num">${money(v)}</b><span class="muted small num">${c.total ? `${share(v, c.total)}%` : ''}</span></li>`)).join('')}</ul>
+    </section>`;
 }
 
 /**
