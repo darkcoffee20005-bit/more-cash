@@ -8,6 +8,7 @@ import { mark, shopLogo } from '../brand.js';
 import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
 import { loyaltyCard } from '../card.js';
 import { itemEmoji } from '../emoji.js';
+import { itemArt } from '../item-art.js';
 import { busy, on, render, state, toast } from '../ui.js';
 
 const G = () => state.qrg ?? (state.qrg = { token: null, info: undefined, menu: undefined, error: null, cat: null, cart: [], sheet: null, review: false, orders: [], images: {}, clientId: null });
@@ -117,7 +118,7 @@ function rememberMe(name, phone) { try { localStorage.setItem(ME_KEY, JSON.strin
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
-const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : null; };
+const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : itemArt(item); };
 
 const STATUS = { cancelled: ['ألغيت هذا الطلب', 'bad', 'x'], pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 // الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم

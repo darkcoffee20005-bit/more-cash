@@ -11,6 +11,7 @@ import { rememberSession } from '../offline.js';
 import { imageSrc, putImage, resizeImage, resizeLogo, syncImages } from '../images.js';
 import { shopLogo } from '../brand.js';
 import { EMOJIS, guessEmoji } from '../emoji.js';
+import { itemArt } from '../item-art.js';
 import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
@@ -1549,16 +1550,18 @@ function mediaMode(it) {
 function itemMediaPicker(it, cats) {
   const mode = mediaMode(it);
   const catName = cats.find((c) => c.id === it.categoryId)?.name ?? '';
-  const img = mode === 'image' ? (it.newImage?.src ?? (it.removeImage ? null : imageSrc(it))) : null;
+  const own = mode === 'image' ? (it.newImage?.src ?? (it.removeImage ? null : imageSrc(it))) : null;
+  // بلا صورة مرفوعة: الصورة الافتراضية حسب الاسم (إن وُجدت) وإلا إيموجي
+  const img = own ?? (mode === 'image' ? itemArt({ name: it.name }) : null);
   const emoji = mode === 'emoji' && it.emoji ? it.emoji : guessEmoji(it.name, catName);
   const preview = `<div class="tile c-${it.color} item-preview">${img ? `<img class="t-media" src="${img}" alt="">` : `<span class="t-media t-emoji" aria-hidden="true">${esc(emoji)}</span>`}
     <span class="t-info"><span class="t-name">${esc(it.name || 'اسم الصنف')}</span><span class="t-price num">${money(parseAmount(String(it.variants[0]?.price ?? '')) ?? 0)}</span></span></div>`;
   const tab = (k, l) => `<button type="button" class="${mode === k ? 'on' : ''}" data-action="it-media" data-v="${k}">${l}</button>`;
   let body = '';
   if (mode === 'image') {
-    body = `<div class="row wrap"><label class="btn sm"><input type="file" accept="image/*" hidden data-change="it-image" id="it-image">${icon('camera', 'sm')} ${img ? 'تغيير الصورة' : 'رفع صورة'}</label>
-      ${img ? `<button type="button" class="btn sm ghost danger" data-action="it-image-remove">${icon('trash', 'sm')} حذف</button>` : ''}</div>
-      <span class="muted small">${img ? 'تُقصّ مربعاً وتُصغّر تلقائياً' : 'بلا صورة يظهر إيموجي يُختار تلقائياً حسب اسم الصنف'}</span>`;
+    body = `<div class="row wrap"><label class="btn sm"><input type="file" accept="image/*" hidden data-change="it-image" id="it-image">${icon('camera', 'sm')} ${own ? 'تغيير الصورة' : 'رفع صورة'}</label>
+      ${own ? `<button type="button" class="btn sm ghost danger" data-action="it-image-remove">${icon('trash', 'sm')} حذف</button>` : ''}</div>
+      <span class="muted small">${own ? 'تُقصّ مربعاً وتُصغّر تلقائياً' : img ? 'صورة جاهزة حسب اسم الصنف — ارفع صورتك لتغييرها' : 'بلا صورة يظهر إيموجي يُختار تلقائياً حسب اسم الصنف'}</span>`;
   } else {
     body = `<div class="emoji-pick">${EMOJIS.map((e) => `<button type="button" class="${e === emoji ? 'on' : ''}" data-action="it-emoji" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`;
   }

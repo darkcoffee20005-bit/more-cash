@@ -12,6 +12,7 @@ import { kitchenHtml, printHtml, printReceipt } from './receipts.js';
 const printKitchen = (r) => { if (r.lines.some((l) => l.qty > (l.sentQty ?? 0))) printHtml(kitchenHtml(r), 'تذكرة المطبخ', state.settings?.receipt?.paper === '58' ? '58' : '80'); };
 import { imageSrc, syncImages } from '../images.js';
 import { itemEmoji } from '../emoji.js';
+import { itemArt } from '../item-art.js';
 import { floorLegend, floorMap, floorTables, hasFloor } from '../floor.js';
 import { discardFailed, failedSales, pendingSales, queueSale, rememberBootstrap, retryFailed, savedBootstrap } from '../offline.js';
 
@@ -257,7 +258,7 @@ function tile(item, catName) {
   const min = Math.min(...prices);
   const out = item.variants.every((v) => v.available !== null && v.available <= 0);
   const low = !out && item.variants.some((v) => v.available !== null && v.available > 0 && v.available <= 3);
-  const img = imageSrc(item);
+  const img = imageSrc(item) ?? itemArt(item);
   // بطاقة مربعة: صورة الصنف أو إيموجي على خلفية بلونه، والاسم والسعر فوقها بتدرّج داكن في الأسفل
   return `<button class="tile c-${item.color} ${out ? 'out' : ''} ${img ? 'has-img' : ''}" data-action="pos-item" data-id="${item.id}">
     ${img ? `<img class="t-media" src="${img}" alt="" loading="lazy">` : `<span class="t-media t-emoji" aria-hidden="true">${esc(itemEmoji(item, catName))}</span>`}
