@@ -2,6 +2,8 @@
 // الترتيب: صورة مرفوعة ← إيموجي اختاره المالك ← صورة افتراضية بالاسم ← إيموجي مُخمَّن.
 // النسخة التجريبية تضعها في globalThis.MORECASH_ITEM_ART كـ data: (ملف واحد بلا مجلد img).
 
+import { blobUrl } from './blob-url.js';
+
 export const ART_KEYS = ['cappuccino', 'latte', 'americano', 'espresso', 'flatwhite', 'mocha', 'turkish', 'icedlatte',
   'icedamericano', 'coldbrew', 'frappe', 'tea', 'matcha', 'hotchoc', 'croissant', 'cheesecake', 'choccake', 'cookie', 'water'];
 
@@ -37,7 +39,7 @@ export function artKey(name = '') {
 export function artUrl(key) {
   if (!key) return null;
   const embedded = globalThis.MORECASH_ITEM_ART;
-  if (embedded) return embedded[key] ?? null;
+  if (embedded) return embedded[key] ? blobUrl(`art:${key}`, 1, embedded[key]) : null;
   return `img/items/${key}.webp`;
 }
 

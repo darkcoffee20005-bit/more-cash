@@ -1,6 +1,7 @@
 // صور الأصناف: تُجلب مرة وتُحفظ على الجهاز، ولا يُعاد جلبها إلا إن تغيّر إصدار صورة (imageV) في القائمة.
 import { get } from './api.js';
 import { render, state } from './ui.js';
+import { blobUrl } from './blob-url.js';
 
 const key = () => `morecash.img.${state.shop?.id ?? 'demo'}`;
 
@@ -16,7 +17,7 @@ function save() {
 export function imageSrc(item) {
   load();
   const img = item?.imageV ? state.images[item.id] : null;
-  return img && img.v === item.imageV ? img.src : null;
+  return img && img.v === item.imageV ? blobUrl(`item:${item.id}`, img.v, img.src) : null;
 }
 
 export async function syncImages(items = []) {

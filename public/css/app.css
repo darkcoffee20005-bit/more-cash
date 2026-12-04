@@ -92,7 +92,7 @@ html, body { height: 100%; margin: 0; }
 /* ارتفاع الشاشة الفعلي على الآيباد/الآيفون (بدون المنطقة خلف شريط Safari) كي يبقى زر الدفع ظاهراً بلا تمرير */
 body { height: 100dvh; overflow: hidden; }
 body {
-  background: var(--bg-grad) fixed, var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  background: var(--bg-grad), var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
 }
 #app { height: 100%; overflow-y: auto; }

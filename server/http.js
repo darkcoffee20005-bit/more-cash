@@ -2,6 +2,8 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -14,6 +16,11 @@ const COOKIE = 'mc_session';
 const DEVICE_COOKIE = 'mc_device';
 const PLATFORM_COOKIE = 'mc_platform';
 const DEVICE_DAYS = 90;
+
+// أنواع نصية تُضغط (الصور webp/png مضغوطة أصلاً)
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
+// الملفات الثابتة بالذاكرة: تُقرأ وتُضغط مرة لكل نسخة (حجم + وقت تعديل)، ثم ETag يجعل إعادة الفتح 304 بلا جسم
+const STATIC_CACHE_MAX = 400;
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -56,7 +63,7 @@ async function readBody(req, limit = MAX_BODY) {
 /** معالجة طلب /api/* — مشتركة بين خادم Node ودالة Vercel */
 export async function handleApiRequest(app, req, res, { secureCookie = false, trustProxy = false, log = console } = {}) {
   const url = new URL(req.url, 'http://local');
-  const send = (status, type, body, headers = {}) => { res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, ...headers }); res.end(body); };
+  const send = (status, type, body, headers = {}) => { res.writeHead(status, { ...SECURITY_HEADERS, ...(secureCookie ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}), 'Content-Type': type, ...headers }); res.end(body); };
   try {
       // حماية CSRF: الطلبات المغيِّرة تتطلب ترويسة مخصصة (لا ترسلها النماذج العابرة للمواقع) و JSON
       if (req.method !== 'GET') {
@@ -94,31 +101,66 @@ export async function handleApiRequest(app, req, res, { secureCookie = false, tr
 }
 
 export function createHttpServer(app, { publicDir, sharedDir, secureCookie = false, trustProxy = false, log = console, health = null }) {
+  // خلف HTTPS (Render): المتصفح لا يفتح الموقع بعدها إلا مشفّراً
+  const hsts = secureCookie ? { 'Strict-Transport-Security': 'max-age=31536000' } : {};
   const roots = { '/shared/': resolve(sharedDir), '/': resolve(publicDir) };
 
-  async function serveStatic(res, urlPath) {
+  const files = new Map(); // المسار → {key, etag, raw, gz, br}
+
+  async function loadFile(file, s) {
+    const key = `${s.size}:${s.mtimeMs}`;
+    const hit = files.get(file);
+    if (hit && hit.key === key) return hit;
+    const raw = await readFile(file);
+    const entry = { key, raw, etag: `"${createHash('sha1').update(raw).digest('base64url').slice(0, 22)}"`, gz: null, br: null };
+    if (COMPRESSIBLE.has(extname(file)) && raw.length > 1024) {
+      entry.br = brotliCompressSync(raw, { params: { [zlib.BROTLI_PARAM_QUALITY]: 9, [zlib.BROTLI_PARAM_SIZE_HINT]: raw.length } });
+      entry.gz = gzipSync(raw, { level: 9 });
+    }
+    if (files.size >= STATIC_CACHE_MAX) files.delete(files.keys().next().value);
+    files.set(file, entry);
+    return entry;
+  }
+
+  async function serveStatic(req, res, urlPath) {
     const prefix = urlPath.startsWith('/shared/') ? '/shared/' : '/';
     const root = roots[prefix];
-    const rel = normalize(decodeURIComponent(urlPath.slice(prefix.length) || 'index.html'));
+    let rel;
+    try { rel = normalize(decodeURIComponent(urlPath.slice(prefix.length) || 'index.html')); } catch { return send(res, 400, 'text/plain; charset=utf-8', 'طلب غير صالح'); }
     const file = resolve(join(root, rel));
     if (file !== root && !file.startsWith(root + sep)) return send(res, 403, 'text/plain; charset=utf-8', 'ممنوع');
     try {
-      const s = await stat(file);
-      const target = s.isDirectory() ? join(file, 'index.html') : file;
-      const body = await readFile(target);
-      const type = TYPES[extname(target)] ?? 'application/octet-stream';
+      let target = file;
+      let s = await stat(target);
+      if (s.isDirectory()) { target = join(file, 'index.html'); s = await stat(target); }
+      const entry = await loadFile(target, s);
+      const ext = extname(target);
+      const type = TYPES[ext] ?? 'application/octet-stream';
       // النسخة التجريبية demo.html ملف واحد بسكربت مضمّن: يُسمح لها وحدها بـ unsafe-inline (كما في vercel.json)
       const demo = target.endsWith('demo.html') ? { 'Content-Security-Policy': SECURITY_HEADERS['Content-Security-Policy'].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'") } : {};
-      return send(res, 200, type, body, { 'Cache-Control': 'no-cache', ...demo });
+      // الصور تتغير نادراً: يوم كامل بلا سؤال. الباقي (html/js/css) يُسأل عنه كل مرة لكن الجواب 304 صغير إن لم يتغير
+      const cache = urlPath.startsWith('/img/') || ext === '.woff2' ? 'public, max-age=86400' : 'no-cache';
+      const headers = { 'Cache-Control': cache, ETag: entry.etag, Vary: 'Accept-Encoding', ...demo };
+      if (req.headers['if-none-match'] === entry.etag) {
+        res.writeHead(304, { ...SECURITY_HEADERS, ...hsts, ...headers });
+        return res.end();
+      }
+      const accept = String(req.headers['accept-encoding'] ?? '');
+      let body = entry.raw;
+      if (entry.br && /\bbr\b/.test(accept)) { body = entry.br; headers['Content-Encoding'] = 'br'; }
+      else if (entry.gz && /\bgzip\b/.test(accept)) { body = entry.gz; headers['Content-Encoding'] = 'gzip'; }
+      headers['Content-Length'] = body.length;
+      if (req.method === 'HEAD') { res.writeHead(200, { ...SECURITY_HEADERS, ...hsts, 'Content-Type': type, ...headers }); return res.end(); }
+      return send(res, 200, type, body, headers);
     } catch {
       // تطبيق صفحة واحدة: أي مسار غير موجود يعيد index.html
-      if (!extname(rel)) return serveStatic(res, '/index.html');
+      if (!extname(rel)) return serveStatic(req, res, '/index.html');
       return send(res, 404, 'text/plain; charset=utf-8', 'غير موجود');
     }
   }
 
   function send(res, status, type, body, headers = {}) {
-    res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, ...headers });
+    res.writeHead(status, { ...SECURITY_HEADERS, ...hsts, 'Content-Type': type, ...headers });
     res.end(body);
   }
 
@@ -133,7 +175,7 @@ export function createHttpServer(app, { publicDir, sharedDir, secureCookie = fal
       }
       if (!url.pathname.startsWith('/api/')) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain; charset=utf-8', '');
-        return await serveStatic(res, url.pathname);
+        return await serveStatic(req, res, url.pathname);
       }
       return await handleApiRequest(app, req, res, { secureCookie, trustProxy, log });
     } catch (e) {

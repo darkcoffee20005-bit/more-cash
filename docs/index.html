@@ -95,7 +95,7 @@ html, body { height: 100%; margin: 0; }
 /* ارتفاع الشاشة الفعلي على الآيباد/الآيفون (بدون المنطقة خلف شريط Safari) كي يبقى زر الدفع ظاهراً بلا تمرير */
 body { height: 100dvh; overflow: hidden; }
 body {
-  background: var(--bg-grad) fixed, var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  background: var(--bg-grad), var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
 }
 #app { height: 100%; overflow-y: auto; }
@@ -9271,11 +9271,41 @@ const isDark = () => (memo ?? (memo = userTheme())) === 'dark';
 return { userTheme, setUserTheme, applyTheme, isDark };
 })();
 
+// ---- public/js/blob-url.js
+const __m_public_js_blob_url_js = await (async () => {
+
+// الصور المحفوظة نصاً (data:…;base64) تُحوَّل مرة واحدة إلى رابط blob: قصير.
+// الشاشة تُرسم بـ innerHTML مع كل لمسة: بدون هذا يُعاد تحليل ميغابايتات من base64 (صور الأصناف والشعار)
+// في كل رسم، فيثقل البيع على الأجهزة الضعيفة. الرابط يبقى ما بقيت الصفحة، ويُحرَّر عند تغيّر الصورة.
+const urls = new Map(); // المفتاح → {v, url}
+
+function blobUrl(key, v, src) {
+  if (typeof src !== 'string' || !src.startsWith('data:') || typeof URL === 'undefined' || !URL.createObjectURL || typeof atob === 'undefined') return src;
+  const hit = urls.get(key);
+  if (hit && hit.v === v) return hit.url;
+  try {
+    const comma = src.indexOf(',');
+    const type = /^data:([^;,]+)/.exec(src)?.[1] ?? 'application/octet-stream';
+    const bin = atob(src.slice(comma + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    if (hit) URL.revokeObjectURL(hit.url);
+    urls.set(key, { v, url });
+    return url;
+  } catch { return src; }
+}
+
+return { blobUrl };
+})();
+
 // ---- public/js/brand.js
 const __m_public_js_brand_js = await (async () => {
-
+const { blobUrl } = __m_public_js_blob_url_js;
 // علامة مور كاش (2026-12): حرف الميم بالخط الكوفي المربع + نقطة بيضاء كعملة.
 // مربع بترولي #0b4a4a، ميم ليموني #b4c83d، والنقطة بيضاء. على الخلفيات البترولية تُقلب الألوان (--mark-tile/--mark-letter في app.css).
+
+
 const MEEM = 'M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z';
 
 function mark(cls = 'mark') {
@@ -9286,7 +9316,8 @@ const wordmark = (href = '#/') => `<a class="wordmark" href="${href}" aria-label
 
 /** شعار المقهى (إن رفعه المالك من الإعدادات): صورة data: موثّقة من الخادم، وإلا fallback (شعار مور كاش مثلاً أو لا شيء) */
 function shopLogo(src, cls = 'shop-logo', fallback = '') {
-  return typeof src === 'string' && src.startsWith('data:image/') ? `<img class="${cls}" src="${src.replace(/"/g, '')}" alt="">` : fallback;
+  if (typeof src !== 'string' || !src.startsWith('data:image/')) return fallback;
+  return `<img class="${cls}" src="${blobUrl('logo', `${src.length}:${src.slice(-48)}`, src).replace(/"/g, '')}" alt="">`;
 }
 
 return { mark, wordmark, shopLogo };
@@ -10077,7 +10108,9 @@ return { routes, modals, enter, receiptHtml, invoiceHtml, kitchenHtml, printRece
 const __m_public_js_images_js = await (async () => {
 const { get } = __m_public_js_api_js;
 const { render, state } = __m_public_js_ui_js;
+const { blobUrl } = __m_public_js_blob_url_js;
 // صور الأصناف: تُجلب مرة وتُحفظ على الجهاز، ولا يُعاد جلبها إلا إن تغيّر إصدار صورة (imageV) في القائمة.
+
 
 
 
@@ -10095,7 +10128,7 @@ function save() {
 function imageSrc(item) {
   load();
   const img = item?.imageV ? state.images[item.id] : null;
-  return img && img.v === item.imageV ? img.src : null;
+  return img && img.v === item.imageV ? blobUrl(`item:${item.id}`, img.v, img.src) : null;
 }
 
 async function syncImages(items = []) {
@@ -10193,10 +10226,12 @@ return { EMOJIS, guessEmoji, itemEmoji };
 
 // ---- public/js/item-art.js
 const __m_public_js_item_art_js = await (async () => {
-
+const { blobUrl } = __m_public_js_blob_url_js;
 // صور الأصناف الافتراضية (2026-12، اختيار المالك): رسوم جاهزة على خلفية بترولية حسب اسم الصنف.
 // الترتيب: صورة مرفوعة ← إيموجي اختاره المالك ← صورة افتراضية بالاسم ← إيموجي مُخمَّن.
 // النسخة التجريبية تضعها في globalThis.MORECASH_ITEM_ART كـ data: (ملف واحد بلا مجلد img).
+
+
 
 const ART_KEYS = ['cappuccino', 'latte', 'americano', 'espresso', 'flatwhite', 'mocha', 'turkish', 'icedlatte',
   'icedamericano', 'coldbrew', 'frappe', 'tea', 'matcha', 'hotchoc', 'croissant', 'cheesecake', 'choccake', 'cookie', 'water'];
@@ -10233,7 +10268,7 @@ function artKey(name = '') {
 function artUrl(key) {
   if (!key) return null;
   const embedded = globalThis.MORECASH_ITEM_ART;
-  if (embedded) return embedded[key] ?? null;
+  if (embedded) return embedded[key] ? blobUrl(`art:${key}`, 1, embedded[key]) : null;
   return `img/items/${key}.webp`;
 }
 
@@ -15759,10 +15794,12 @@ const { mark, shopLogo } = __m_public_js_brand_js;
 const { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } = __m_public_js_notify_js;
 const { loyaltyCard } = __m_public_js_card_js;
 const { itemEmoji } = __m_public_js_emoji_js;
+const { blobUrl } = __m_public_js_blob_url_js;
 const { itemArt } = __m_public_js_item_art_js;
 const { busy, on, render, state, toast } = __m_public_js_ui_js;
 // صفحة الزبون «اطلب من الطاولة» (#/q/<رمز الطاولة>): القائمة، اختيار الحجم والإضافات، السلة، الإرسال، وحالة الطلب.
 // بلا حساب: معرّف عشوائي للجهاز في التخزين المحلي (يستخدمه الكاشير للحظر). الخادم يسعّر ويتحقق من شبكة المقهى.
+
 
 
 
@@ -15881,7 +15918,7 @@ function rememberMe(name, phone) { try { localStorage.setItem(ME_KEY, JSON.strin
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
-const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? im.src : itemArt(item); };
+const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? blobUrl(`item:${item.id}`, im.v, im.src) : itemArt(item); };
 
 const STATUS = { cancelled: ['ألغيت هذا الطلب', 'bad', 'x'], pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 // الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم
@@ -16288,11 +16325,13 @@ return { enterPager, pagerView };
 
 // ---- public/js/views/cardpage.js
 const __m_public_js_views_cardpage_js = await (async () => {
+const { esc } = __m_shared_format_js;
 const { get } = __m_public_js_api_js;
 const { mark } = __m_public_js_brand_js;
 const { render, state } = __m_public_js_ui_js;
 const { loyaltyCard } = __m_public_js_card_js;
 // رابط «بطاقتي» (#/c/<رمز>): يرسله المقهى للزبون بواتساب، يفتح بطاقة ولائه في أي وقت ومن أي شبكة.
+
 
 
 
@@ -16311,7 +16350,7 @@ function cardView() {
   const c = C();
   if (c.error) return `<div class="pg"><div class="pg-card">${mark()}<h1>${c.error === 'CARD_NOT_FOUND' ? 'الرابط غير صحيح' : 'ما كدرنا نوصل'}</h1><p class="pg-sub">${c.error === 'CARD_NOT_FOUND' ? 'اطلب رابطاً جديداً من المقهى.' : 'تأكد من الإنترنت وحاول مرة ثانية.'}</p></div></div>`;
   if (c.card === undefined) return '<div class="pg"><div class="pg-card"><p class="pg-sub">جارٍ التحميل…</p></div></div>';
-  const body = loyaltyCard(c.card) || `<div class="pg-card"><h1>${c.card.name}</h1><p class="pg-sub">ما عندك نقاط أو رصيد بعد. اطلب من المقهى وتبدي تجمع.</p></div>`;
+  const body = loyaltyCard(c.card) || `<div class="pg-card"><h1>${esc(c.card.name ?? '')}</h1><p class="pg-sub">ما عندك نقاط أو رصيد بعد. اطلب من المقهى وتبدي تجمع.</p></div>`;
   return `<div class="pg"><div class="cp-wrap">${body}<p class="pg-foot">${mark()} مور كاش</p></div></div>`;
 }
 
