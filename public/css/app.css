@@ -1750,3 +1750,38 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .cost-alert > b { color: var(--bad); display: flex; align-items: center; gap: 6px; }
 .cost-alert ul { margin: 0; padding-inline-start: 18px; }
 .cost-alert .btn { align-self: flex-start; }
+
+/* ================================================================ الموقع بالوضع الليلي (الافتراضي، قرار المالك 2026-12-04) */
+:root[data-theme="dark"] .st {
+  --st-bg: #0b1614; --st-bg-2: #0f1e1b; --st-card: #13241f; --st-line: #24382f; --st-ink: #e7efec; --st-soft: #a6b8b1;
+  --st-brand: #1d6a64; --st-brand-2: #247a73; --st-olive: #c4d55a; --st-lime: #b4c83d; --st-gold: #e0b95a;
+  background-image: radial-gradient(1200px 600px at 85% -10%, rgb(180 200 61 / 10%), transparent 60%), radial-gradient(900px 500px at 0% 8%, rgb(29 106 100 / 18%), transparent 60%);
+}
+:root[data-theme="dark"] .st-btn.dark { background: var(--st-lime); color: #0a2c27; box-shadow: 0 10px 24px rgb(180 200 61 / 14%); }
+:root[data-theme="dark"] .st-btn.dark:hover { background: #c6d958; box-shadow: 0 16px 30px rgb(180 200 61 / 20%); }
+:root[data-theme="dark"] .st-btn.light { background: var(--st-card); box-shadow: none; }
+:root[data-theme="dark"] .st-btn.light:hover { border-color: #3a5048; }
+:root[data-theme="dark"] .st-btn.light svg { color: #3ad27a; }
+:root[data-theme="dark"] .st-btn.ghost:hover, :root[data-theme="dark"] .st-links button:hover { background: rgb(255 255 255 / 6%); }
+:root[data-theme="dark"] .st-nav { background: rgb(11 22 20 / 80%); border-bottom-color: rgb(36 56 47 / 80%); }
+:root[data-theme="dark"] .st-burger, :root[data-theme="dark"] .st-pill, :root[data-theme="dark"] .st-tabs,
+:root[data-theme="dark"] .st-seg, :root[data-theme="dark"] .st-bill, :root[data-theme="dark"] .st-plan.main, :root[data-theme="dark"] .st-book-card { background: var(--st-card); }
+:root[data-theme="dark"] .st-pill { box-shadow: none; }
+:root[data-theme="dark"] .st-hero h1 em { background-image: linear-gradient(120deg, #7fd1c6 10%, #c4d55a 90%); }
+:root[data-theme="dark"] .st-device { background: #050d0c; box-shadow: 0 40px 90px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 8%) inset; }
+:root[data-theme="dark"] .st-device img { background: #0b1614; }
+:root[data-theme="dark"] .st-chip { background: rgb(19 36 31 / 92%); box-shadow: 0 16px 34px rgb(0 0 0 / 35%); }
+:root[data-theme="dark"] .st-chip .ic { background: #3a2c12; color: #f0c26b; }
+:root[data-theme="dark"] .st-chip .ic.olive, :root[data-theme="dark"] .st-mod-ic, :root[data-theme="dark"] .st-more i { background: #283214; color: #cfdc79; border-color: #3a4a1c; }
+:root[data-theme="dark"] .st-logo-card.empty, :root[data-theme="dark"] .st-quote.empty { border-color: #2c4038; }
+:root[data-theme="dark"] .st-logo-card.empty b, :root[data-theme="dark"] .st-logo-card.empty small,
+:root[data-theme="dark"] .st-quote.empty blockquote, :root[data-theme="dark"] .st-quote.empty b, :root[data-theme="dark"] .st-quote.empty small, :root[data-theme="dark"] .st-copy { color: #7d8f88; }
+:root[data-theme="dark"] .st-quote.empty .av { background: #1d2f29; }
+:root[data-theme="dark"] .st-sec.alt { background: linear-gradient(180deg, transparent, var(--st-bg-2) 18%, var(--st-bg-2) 82%, transparent); }
+:root[data-theme="dark"] .st-pain span { background: #3a1d19; color: #f08a7c; }
+:root[data-theme="dark"] .st-mod:hover, :root[data-theme="dark"] .st-faq details[open] { border-color: #3a5048; box-shadow: 0 20px 40px rgb(0 0 0 / 30%); }
+:root[data-theme="dark"] .st-why .n { color: #2c4038; }
+:root[data-theme="dark"] .st-bill .save { background: #3a2f12; color: #e0b95a; }
+:root[data-theme="dark"] .st-plan.main { box-shadow: 0 30px 60px rgb(0 0 0 / 35%); border-color: var(--st-lime); }
+:root[data-theme="dark"] .st-solution, :root[data-theme="dark"] .st-final { box-shadow: 0 0 0 1px rgb(255 255 255 / 8%) inset; }
+:root[data-theme="dark"] .st-done > svg { background: #173a2a; color: #7fd49f; }

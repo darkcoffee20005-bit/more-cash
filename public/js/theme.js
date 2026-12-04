@@ -1,22 +1,22 @@
-// الوضع الليلي: اختيار الموظف على هذا الجهاز (localStorage)، والافتراضي فاتح.
-// الموقع وصفحات الزبون (طلب الطاولة #/q والبيجر #/p) فاتحة دائماً.
+// الوضع الليلي هو الافتراضي (قرار المالك 2026-12-04) للبرنامج والموقع، والموظف يقدر يرجع للنهاري من زر الشمس (localStorage).
+// صفحات الزبون (طلب الطاولة #/q والبيجر #/p وبطاقتي #/c) فاتحة دائماً: تنفتح على تلفون الزبون وبهوية المقهى.
 const KEY = 'mc_theme';
-const PUBLIC = new Set(['q', 'p', 'c', 'site', 'book']);
+const PUBLIC = new Set(['q', 'p', 'c']);
 
 export function userTheme() {
-  try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+  try { return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
 }
 
 export function setUserTheme(t) {
-  try { localStorage.setItem(KEY, t === 'dark' ? 'dark' : 'light'); } catch { /* التخزين ممنوع: يبقى لهذه الجلسة فقط */ }
+  try { localStorage.setItem(KEY, t === 'light' ? 'light' : 'dark'); } catch { /* التخزين ممنوع: يبقى لهذه الجلسة فقط */ }
   memo = t;
 }
 
 let memo = null;
-/** يُستدعى مع كل رسم: يطبّق الوضع حسب الصفحة (العامة فاتحة) */
-export function applyTheme(route, { publicPage = false } = {}) {
+/** يُستدعى مع كل رسم: يطبّق الوضع حسب الصفحة (صفحات الزبون فاتحة) */
+export function applyTheme(route) {
   if (typeof document === 'undefined') return;
-  const want = publicPage || PUBLIC.has(route) ? 'light' : memo ?? (memo = userTheme());
+  const want = PUBLIC.has(route) ? 'light' : memo ?? (memo = userTheme());
   const root = document.documentElement;
   if (want === 'dark') { if (root.dataset.theme !== 'dark') root.dataset.theme = 'dark'; } else if (root.dataset.theme) delete root.dataset.theme;
   const meta = document.querySelector('meta[name="theme-color"]');

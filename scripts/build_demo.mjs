@@ -87,7 +87,7 @@ ${jsAll}
 </script>`;
 } else {
   html = `<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="ar" dir="rtl" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مور كاش — نسخة تجريبية</title><link rel="icon" href="${icon}"><link rel="stylesheet" href="${fonts}"><style>
 ${css}
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">

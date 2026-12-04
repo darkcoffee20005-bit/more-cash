@@ -75,8 +75,8 @@ export async function navigate() {
 // ---------------------------------------------------------------- العرض
 export const views = {
   app(s) {
-    // الوضع الليلي لشاشات المقهى فقط؛ الموقع (جهاز بلا مقهى) وصفحات الزبون فاتحة
-    applyTheme(parseHash().route, { publicPage: !s.shop });
+    // الليلي افتراضي للبرنامج والموقع؛ صفحات الزبون فاتحة (theme.js)
+    applyTheme(parseHash().route);
     if (!s.ready) return '<div class="auth-panel" style="height:100%"><p class="muted">جارٍ التحميل…</p></div>';
     if (s.fatal) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
     if (parseHash().route === 'platform') return platform.platformView(s);
