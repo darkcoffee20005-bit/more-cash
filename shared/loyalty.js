@@ -63,3 +63,33 @@ export function nearBirthday(birthday, date, days = 3) {
   }
   return false;
 }
+
+// ---------------------------------------------------------------- بطاقة الأختام («كل 6 أكواب، السابع مجاناً»)
+// كل وحدة من صنف مؤهل (تصنيفات يختارها المقهى، أو كل الأصناف) = ختم. لما يكمل الزبون `need` ختم، الكاشير يطبّق
+// «الكوب المجاني» = خصم سعر وحدة واحدة من أرخص سطر مؤهل بالفاتورة (نفس الاختيار بالجهاز والخادم)، والوحدة المجانية لا تُختم.
+export const STAMP_LIMITS = { min: 2, max: 20, def: 6 };
+
+export function stampsOf(settings) {
+  const s = settings?.loyalty?.stamps ?? {};
+  const need = Number.isSafeInteger(s.need) && s.need >= STAMP_LIMITS.min && s.need <= STAMP_LIMITS.max ? s.need : STAMP_LIMITS.def;
+  return { enabled: !!s.enabled, need, categoryIds: Array.isArray(s.categoryIds) ? s.categoryIds : [], label: s.label || 'كوب' };
+}
+
+export const stampEligible = (cfg, categoryId) => !cfg.categoryIds.length || cfg.categoryIds.includes(categoryId);
+
+/** سطر الكوب المجاني: أرخص سطر مؤهل بسعر > 0 (الأول عند التساوي)، أو -1. lines = [{categoryId, unitPrice, qty}] */
+export function stampFreeLine(lines, cfg) {
+  let best = -1;
+  lines.forEach((l, i) => {
+    if (l.unitPrice > 0 && stampEligible(cfg, l.categoryId) && (best < 0 || l.unitPrice < lines[best].unitPrice)) best = i;
+  });
+  return best;
+}
+
+/** الأختام المكتسبة من فاتورة: الوحدات المؤهلة ناقص الوحدة المجانية إن استُبدلت */
+export function stampsEarned(lines, cfg, redeemed = false) {
+  const units = lines.reduce((a, l) => a + (stampEligible(cfg, l.categoryId) ? l.qty : 0), 0);
+  return Math.max(0, units - (redeemed ? 1 : 0));
+}
+
+export const stampDiscount = (unitPrice, cfg) => ({ id: 'stamp', name: `${cfg?.label ?? 'كوب'} مجاني · بطاقة الأختام`, type: 'amount', value: unitPrice });

@@ -146,7 +146,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
 
   /** نسخة احتياطية كاملة لمقهى (وفروعه) بصيغة JSON، بلا أسرار: لا كلمات مرور ولا رموز ولا جلسات */
   const BACKUP = ['settings', 'employees', 'categories', 'items', 'variants', 'modifiers', 'discounts', 'customers', 'receipts', 'shifts', 'tickets', 'stock_moves',
-    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters', 'coupons', 'coupon_uses', 'wallet_moves', 'advisor_messages', 'advisor_notes'];
+    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'stamp_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters', 'coupons', 'coupon_uses', 'wallet_moves', 'advisor_messages', 'advisor_notes'];
   async function backup(tenantId, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });

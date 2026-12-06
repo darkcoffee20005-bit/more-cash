@@ -42,6 +42,7 @@ export async function ensureIndexes(db) {
     ix('stock_moves', t({ variantId: 1, at: -1 }), { name: 'by_variant' }),
     ix('stock_moves', t({ at: -1 }), { name: 'by_date' }),
     ix('point_moves', t({ key: 1 }), { unique: true, name: 'uniq_key' }),
+    ix('stamp_moves', t({ key: 1 }), { unique: true, name: 'uniq_key' }),
     ix('wallet_moves', t({ key: 1 }), { unique: true, name: 'uniq_key' }),
     ix('wallet_moves', t({ customerId: 1, at: -1 }), { name: 'by_customer' }),
     ix('coupons', t({ code: 1 }), { unique: true, name: 'uniq_code' }),

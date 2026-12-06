@@ -944,8 +944,9 @@ export const modals = {
       <div class="grid-2">${field('الراتب الشهري (د.ع)', `<input name="salary" id="em-salary" inputmode="numeric" value="${esc(e.salary ?? '')}" placeholder="اختياري">`, 'يظهر للمالك وللموظف نفسه فقط')}
         ${field('الإجازة السنوية المدفوعة (أيام)', `<input name="annualLeave" id="em-leave" inputmode="numeric" value="${esc(e.annualLeave ?? 14)}">`)}</div>
       ${field(e.id ? 'رمز جديد (اتركه فارغاً للإبقاء)' : 'رمز الدخول', `<input name="pin" id="em-pin" inputmode="numeric" pattern="[0-9٠-٩۰-۹]{4,6}" maxlength="6" type="password" ${e.id ? '' : 'required'} autocomplete="new-password">`, '4–6 أرقام، فريد لكل موظف')}
+      <label class="check"><input type="checkbox" name="selfPage" ${e.selfPage ? 'checked' : ''}> يشوف صفحة «سجلي» (حضوره، حوافزه وغراماته، إجازاته، راتبه)</label>
       ${e.id ? `<label class="check"><input type="checkbox" name="active" ${e.active ? 'checked' : ''}> فعال</label>` : ''}
-      <p class="muted small">المالك: كل شيء · المدير: كل شيء عدا الموظفين والإعدادات · الكاشير: البيع والوردية والعملاء · الباريستا: شاشة التحضير فقط.</p>
+      <p class="muted small">المالك: كل شيء · المدير: كل شيء عدا الموظفين والإعدادات والإيصالات · الكاشير: البيع والوردية والعملاء والإيصالات · الباريستا: شاشة التحضير فقط (بلا مبالغ). «سجلي» مفتوح دائماً للمالك والمدير.</p>
       <button class="btn primary" type="submit">حفظ</button></form>` });
   },
 
@@ -1607,7 +1608,7 @@ on({
   'employee-edit': (el) => openModal({ type: 'employee-form', doc: A().employees.find((x) => x.id === el.dataset.id) }),
   'employee-save': (_el, _e, d) => busy(async () => {
     const doc = state.modal.doc;
-    await post('/api/admin/employees', { id: doc?.id, name: d.name, role: d.role, phone: d.phone || null, pin: d.pin || undefined, active: doc ? d.active : true,
+    await post('/api/admin/employees', { id: doc?.id, name: d.name, role: d.role, phone: d.phone || null, pin: d.pin || undefined, active: doc ? d.active : true, selfPage: !!d.selfPage,
       salary: d.salary === '' ? undefined : num(d.salary, 'الراتب'), annualLeave: d.annualLeave === '' ? undefined : num(d.annualLeave, 'الإجازة') });
     state.modal = null; toast('حُفظ الموظف', 'ok'); await loadSection('employees');
   }),

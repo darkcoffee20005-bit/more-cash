@@ -32,9 +32,10 @@ const ALL = Object.keys(PERMISSIONS);
 
 export const ROLE_PERMISSIONS = Object.freeze({
   owner: ALL,
-  manager: ALL.filter((p) => p !== 'admin.employees' && p !== 'admin.settings'),
+  // الإيصالات وأرقامها للمالك والكاشير فقط (قرار المالك 2026-12-06)؛ المدير يرى التقارير لكن لا صفحة الإيصالات
+  manager: ALL.filter((p) => p !== 'admin.employees' && p !== 'admin.settings' && p !== 'receipts.view'),
   cashier: ['pos.sell', 'pos.tickets', 'pos.discount', 'pos.cancel', 'shift.manage', 'receipts.view', 'kds.use', 'customers.manage'],
-  barista: ['kds.use', 'receipts.view'],
+  barista: ['kds.use'],
 });
 
 export const can = (role, perm) => (ROLE_PERMISSIONS[role] ?? []).includes(perm);

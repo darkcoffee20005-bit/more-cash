@@ -140,6 +140,10 @@ test('الرواتب: تأخير وغياب وإضافي وإجازة بلا ر�
 
   // سجل الموظف: يرى قسيمته المصروفة، والسحب خُصم كاملاً
   rec = await ok('sara', 'GET', '/api/hr/record/me', null, { month: '2026-10' });
+  assert.equal(rec.locked, true, '«سجلي» مقفل حتى يفتحه المسؤول');
+  assert.equal(rec.payroll, undefined, 'لا راتب ولا حوافز قبل الفتح');
+  await ok('owner', 'POST', '/api/admin/employees', { id: sara.id, name: 'سارة', role: 'cashier', selfPage: true });
+  rec = await ok('sara', 'GET', '/api/hr/record/me', null, { month: '2026-10' });
   assert.equal(rec.payroll.paid, true);
   assert.equal(rec.payroll.net, 109000);
   assert.equal(rec.advances[0].remaining, 0);

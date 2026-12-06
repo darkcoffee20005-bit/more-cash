@@ -421,7 +421,10 @@ export function createHr(ctx) {
     return { ...m, present, pending, onLeaveToday, showPay, team };
   }
 
-  /** سجل الموظف: لنفسه، أو لمسؤول الموارد البشرية لأي موظف */
+  /** المالك ومن يدير الموارد البشرية يرون سجلهم دائماً؛ غيرهم إن فتحه المسؤول (employees.selfPage) */
+  const selfPageOpen = (emp) => emp.selfPage === true || can(emp.role, 'hr.manage');
+
+  /** سجل الموظف: لنفسه (إن فُتح له)، أو لمسؤول الموارد البشرية لأي موظف */
   async function record(actor, employeeId, { month } = {}) {
     if (!actor) throw new AppError(401, 'NOT_AUTHENTICATED');
     const id = employeeId === 'me' ? actor.id : checkId(employeeId);
@@ -430,6 +433,11 @@ export function createHr(ctx) {
     if (!emp) throw notFound();
     const t = await tz();
     const m = month && MONTH.test(month) ? month : localDate(now(), t).slice(0, 7);
+    // «سجلي» يفتحه المسؤول لكل موظف (قرار المالك 2026-12-06)؛ بدونه يرجع الحضور المفتوح فقط (لزر الحضور بالشريط العلوي)
+    if (id === actor.id && !selfPageOpen(emp)) {
+      const open = await ATT().findOne({ employeeId: id, open: true });
+      return { locked: true, month: m, employee: { id: emp._id, name: emp.name, role: emp.role }, clockedIn: open ? viewAtt(open) : null };
+    }
     const att = (await ATT().find({ employeeId: id, day: { $gte: `${m}-01`, $lte: lastDay(m) } }).toArray()).sort((a, b) => new Date(b.inAt) - new Date(a.inAt)).map(viewAtt);
     const adj = (await ADJ().find({ employeeId: id, day: { $gte: `${m}-01`, $lte: lastDay(m) } }).toArray()).sort((a, b) => b.day.localeCompare(a.day)).map(viewAdj);
     const leaves = (await LV().find({ employeeId: id }).toArray()).sort((a, b) => b.from.localeCompare(a.from)).slice(0, 30).map(viewLeave);
@@ -452,7 +460,8 @@ export function createHr(ctx) {
     }
     const self = id === actor.id;
     return {
-      employee: { id: emp._id, name: emp.name, role: emp.role, phone: emp.phone ?? null, active: emp.active, annualLeave: emp.annualLeave ?? 14 },
+      locked: false,
+      employee: { id: emp._id, name: emp.name, role: emp.role, phone: emp.phone ?? null, active: emp.active, annualLeave: emp.annualLeave ?? 14, selfPage: selfPageOpen(emp) },
       profile: profileView(emp, can(actor.role, 'admin.employees')),
       month: m, summary, attendance: att, adjustments: adj, leaves, awards, clockedIn: open ? viewAtt(open) : null,
       late: d?.info.late ?? [], absent: d?.info.absent ?? [], payroll, advances,

@@ -6,7 +6,7 @@ import { icon } from '../icons.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { printHtml } from './receipts.js';
 import { openCancel } from './cancel.js';
-import { loyaltyOf, tierOf } from '../../../shared/loyalty.js';
+import { STAMP_LIMITS, loyaltyOf, stampsOf, tierOf } from '../../../shared/loyalty.js';
 
 const PREP = { new: ['جديد', 'بدء التحضير'], preparing: ['قيد التحضير', 'جاهز'], ready: ['جاهز للتسليم', 'تم التسليم'] };
 const LATE_MIN = 8;
@@ -118,6 +118,7 @@ export const routes = {
     const v = s.view.customers ?? {};
     const L = loyaltyOf(s.settings);
     const loyalty = L.enabled;
+    const SC = stampsOf(s.settings);
     const tz = s.settings?.tzOffsetMin ?? 180;
     const away = v.mode === 'away';
     const bday = v.mode === 'bday';
@@ -136,15 +137,16 @@ export const routes = {
     return `<div class="page">
       <div class="page-head"><h1>العملاء</h1><button class="btn primary" data-action="customer-new">${icon('plus', 'sm')} عميل جديد</button></div>
       ${loyaltyCard(L)}
+      ${stampsCardAdmin(s)}
       <div class="toolbar"><div class="seg"><button class="${away || bday ? '' : 'on'}" data-action="customers-away" data-v="all">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="away">الغائبون (${L.awayDays} يوم+)</button><button class="${bday ? 'on' : ''}" data-action="customers-away" data-v="bday">أعياد الميلاد</button></div>
         ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
       ${bday ? `<p class="muted small" style="margin:0">أعياد ميلاد الأيام السبعة القادمة. هنّئهم بواتساب${loyalty && L.birthdayPoints ? `، وهديتهم ${L.birthdayPoints} نقطة تنضاف تلقائياً إذا زاروا خلال 3 أيام من عيد ميلادهم` : ''}.</p>` : ''}
       <div class="table-wrap"><table>
-        <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}${anyWallet ? '<th class="num">المحفظة</th>' : ''}<th>${bday ? 'عيد الميلاد' : 'آخر زيارة'}</th>${away || bday ? '<th></th>' : ''}</tr></thead>
+        <thead><tr><th>العميل</th><th>الهاتف</th><th class="num">الزيارات</th><th class="num">إجمالي الإنفاق</th>${loyalty ? '<th>المستوى</th><th class="num">النقاط</th>' : ''}${SC.enabled ? '<th class="num">الأختام</th>' : ''}${anyWallet ? '<th class="num">المحفظة</th>' : ''}<th>${bday ? 'عيد الميلاد' : 'آخر زيارة'}</th>${away || bday ? '<th></th>' : ''}</tr></thead>
         <tbody>${(v.list ?? []).map((c) => `<tr class="click" data-action="customer-edit" data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.source === 'qr' ? ' <span class="pill" title="سجّل من طلب بالتلفون">QR</span>' : ''}${c.note ? `<div class="muted small">${esc(c.note)}</div>` : ''}</td>
           <td dir="ltr" style="text-align:end">${esc(c.phone ?? '')}</td><td class="num">${c.visits}</td><td class="num">${money(c.totalSpent)}</td>
-          ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}${anyWallet ? `<td class="num">${c.wallet ? money(c.wallet) : '<span class="muted">—</span>'}</td>` : ''}
+          ${loyalty ? `<td>${tierPill(c)}</td><td class="num"><span class="pill olive">${c.points}</span></td>` : ''}${SC.enabled ? `<td class="num"><span class="pill ${(c.stamps ?? 0) >= SC.need ? 'ok' : ''}" title="${(c.stamps ?? 0) >= SC.need ? 'الكوب المجاني جاهز' : ''}">${c.stamps ?? 0}/${SC.need}</span></td>` : ''}${anyWallet ? `<td class="num">${c.wallet ? money(c.wallet) : '<span class="muted">—</span>'}</td>` : ''}
           <td class="muted small">${bday ? esc(c.birthday ?? '') : c.lastVisitAt ? `${dateTime(c.lastVisitAt, tz)}${away ? `<div>قبل ${days(c.lastVisitAt)} يوم</div>` : ''}` : '—'}</td>
           ${away || bday ? `<td>${wa(c) ? `<a class="btn sm" href="${wa(c)}" target="_blank" rel="noopener" data-stop>${icon('chat', 'sm')} واتساب</a>` : ''}</td>` : ''}</tr>`).join('')
           || `<tr><td colspan="6"><div class="empty">${icon('users')}<p>${v.list ? 'لا عملاء مطابقين' : 'جارٍ التحميل…'}</p></div></td></tr>`}</tbody>
@@ -229,6 +231,19 @@ export const modals = {
       ${field('الصنف', `<select name="reward" id="lo-reward"><option value="">بلا (لا يظهر للزبون)</option>${(s.catalog?.items ?? []).filter((it) => it.forSale !== false).flatMap((it) => it.variants.filter((v) => v.price > 0).map((v) => `<option value="${v.id}" ${L.reward?.variantId === v.id ? 'selected' : ''}>${esc(it.name)}${v.name ? ` ${esc(v.name)}` : ''} · ${money(v.price, { symbol: false })} نقطة</option>`)).join('')}</select>`, 'إذا اخترته، الزبون يشوف ببطاقته «باقي X نقطة وتاخذه مجاناً». يُستبدل بسعره نقاطاً عند الكاشير.')}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
   },
+  'stamps-form'(s) {
+    const SC = stampsOf(s.settings);
+    const cats = s.catalog?.categories ?? [];
+    return modalFrame({ title: 'بطاقة الأختام', sub: 'كل ما يشتري الزبون عدد معيّن، الجاي عليك مجاناً', cls: 'wide', body: `<form class="stack" data-form="stamps-save">
+      <label class="check"><input type="checkbox" name="enabled" id="sc-enabled" ${SC.enabled ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> تفعيل بطاقة الأختام ${lockTag('loyalty')}</label>
+      <div class="grid-2">
+        ${field('كم يشتري؟', `<input name="need" id="sc-need" inputmode="numeric" value="${SC.need}" maxlength="2">`, `من ${STAMP_LIMITS.min} إلى ${STAMP_LIMITS.max}. مثلاً 6 = يشتري 6 والسابع مجاناً`)}
+        ${field('شنو يجمع؟', `<input name="label" id="sc-label" maxlength="12" value="${esc(SC.label)}" placeholder="كوب">`, 'كوب، مشروب، قهوة… يظهر للزبون على بطاقته')}</div>
+      <div class="stack" style="gap:6px"><span class="label">الأصناف اللي تنحسب (اترك الكل فارغ = كل الأصناف)</span>
+        <div class="row wrap">${cats.map((c) => `<label class="check chip"><input type="checkbox" name="cat_${c.id}" ${SC.categoryIds.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('') || '<span class="muted small">لا تصنيفات</span>'}</div></div>
+      <p class="muted small" style="margin:0">كل وحدة من صنف مؤهل = ختم واحد للزبون المسجّل بالفاتورة. لما يكمّل، الكاشير يضغط «احسبه مجاناً» بنافذة العميل فينخصم سعر أرخص ${esc(SC.label)} مؤهل بالطلب. الزبون يشوف بطاقته بصفحة الطلب من الطاولة، وبالبيجر، وبرابط «بطاقتي». الاسترجاع يرجّع الأختام.</p>
+      <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ</button></form>` });
+  },
   'customer-form'(s) {
     const c = s.modal.customer ?? {};
     return modalFrame({ title: c.id ? c.name : 'عميل جديد', cls: 'wide', body: `<form class="stack" data-form="customer-save">
@@ -263,6 +278,16 @@ function loyaltyCard(L) {
   return `<div class="loy-card"><span class="loy-ic">${icon('star', 'sm')}</span><div class="loy-main"><b>برنامج النقاط مفعّل</b>
     <span>${L.rateBp / 100}% من كل فاتورة نقاطاً${L.welcomePoints ? ` · ${money(L.welcomePoints, { symbol: false })} نقطة ترحيب` : ''} · الغائب بعد ${L.awayDays} يوم</span>
     <div class="loy-tiers">${tiers.map((t) => `<span class="pill">${esc(t.name)}${t.minSpent ? ` · من ${money(t.minSpent)}` : ''}${t.bonusBp ? ` · نقاط +${t.bonusBp / 100}%` : ''}${t.discountBp ? ` · خصم ${t.discountBp / 100}%` : ''}</span>`).join('')}</div></div>${edit}</div>`;
+}
+
+/** بطاقة الأختام أعلى صفحة العملاء (بجانب النقاط) */
+function stampsCardAdmin(s) {
+  const SC = stampsOf(s.settings);
+  const edit = can('admin.settings') ? `<button class="btn sm" data-action="stamps-edit">${icon('gear', 'sm')} ${SC.enabled ? 'تعديل' : 'فعّلها'}</button>` : '';
+  const cats = SC.categoryIds.map((id) => s.catalog?.categories?.find((c) => c.id === id)?.name).filter(Boolean);
+  return `<div class="loy-card ${SC.enabled ? '' : 'off'}"><span class="loy-ic">${icon('cup', 'sm')}</span><div class="loy-main">
+    <b>بطاقة الأختام ${SC.enabled ? 'مفعّلة' : 'متوقفة'} ${lockTag('loyalty')}</b>
+    <span>${SC.enabled ? `كل ${SC.need} ${esc(SC.label)}، الـ${SC.need + 1} مجاناً · ${cats.length ? `من: ${esc(cats.join('، '))}` : 'كل الأصناف'}` : 'مثل كارت الكوفي الورقي بس على تلفون الزبون: يشتري 6 والسابع مجاناً.'}</span></div>${edit}</div>`;
 }
 
 // الخادم يرجع {ok:true} حين لا توجد وردية مفتوحة: لا تُعامل كوردية
@@ -375,6 +400,17 @@ on({
     loadCustomers().catch(() => {});
   }),
   'loyalty-edit': () => openModal({ type: 'loyalty-form' }),
+  'stamps-edit': () => openModal({ type: 'stamps-form' }),
+  'stamps-save': (_el, _e, d) => busy(async () => {
+    const cur = loyaltyOf(state.settings);
+    const need = wholeNum(d.need, 'العدد');
+    if (need < STAMP_LIMITS.min || need > STAMP_LIMITS.max) throw new Error(`العدد من ${STAMP_LIMITS.min} إلى ${STAMP_LIMITS.max}`);
+    const stamps = { enabled: isBasic() ? stampsOf(state.settings).enabled : !!d.enabled, need, label: String(d.label ?? '').trim() || 'كوب',
+      categoryIds: (state.catalog?.categories ?? []).filter((c) => d[`cat_${c.id}`]).map((c) => c.id) };
+    state.settings = await put('/api/admin/settings', { loyalty: { enabled: state.settings.loyalty?.enabled ?? false, rateBp: cur.rateBp, stamps } });
+    state.modal = null;
+    toast(stamps.enabled ? `فُعّلت بطاقة الأختام: كل ${need}، الـ${need + 1} مجاناً` : 'حُفظت بطاقة الأختام', 'ok');
+  }),
   'loyalty-save': (_el, _e, d) => busy(async () => {
     const cur = loyaltyOf(state.settings);
     const loyalty = {

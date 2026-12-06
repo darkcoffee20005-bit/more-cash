@@ -662,8 +662,8 @@ test('بيع بلا إنترنت يصل بعد إغلاق ورديته: يُنس
 
 test('الموارد البشرية: حضور وانصراف، تصحيح، حوافز وغرامات، إجازات برصيد، توزيع الحوافز حسب الساعات، وموظف الشهر', async () => {
   const { ok, call, tick } = await boot();
-  const sara = await ok('owner', 'POST', '/api/admin/employees', { name: 'سارة', role: 'cashier', pin: '2468', salary: 600000, annualLeave: 10 });
-  const ali = await ok('owner', 'POST', '/api/admin/employees', { name: 'علي', role: 'barista', pin: '1122' });
+  const sara = await ok('owner', 'POST', '/api/admin/employees', { name: 'سارة', role: 'cashier', pin: '2468', salary: 600000, annualLeave: 10, selfPage: true });
+  const ali = await ok('owner', 'POST', '/api/admin/employees', { name: 'علي', role: 'barista', pin: '1122', selfPage: true });
   await ok('owner', 'POST', '/api/admin/employees', { name: 'زينب', role: 'manager', pin: '2580' });
   await ok('sara', 'POST', '/api/auth/pin', { pin: '2468' });
   await ok('ali', 'POST', '/api/auth/pin', { pin: '1122' });

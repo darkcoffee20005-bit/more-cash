@@ -145,7 +145,7 @@ export const routes = {
     const r = s.view.me;
     return `<div class="page"><div class="page-head"><h1>سجلي</h1><span class="muted">${esc(s.employee?.name ?? '')} · ${ROLES[s.employee?.role] ?? ''}</span>
       <input type="month" id="me-month" value="${esc(r?.month ?? thisMonth())}" data-change="me-month" aria-label="الشهر"></div>
-      ${r ? recordView(r, { self: true }) : '<p class="muted">جارٍ التحميل…</p>'}</div>`;
+      ${!r ? '<p class="muted">جارٍ التحميل…</p>' : r.locked ? `<section class="card pad"><p>${icon('lock', 'sm')} صفحة «سجلي» يفتحها لك المدير من «الموظفين».</p></section>` : recordView(r, { self: true })}</div>`;
   },
 };
 

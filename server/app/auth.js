@@ -3,7 +3,7 @@ import { ROLES, permissionsOf } from '../../shared/perms.js';
 import { AppError, audit, bad, bool, conflict, getSettings, id as checkId, int, isDup, notFound, oneOf, out, requirePerm, str } from './core.js';
 import { normalizePin, pinLookup, randomToken, sha256, validPin } from './security.js';
 import { DEFAULT_SETTINGS, seedMenu } from './seed.js';
-import { loyaltyOf } from '../../shared/loyalty.js';
+import { loyaltyOf, STAMP_LIMITS } from '../../shared/loyalty.js';
 
 const SESSION_HOURS = 12;
 const MAX_FAILS = 5;
@@ -113,6 +113,8 @@ export function createAuth(ctx) {
     const phone = str(input.phone, { field: 'phone', max: 20, optional: true });
     const active = input.active !== false;
     const set = { name, role, phone, active, updatedAt: now() };
+    // صفحة «سجلي» (حضوره، حوافزه، راتبه…) لا يراها الموظف إلا إذا فتحها المسؤول
+    if (typeof input.selfPage === 'boolean') set.selfPage = input.selfPage;
     // الموارد البشرية: الراتب الشهري (اختياري) ورصيد الإجازة السنوية المدفوعة بالأيام
     if (input.salary !== undefined && input.salary !== null && input.salary !== '') set.salary = int(input.salary, { field: 'salary', min: 0, max: 1_000_000_000 });
     if (input.annualLeave !== undefined && input.annualLeave !== null && input.annualLeave !== '') set.annualLeave = int(input.annualLeave, { field: 'annualLeave', min: 0, max: 90 });
@@ -210,6 +212,12 @@ export function createSettings(ctx) {
         awayDays: L.awayDays === undefined ? cur.awayDays : int(L.awayDays, { field: 'loyalty.awayDays', min: 7, max: 365 }),
         birthdayPoints: L.birthdayPoints === undefined ? cur.birthdayPoints : int(L.birthdayPoints, { field: 'loyalty.birthdayPoints', min: 0, max: 1_000_000 }),
         reward: L.reward === undefined ? cur.reward : L.reward?.variantId ? { variantId: checkId(L.reward.variantId, 'loyalty.reward') } : null,
+        // بطاقة الأختام: مستقلة عن النقاط (تشتغل حتى لو النقاط مطفأة)
+        stamps: L.stamps === undefined ? (await getSettings(db)).loyalty?.stamps ?? null : L.stamps === null ? null : {
+          enabled: bool(L.stamps.enabled), need: int(L.stamps.need, { field: 'loyalty.stamps.need', min: STAMP_LIMITS.min, max: STAMP_LIMITS.max }),
+          categoryIds: (Array.isArray(L.stamps.categoryIds) && L.stamps.categoryIds.length <= 50 ? L.stamps.categoryIds : (() => { throw bad('INVALID_LIST', 'loyalty.stamps.categoryIds'); })()).map((c) => checkId(c, 'loyalty.stamps.categoryIds')),
+          label: str(L.stamps.label || 'كوب', { field: 'loyalty.stamps.label', min: 1, max: 12 }),
+        },
       };
     }
     if ('paymentTypes' in input) {

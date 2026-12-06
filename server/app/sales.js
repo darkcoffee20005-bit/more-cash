@@ -7,7 +7,7 @@
 //    حتى تكتمل؛ أي إيصال بقي معلقاً (انقطاع كهرباء) يُستكمل عند تشغيل الخادم.
 import { calculateTicket, costOf, refundPortion, settlePayments, unitPrice } from '../../shared/calc.js';
 import { MoneyError } from '../../shared/money.js';
-import { earnPoints, loyaltyOf, nearBirthday, nextTier, tierDiscountOf, tierOf } from '../../shared/loyalty.js';
+import { earnPoints, loyaltyOf, nearBirthday, nextTier, stampDiscount, stampEligible, stampFreeLine, stampsEarned, stampsOf, tierDiscountOf, tierOf } from '../../shared/loyalty.js';
 import { WALLET_TYPE } from './wallet.js';
 import { BASIC } from './plans.js';
 import { can } from '../../shared/perms.js';
@@ -20,7 +20,7 @@ const PREP_JUMPS = { new: ['preparing', 'ready'], preparing: ['ready'], ready: [
 
 export function createSales(ctx) {
   // النسخة الأساسية: الولاء لا يعمل (الإعدادات والنقاط محفوظة وتعود بالاشتراك)
-  const planSettings = (st) => (ctx.plan === 'basic' ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false } } : st);
+  const planSettings = (st) => (ctx.plan === 'basic' ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false, stamps: { ...(st.loyalty?.stamps ?? {}), enabled: false } } } : st);
   const { db, now, newId } = ctx;
   const C = (n) => db.collection(n);
 
@@ -103,6 +103,16 @@ export function createSales(ctx) {
       coupon = await ctx.wallet.checkCoupon(input.couponCode, { gross, customerId: customer?._id ?? null });
       ticketDiscounts.push({ id: `coupon:${coupon._id}`, name: `كوبون ${coupon.code}`, type: coupon.type, value: coupon.value });
     }
+    // بطاقة الأختام: الجهاز يطلب «الكوب المجاني» والخادم يختار نفس السطر (أرخص مؤهل) ويتحقق من رصيد الأختام
+    const stampCfg = stampsOf(settings);
+    let stampFree = -1;
+    if (input.stampRedeem === true) {
+      if (!stampCfg.enabled || !customer || (customer.stamps ?? 0) < stampCfg.need) throw bad('STAMP_NOT_AVAILABLE');
+      stampFree = stampFreeLine(lines, stampCfg);
+      if (stampFree < 0) throw bad('STAMP_NO_ITEM');
+      lines[stampFree].discounts.push(stampDiscount(lines[stampFree].unitPrice, stampCfg));
+    }
+    const stamps = stampCfg.enabled && customer ? { need: stampCfg.need, redeemed: stampFree >= 0 ? stampCfg.need : 0, freeIndex: stampFree, earned: stampsEarned(lines, stampCfg, stampFree >= 0) } : null;
     const pointsRedeemed = int(input.pointsRedeemed ?? 0, { field: 'pointsRedeemed' });
     if (pointsRedeemed > 0) {
       if (!settings.loyalty?.enabled || !customer) throw bad('POINTS_NOT_AVAILABLE');
@@ -118,7 +128,7 @@ export function createSales(ctx) {
     }
     const dining = settings.diningOptions.find((d) => d.id === (input.diningOption ?? settings.diningOptions[0].id));
     if (!dining) throw bad('UNKNOWN_DINING_OPTION');
-    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts, coupon };
+    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts, coupon, stamps, stampCfg };
   }
 
   async function lineCost(line) {
@@ -184,6 +194,9 @@ export function createSales(ctx) {
       if (t.coupon && await ctx.wallet.useCoupon(t.coupon, { clientId, customerId: t.customer?._id })) {
         undo.push(async () => { await C('coupon_uses').deleteOne({ key: `${t.coupon._id}:${clientId}` }); await C('coupons').updateOne({ _id: t.coupon._id }, { $inc: { uses: -1 } }); });
       }
+      if (t.stamps?.redeemed && await useStamps(t.customer._id, t.stamps.redeemed, clientId)) {
+        undo.push(async () => { await C('stamp_moves').deleteOne({ key: `stampuse:${clientId}` }); await C('customers').updateOne({ _id: t.customer._id }, { $inc: { stamps: t.stamps.redeemed } }); });
+      }
       if (t.pointsRedeemed > 0 && await redeemPoints(t.customer._id, t.pointsRedeemed, clientId)) {
         undo.push(async () => { await C('point_moves').deleteOne({ key: `redeem:${clientId}` }); await C('customers').updateOne({ _id: t.customer._id }, { $inc: { points: t.pointsRedeemed } }); });
       }
@@ -202,6 +215,7 @@ export function createSales(ctx) {
         discounts: l.discounts.map((d) => d.name), note: l.note,
         gross: calc.gross, discount: calc.discount, net: calc.net, tax: calc.tax, total: calc.total,
         cost: await lineCost(l), refundedQty: 0, ...(l.sentQty ? { sentQty: l.sentQty } : {}),
+        ...(t.stamps && stampEligible(t.stampCfg, l.categoryId) ? { stamp: true } : {}),
       });
     }
 
@@ -222,6 +236,7 @@ export function createSales(ctx) {
       lines,
       discounts: t.totals.appliedDiscounts.map((d) => ({ name: d.name, type: d.type, value: d.value, amount: d.amount })),
       pointsRedeemed: t.pointsRedeemed, pointsEarned: earned,
+      ...(t.stamps ? { stamps: t.stamps } : {}),
       ...(t.coupon ? { coupon: { id: t.coupon._id, code: t.coupon.code } } : {}),
       // تفضيلات الزبون وحساسيته تظهر على تذكرة التحضير
       ...(t.customer?.prefs || t.customer?.allergy ? { customerPrefs: [t.customer.allergy ? `حساسية: ${t.customer.allergy}` : null, t.customer.prefs].filter(Boolean).join(' · ') } : {}),
@@ -246,6 +261,22 @@ export function createSales(ctx) {
     await ctx.shifts.refreshClosed(shift._id);
     for (const d of t.usedDiscounts.filter((x) => x.restricted)) await audit({ ...ctx, actor }, 'discount.restricted', { receipt: receipt.number, discount: d.name });
     return { receipt: out(await C('receipts').findOne({ _id: receipt._id })), duplicate: false };
+  }
+
+  /** استبدال أختام الكوب المجاني (ذرياً، بمفتاح البيع) */
+  async function useStamps(customerId, n, clientId) {
+    try {
+      await C('stamp_moves').insertOne({ _id: newId(), key: `stampuse:${clientId}`, customerId, delta: -n, at: now() });
+    } catch (e) {
+      if (isDup(e)) return false;
+      throw e;
+    }
+    const r = await C('customers').updateOne({ _id: customerId, stamps: { $gte: n } }, { $inc: { stamps: -n } });
+    if (!r.matchedCount) {
+      await C('stamp_moves').deleteOne({ key: `stampuse:${clientId}` });
+      throw conflict('STAMP_NOT_AVAILABLE');
+    }
+    return true;
   }
 
   async function redeemPoints(customerId, points, clientId) {
@@ -302,8 +333,9 @@ export function createSales(ctx) {
       }
       if (fresh) {
         await C('customers').updateOne({ _id: receipt.customerId }, {
-          $inc: { points: receipt.pointsEarned, visits: 1, totalSpent: receipt.totals.total }, $set: { lastVisitAt: receipt.createdAt },
+          $inc: { points: receipt.pointsEarned, visits: 1, totalSpent: receipt.totals.total, ...(receipt.stamps?.earned ? { stamps: receipt.stamps.earned } : {}) }, $set: { lastVisitAt: receipt.createdAt },
         });
+        if (receipt.stamps?.earned) await C('stamp_moves').insertOne({ _id: newId(), key: `stamp:${receipt._id}`, customerId: receipt.customerId, delta: receipt.stamps.earned, at: now() }).catch((e) => { if (!isDup(e)) throw e; });
         await birthdayGift(receipt);
       }
     }
@@ -465,6 +497,16 @@ export function createSales(ctx) {
       const pointsTarget = sale.pointsEarned && sale.totals.net
         ? Number((BigInt(sale.pointsEarned) * BigInt(netBefore + netRefunded) * 2n + BigInt(sale.totals.net)) / (2n * BigInt(sale.totals.net))) : 0;
       const pointsReversed = Math.max(0, Math.min(sale.pointsEarned ?? 0, pointsTarget) - reversedBefore);
+      // الأختام: تُعكس بعدد الوحدات المؤهلة المسترجعة (تراكمياً، لا أكثر من المكتسب)، والاسترجاع الكامل يعيد أختام الكوب المجاني
+      let stampsReversed = 0;
+      let stampsRestored = 0;
+      if (sale.stamps) {
+        const eligibleBack = sale.lines.reduce((a, l, i) => a + (l.stamp ? alreadyQty(i) + (req.get(i) ?? 0) : 0), 0);
+        const before = previous.reduce((a, r) => a + (r.stampsReversed ?? 0), 0);
+        stampsReversed = Math.max(0, Math.min(sale.stamps.earned, eligibleBack) - before);
+        const full = sale.lines.every((l, i) => alreadyQty(i) + (req.get(i) ?? 0) >= l.qty);
+        if (full && sale.stamps.redeemed && !previous.some((r) => r.stampsRestored)) stampsRestored = sale.stamps.redeemed;
+      }
 
       const doc = {
         _id: newId(), number: RECEIPT_BASE + (await nextSeq(db, 'receipt')), clientId, type: 'refund', refundOf: sale._id,
@@ -479,7 +521,7 @@ export function createSales(ctx) {
         },
         wasteCost: lines.reduce((a, l) => a + l.wasteCost, 0),
         payments: refundPayments,
-        pointsReversed, explicitPayment: !!input.paymentTypeId, effectsPending: true, prep: { status: 'served' },
+        pointsReversed, ...(stampsReversed || stampsRestored ? { stampsReversed, stampsRestored } : {}), explicitPayment: !!input.paymentTypeId, effectsPending: true, prep: { status: 'served' },
       };
       await C('receipts').insertOne(doc);
       await ctx.shifts.refreshClosed(shift._id);
@@ -535,7 +577,10 @@ export function createSales(ctx) {
         if (!isDup(e)) throw e;
         fresh = false;
       }
-      if (fresh && c) await C('customers').updateOne({ _id: c._id }, { $inc: { points: -taken, totalSpent: -doc.totals.total } });
+      // الأختام: يُعكس المتاح فقط (لا رصيد سالب)، ويُعاد ما استُبدل إن أُلغيت الفاتورة كلها؛ الدفتر يسجل الفرق الفعلي
+      const stampDelta = c && fresh ? Math.max(-(c.stamps ?? 0), (doc.stampsRestored ?? 0) - (doc.stampsReversed ?? 0)) : 0;
+      if (fresh && c) await C('customers').updateOne({ _id: c._id }, { $inc: { points: -taken, totalSpent: -doc.totals.total, ...(stampDelta ? { stamps: stampDelta } : {}) } });
+      if (stampDelta) await C('stamp_moves').insertOne({ _id: newId(), key: `stampback:${doc._id}`, customerId: doc.customerId, delta: stampDelta, at: now() }).catch((e) => { if (!isDup(e)) throw e; });
     }
     await C('receipts').updateOne({ _id: doc._id }, { $set: { effectsPending: false } });
   }
@@ -582,10 +627,12 @@ export function createSales(ctx) {
     // آخر الطلبات المسلّمة في الوردية الحالية: لإلغاء طلب لم يستلمه الزبون
     const shift = await C('shifts').findOne({ status: 'open' });
     const served = shift ? await C('receipts').find({ type: 'sale', shiftId: shift._id, 'prep.status': 'served', status: { $ne: 'refunded' } }).sort({ 'prep.updatedAt': -1 }).limit(30).toArray() : [];
+    // المبالغ لمن يرى الإيصالات أو يلغي (نافذة الإلغاء تعرض المبلغ المُرجع)، لا للباريستا
+    const money = can(actor.role, 'receipts.view') || can(actor.role, 'pos.cancel');
     return [...rows, ...served].map((r) => ({
       id: r._id, number: r.number, createdAt: r.createdAt, prep: r.prep, diningOption: r.diningOption, diningOptionId: r.diningOptionId ?? null, customerName: r.customerName,
       ticketName: r.ticketName, customerPrefs: r.customerPrefs ?? null, employeeName: r.employeeName, status: r.status, paymentTypeId: r.payments[0]?.typeId ?? null,
-      lines: r.lines.map((l) => ({ name: l.itemName, variant: l.variantName, qty: l.qty, refundedQty: l.refundedQty, sentQty: l.sentQty ?? 0, total: l.total, modifiers: l.modifiers.map((m) => m.name), note: l.note })),
+      lines: r.lines.map((l) => ({ name: l.itemName, variant: l.variantName, qty: l.qty, refundedQty: l.refundedQty, sentQty: l.sentQty ?? 0, ...(money ? { total: l.total } : {}), modifiers: l.modifiers.map((m) => m.name), note: l.note })),
     }));
   }
 
@@ -769,6 +816,7 @@ export function createSales(ctx) {
     if (!c) return null;
     const settings = planSettings(await getSettings(db));
     const L = loyaltyOf(settings);
+    const SC = stampsOf(settings);
     const tz = settings.tzOffsetMin ?? 180;
     const today = new Date(now().getTime() + tz * 60000).toISOString().slice(0, 10);
     // «مشروب مجاني بالنقاط» فقط إذا حدده المقهى في إعدادات الولاء (الصنف وحجمه، ويُستبدل بسعره نقاطاً: 1 نقطة = 1 د.ع)
@@ -795,6 +843,8 @@ export function createSales(ctx) {
       birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
         ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
       offers: ctx.plan === 'basic' ? [] : offers,
+      // بطاقة الأختام: كم ختم عنده من كم، وهل الكوب المجاني جاهز
+      stamps: SC.enabled ? { need: SC.need, have: c.stamps ?? 0, label: SC.label, free: (c.stamps ?? 0) >= SC.need } : null,
     };
   }
 
@@ -822,7 +872,7 @@ export function createSales(ctx) {
     const c = await C('customers').findOne({ _id: checkId(customerId) });
     if (!c) throw notFound();
     const receipts = await C('receipts').find({ customerId: c._id }).sort({ createdAt: -1 }).limit(50).toArray();
-    return { ...out(c), wallet: c.wallet ?? 0, usual: usualOrder(receipts), receipts: receipts.slice(0, 20).map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
+    return { ...out(c), wallet: c.wallet ?? 0, usual: usualOrder(receipts), receipts: !can(actor?.role, 'receipts.view') ? null : receipts.slice(0, 20).map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
   }
 
   /** «طلبه المعتاد»: أكثر 3 أصناف (بحجمها وإضافاتها) في آخر 50 فاتورة، ما تكرر مرتين على الأقل */

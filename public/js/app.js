@@ -38,6 +38,8 @@ const NAV = [
   ['me', 'سجلي', 'user', null, 'hr'], // لكل موظف: حضوره وحوافزه وإجازاته (ضمن الموارد البشرية)
 ];
 const allowedNav = (p) => !p || can(p);
+// «سجلي» يظهر فقط إن فتحه المسؤول للموظف (الخادم يرجع locked بدونه)
+const meHidden = (r) => r === 'me' && state.me?.locked === true;
 
 function defaultRoute() {
   return NAV.find(([r, , , p]) => r !== 'me' && can(p))?.[0] ?? 'kds';
@@ -58,7 +60,7 @@ export async function navigate() {
   if (!state.employee) { state.authPage = route; state.modal = null; return render(); }
   const name = route || defaultRoute();
   const allowed = NAV.find(([r]) => r === name);
-  if (allowed && !allowedNav(allowed[3]) && !(name === 'admin' && (can('admin.catalog') || can('hr.manage')))) {
+  if (allowed && (meHidden(name) || !allowedNav(allowed[3])) && !(name === 'admin' && (can('admin.catalog') || can('hr.manage')))) {
     location.hash = `#/${defaultRoute()}`;
     return undefined;
   }
@@ -128,7 +130,7 @@ function topbarView(s) {
 }
 
 function railView(s) {
-  const links = NAV.filter(([r, , , p]) => allowedNav(p) || (r === 'admin' && (can('admin.catalog') || can('hr.manage')))).map(([r, label, ic, , feat]) => {
+  const links = NAV.filter(([r, , , p]) => !meHidden(r)).filter(([r, , , p]) => allowedNav(p) || (r === 'admin' && (can('admin.catalog') || can('hr.manage')))).map(([r, label, ic, , feat]) => {
     const low = s.catalog?.lowStock?.length ?? 0;
     const badge = r === 'pos' && s.ticketsCount ? `<span class="badge">${s.ticketsCount}</span>`
       : r === 'admin' && low && can('admin.inventory') ? `<span class="badge bad" title="مواد تحت حد التنبيه">${low}</span>`

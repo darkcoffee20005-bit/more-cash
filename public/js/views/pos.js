@@ -1,6 +1,7 @@
 // شاشة البيع: الأصناف ← التذكرة ← الدفع. الحساب للعرض بنفس كود الخادم (shared/calc.js).
 import { calculateTicket, unitPrice } from '../../../shared/calc.js';
-import { loyaltyOf, nearBirthday, nextTier, tierDiscountOf, tierOf } from '../../../shared/loyalty.js';
+import { loyaltyOf, nearBirthday, nextTier, stampDiscount, stampFreeLine, stampsOf, tierDiscountOf, tierOf } from '../../../shared/loyalty.js';
+import { stampCard } from '../card.js';
 import { isBasic } from '../plan.js';
 import { qrSvg } from '../../../shared/qrcode.js';
 import { esc, money, parseAmount, pct, time } from '../../../shared/format.js';
@@ -56,10 +57,21 @@ export function cartTier(cart = state.pos.cart) {
   return t.discountBp > 0 ? t : null;
 }
 
+/** بطاقة الأختام بالفاتورة: إعداداتها، ورصيد الزبون، وسطر «الكوب المجاني» (أرخص سطر مؤهل، نفس اختيار الخادم) */
+export function cartStamp(cart = state.pos.cart) {
+  if (!cart.customer || isBasic()) return null;
+  const cfg = stampsOf(state.settings);
+  if (!cfg.enabled) return null;
+  const have = cart.customer.stamps ?? 0;
+  const idx = stampFreeLine(cart.lines.map((l) => ({ categoryId: itemById(l.itemId)?.categoryId ?? null, unitPrice: lineUnit(l), qty: l.qty })), cfg);
+  return { cfg, have, ready: have >= cfg.need, idx, use: !!cart.stampRedeem && have >= cfg.need && idx >= 0 };
+}
+
 export function cartTotals(cart = state.pos.cart) {
   if (!cart.lines.length) return { gross: 0, discountTotal: 0, net: 0, tax: 0, total: 0, lines: [], appliedDiscounts: [], lineDiscount: 0, ticketDiscount: 0, pointsDiscount: 0 };
+  const st = cartStamp(cart);
   return calculateTicket(
-    cart.lines.map((l) => ({ qty: l.qty, unitPrice: lineUnit(l), discounts: l.discountIds.map(discountById).filter(Boolean) })),
+    cart.lines.map((l, i) => ({ qty: l.qty, unitPrice: lineUnit(l), discounts: [...l.discountIds.map(discountById).filter(Boolean), ...(st?.use && st.idx === i ? [stampDiscount(lineUnit(l), st.cfg)] : [])] })),
     // الكوبون آخر خصومات الفاتورة (نفس ترتيب الخادم)
     { discounts: [...cart.discountIds.map(discountById).filter(Boolean), ...(cartTier(cart) ? [tierDiscountOf(cartTier(cart))] : []), ...(cart.coupon ? [{ id: `coupon:${cart.coupon.id}`, name: `كوبون ${cart.coupon.code}`, type: cart.coupon.type, value: cart.coupon.value }] : [])], pointsRedeemed: cart.pointsRedeemed, tax: state.settings.tax },
   );
@@ -289,7 +301,7 @@ function ticketPane(s) {
       </div>
     </li>`;
   }).join('');
-  const ticketDiscNames = [...cart.discountIds.map((d) => discountById(d)?.name), cartTier(cart) ? `خصم ${cartTier(cart).name} ${cartTier(cart).discountBp / 100}%` : null, cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
+  const ticketDiscNames = [cartStamp(cart)?.use ? `${cartStamp(cart).cfg.label} مجاني (الأختام)` : null, ...cart.discountIds.map((d) => discountById(d)?.name), cartTier(cart) ? `خصم ${cartTier(cart).name} ${cartTier(cart).discountBp / 100}%` : null, cart.coupon ? `كوبون ${cart.coupon.code}` : null].filter(Boolean);
   const dining = s.settings.diningOptions;
 
   return `<aside class="ticket ${cart.lines.length ? '' : 'is-empty'}" aria-label="التذكرة">
@@ -304,7 +316,7 @@ function ticketPane(s) {
       </div>
       <div class="ticket-meta">
         <select id="pos-dining" data-change="pos-dining" aria-label="نوع الطلب">${dining.map((d) => `<option value="${d.id}" ${cart.diningOption === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
-        <button class="customer-chip ${customer ? 'set' : ''}" data-action="pos-customer">${icon('user', 'sm')} ${customer ? `${esc(customer.name)}${s.settings.loyalty?.enabled ? ` · ${customer.points} نقطة` : ''}${customer.wallet ? ` · رصيد ${money(customer.wallet, { symbol: false })}` : ''}` : 'إضافة عميل'}</button>
+        <button class="customer-chip ${customer ? 'set' : ''}" data-action="pos-customer">${icon('user', 'sm')} ${customer ? `${esc(customer.name)}${s.settings.loyalty?.enabled ? ` · ${customer.points} نقطة` : ''}${customer.wallet ? ` · رصيد ${money(customer.wallet, { symbol: false })}` : ''}${cartStamp() ? ` · ${cartStamp().ready ? `${esc(cartStamp().cfg.label)} مجاني جاهز` : `${cartStamp().have}/${cartStamp().cfg.need} أختام`}` : ''}` : 'إضافة عميل'}</button>
       </div>
       ${customer?.allergy || customer?.prefs || customer?.birthdaySoon ? `<div class="cust-hint">${customer.birthdaySoon ? `<span>${icon('star', 'sm')} عيد ميلاده هالأيام</span>` : ''}${customer.allergy ? `<span class="warn">${icon('alert', 'sm')} حساسية: ${esc(customer.allergy)}</span>` : ''}${customer.prefs ? `<span>${esc(customer.prefs)}</span>` : ''}</div>` : ''}
     </div>
@@ -435,6 +447,13 @@ export const modals = {
         <div><b>${esc(current.name)}</b> ${loyalty ? tierInfo(s, current).pill : ''}<div class="muted small">${loyalty ? `${current.points} نقطة متاحة${tierInfo(s, current).next}` : esc(current.phone ?? '')}</div></div><span class="spacer"></span>
         <button class="btn sm danger" data-action="customer-remove">إزالة</button></div>
       ${current.allergy || current.prefs ? `<div class="cust-hint">${current.allergy ? `<span class="warn">${icon('alert', 'sm')} حساسية: ${esc(current.allergy)}</span>` : ''}${current.prefs ? `<span>${esc(current.prefs)}</span>` : ''}</div>` : ''}
+      ${(() => {
+        const st = cartStamp(cart);
+        if (!st) return '';
+        return `<div class="stack" style="gap:8px">${stampCard({ need: st.cfg.need, have: st.have, label: st.cfg.label, free: st.ready })}
+          ${st.ready ? (st.idx < 0 ? `<p class="muted small">أضف ${esc(st.cfg.label)} مؤهل للطلب حتى ينحسب مجاناً</p>`
+            : `<button class="btn ${st.use ? 'danger' : 'olive'} lg" data-action="stamp-use">${icon(st.use ? 'x' : 'star', 'sm')} ${st.use ? 'إلغاء الكوب المجاني' : `احسب ${esc(cart.lines[st.idx].itemName)} مجاناً`}</button>`) : ''}</div>`;
+      })()}
       ${usual.length ? `<div class="stack" style="gap:6px"><span class="label">طلبه المعتاد</span><div class="row wrap">${usual.map((u, i) => `<button class="chip" data-action="customer-usual" data-i="${i}">${icon('plus', 'sm')} ${esc(u.itemName)}${u.variantName ? ` ${esc(u.variantName)}` : ''}${u.modifiers.length ? ` · ${esc(u.modifiers.join('، '))}` : ''} <small class="muted">×${u.times}</small></button>`).join('')}</div></div>` : ''}
       <div class="wallet-box"><div><span class="label">رصيد المحفظة</span><div class="wallet-amt num">${money(current.wallet ?? 0)}</div></div>
         ${isBasic() ? '' : `<form class="row" data-form="wallet-topup" style="align-items:flex-end;flex:1;justify-content:flex-end">
@@ -514,7 +533,7 @@ export const modals = {
         <div class="row"><button class="icon-btn" style="color:#fff" data-action="close-modal" aria-label="رجوع">${icon('arrow')}</button><span class="label" style="color:#b8bf98">${s.pos.cart.ticket ? esc(s.pos.cart.ticket.name) : 'طلب جديد'}</span></div>
         <div><div class="due-label">المستحق</div><div class="due num">${money(total)}</div></div>
         <div class="pay-summary">${s.pos.cart.lines.map((l) => `<div><span>${l.qty}× ${esc(l.itemName)}${l.variantName ? ` ${esc(l.variantName)}` : ''}</span><span class="num">${money(lineUnit(l) * l.qty, { symbol: false })}</span></div>`).join('')}
-          ${(() => { const t = safeTotals(); const tier = cartTier(); return t.discountTotal ? `<div><span>الخصم${tier ? ` (${esc(tier.name)} ${tier.discountBp / 100}%)` : ''}${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
+          ${(() => { const t = safeTotals(); const tier = cartTier(); return t.discountTotal ? `<div><span>الخصم${cartStamp()?.use ? ` (${esc(cartStamp().cfg.label)} مجاني)` : ''}${tier ? ` (${esc(tier.name)} ${tier.discountBp / 100}%)` : ''}${s.pos.cart.coupon ? ` (كوبون ${esc(s.pos.cart.coupon.code)})` : ''}</span><span class="num">−${money(t.discountTotal, { symbol: false })}</span></div>` : ''; })()}
           ${s.pos.cart.customer ? `<div><span>${icon('user', 'sm')} ${esc(s.pos.cart.customer.name)}</span></div>` : ''}</div>
         ${m.payments.length ? `<div class="split">${m.payments.map((p, i) => `<div class="split-row"><span>${esc(p.typeName)}</span><span class="num">${money(p.amount)}</span>
           <button class="icon-btn" style="width:28px;height:28px;color:#dde2c8" data-action="pay-remove" data-i="${i}" aria-label="حذف الدفعة">${icon('x', 'sm')}</button></div>`).join('')}
@@ -541,6 +560,7 @@ function doneView(m) {
     ${m.offline ? '<p class="muted small">لا يوجد إنترنت الآن. سيُرسل البيع تلقائياً ويأخذ رقم إيصاله عند عودة الاتصال.</p>' : ''}
     ${change ? `<div><div class="muted">الباقي للعميل</div><div class="change num">${money(change)}</div></div>` : `<p class="muted">${money(m.receipt.totals.total)}</p>`}
     ${m.receipt.pointsEarned ? `<span class="pill olive">${icon('star', 'sm')} +${m.receipt.pointsEarned} نقطة لـ ${esc(m.receipt.customerName)}</span>` : ''}
+    ${m.receipt.stamps?.redeemed ? `<span class="pill ok">${icon('cup', 'sm')} استُخدم الكوب المجاني</span>` : ''}${m.receipt.stamps?.earned ? `<span class="pill olive">${icon('cup', 'sm')} +${m.receipt.stamps.earned} ختم لـ ${esc(m.receipt.customerName)}</span>` : ''}
     ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
     ${m.pagerToken ? `<div class="pager-qr">${qrSvg(`${location.origin}/#/p/${m.pagerToken}`, { px: 132 })}
       <div><b>خلّ تلفونك هو البيجر</b><span>امسح الرمز وتابع طلبك #${m.receipt.number}. يوصلك تنبيه لما يجهز، بلا تطبيق.</span></div></div>` : ''}
@@ -705,11 +725,12 @@ on({
     const c = state.modal.results.find((x) => x.id === el.dataset.id);
     setCustomer(c);
     state.pos.cart.pointsRedeemed = 0;
+    state.pos.cart.stampRedeem = false;
     // الملف الكامل (طلبه المعتاد، رصيده): تبقى النافذة مفتوحة لعرضه إن كان فيه ما يفيد الكاشير
     try {
       const full = await get(`/api/customers/${c.id}`);
       setCustomer(full);
-      if (!full.usual?.length && !full.allergy && !full.prefs && !full.wallet) state.modal = null;
+      if (!full.usual?.length && !full.allergy && !full.prefs && !full.wallet && !cartStamp()?.ready) state.modal = null;
     } catch { state.modal = null; }
   }),
   'customer-create': (_el, _e, data) => busy(async () => {
@@ -718,7 +739,8 @@ on({
     state.modal = null;
     toast(`أُضيف ${c.name}`, 'ok');
   }),
-  'customer-remove': () => { state.pos.cart.customer = null; state.pos.cart.pointsRedeemed = 0; render(); },
+  'customer-remove': () => { state.pos.cart.customer = null; state.pos.cart.pointsRedeemed = 0; state.pos.cart.stampRedeem = false; render(); },
+  'stamp-use': () => { const cart = state.pos.cart; cart.stampRedeem = !cart.stampRedeem; cart.pointsRedeemed = 0; render(); },
   'customer-usual': (el) => {
     const u = state.pos.cart.customer?.usual?.[Number(el.dataset.i)];
     const item = u && state.catalog.items.find((i) => i.variants.some((v) => v.id === u.variantId));
@@ -901,6 +923,7 @@ on({
       discountIds: cart.discountIds, customerId: cart.customer?.id ?? null, pointsRedeemed: cart.pointsRedeemed,
       ...(cart.coupon ? { couponCode: cart.coupon.code } : {}),
       ...(cartTier(cart) ? { tierId: cartTier(cart).id } : {}),
+      ...(cartStamp(cart)?.use ? { stampRedeem: true } : {}),
       diningOption: cart.diningOption, ticketId: cart.ticket?.id ?? null, ticketName: cart.ticket?.name ?? null,
       clientTotal: m.total, payments: payments.map((p) => ({ typeId: p.typeId, amount: p.amount, tendered: p.tendered })),
     };
@@ -943,7 +966,7 @@ function setCustomer(c) {
   const tz = state.settings?.tzOffsetMin ?? 180;
   const today = new Date(Date.now() + tz * 60000).toISOString().slice(0, 10);
   state.pos.cart.customer = { id: c.id, name: c.name, phone: c.phone ?? null, points: c.points ?? 0, wallet: c.wallet ?? 0, totalSpent: c.totalSpent ?? 0,
-    prefs: c.prefs ?? null, allergy: c.allergy ?? null, usual: c.usual ?? state.pos.cart.customer?.usual ?? [], birthdaySoon: nearBirthday(c.birthday, today) };
+    stamps: c.stamps ?? 0, prefs: c.prefs ?? null, allergy: c.allergy ?? null, usual: c.usual ?? state.pos.cart.customer?.usual ?? [], birthdaySoon: nearBirthday(c.birthday, today) };
 }
 
 function currentPayment(m) {

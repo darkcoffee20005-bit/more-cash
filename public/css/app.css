@@ -1852,3 +1852,18 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-addon li svg { flex: none; color: var(--st-olive); margin-top: 3px; }
 .st-addon .st-btn { justify-self: start; }
 .st-badge.static { position: static; display: inline-block; transform: none; }
+
+/* بطاقة الأختام («كل 6 أكواب، السابع مجاناً»): على بطاقة الزبون (فاتحة دائماً) وبنافذة العميل بالكاشير */
+.lc-stamps { padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #073c3c, #0b5960); color: #fff; display: flex; flex-direction: column; gap: 10px; }
+.lc-stamps-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.lc-stamps-head span { color: #b9cfca; font-size: .85rem; }
+.lc-stamps p { margin: 0; font-size: .92rem; color: #dbe7e3; } .lc-stamps p b { color: #dfe9a6; }
+.lc-dots { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 8px; }
+.st-dot { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: .85rem; border: 2px dashed rgb(255 255 255 / 35%); color: rgb(255 255 255 / 55%); }
+.st-dot svg { width: 18px; height: 18px; }
+.st-dot.on { border: 0; background: #dfe9a6; color: #173c1f; }
+.st-dot.gift { border-color: #dfe9a6; color: #dfe9a6; }
+.st-dot.gift.on { background: var(--olive-grad); color: #fff; animation: st-pop 1.4s ease-in-out infinite; }
+.lc-stamps.free { box-shadow: 0 0 0 3px #b9c955; }
+@keyframes st-pop { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .st-dot.gift.on { animation: none; } }

@@ -9,9 +9,10 @@ const offerText = (o) => `${o.type === 'percent' ? `خصم ${pct(o.value)}` : `�
 
 export function loyaltyCard(c, { compact = false } = {}) {
   if (!c) return '';
-  const hasAnything = c.loyalty || c.wallet > 0 || c.offers?.length;
+  const hasAnything = c.loyalty || c.stamps || c.wallet > 0 || c.offers?.length;
   if (!hasAnything) return '';
   const rows = [];
+  if (c.stamps) rows.push(stampCard(c.stamps));
   if (c.loyalty) {
     rows.push(`<div class="lc-points"><div><span class="lc-label">نقاطك</span><b class="lc-big num">${c.points.toLocaleString('en-US')}</b><small>تساوي خصم ${money(c.points)}</small></div>
       ${c.tier ? `<span class="lc-tier">${icon('star', 'sm')} ${esc(c.tier.name)}${c.tier.bonusBp ? ` · نقاط +${pct(c.tier.bonusBp)}` : ''}</span>` : ''}</div>`);
@@ -35,4 +36,16 @@ export function loyaltyCard(c, { compact = false } = {}) {
   }
   return `<section class="lc ${compact ? 'compact' : ''}" aria-label="بطاقة الولاء">
     <header>${shopLogo(c.logo, 'shop-logo lc-logo', `<span>${icon('star', 'sm')}</span>`)}<div><b>${esc(c.name)}</b><small>بطاقتك في ${esc(c.shop)}</small></div></header>${rows.join('')}</section>`;
+}
+
+/** بطاقة الأختام: دوائر بعدد المطلوب، المختومة ممتلئة، والأخيرة هدية */
+export function stampCard(st) {
+  const have = Math.min(st.have, st.need);
+  const dots = Array.from({ length: st.need + 1 }, (_, i) => i < st.need
+    ? `<i class="st-dot ${i < have ? 'on' : ''}">${i < have ? icon('cup', 'sm') : i + 1}</i>`
+    : `<i class="st-dot gift ${st.free ? 'on' : ''}">${icon('star', 'sm')}</i>`).join('');
+  const left = st.need - have;
+  return `<div class="lc-stamps ${st.free ? 'free' : ''}"><div class="lc-stamps-head"><b>بطاقة الأختام</b><span>كل ${st.need} ${esc(st.label)}، الـ${st.need + 1} مجاناً</span></div>
+    <div class="lc-dots" aria-label="${have} من ${st.need}">${dots}</div>
+    <p>${st.free ? `<b>${esc(st.label)}ك المجاني جاهز!</b> كول للكاشير «أريد ${esc(st.label)}ي المجاني».` : `باقي <b>${left}</b> وتاخذ ${esc(st.label)} مجاناً`}</p></div>`;
 }
