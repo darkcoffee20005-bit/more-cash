@@ -172,7 +172,7 @@ export function hrPage() {
   const lateOpen = (d?.late ?? []).filter((l) => !l.fined).length;
   const TABS = [['team', 'الموظفون والأداء'], ['present', 'الحاضرون الآن'], ['late', `التأخير والغياب${lateOpen ? ` (${lateOpen})` : ''}`], ['schedule', 'جدول الدوام'],
     ['leaves', `الإجازات${d?.pending.length ? ` (${d.pending.length})` : ''}`], ['advances', 'السحب من الراتب'], ...(owner ? [['payroll', 'الرواتب']] : [])];
-  const head = `<div class="page-head"><h1>الموارد البشرية</h1><input type="month" id="hr-month" value="${esc(h.month)}" max="${thisMonth()}" data-change="hr-month" aria-label="الشهر">
+  const head = `<div class="page-head"><h1>الحضور والرواتب</h1><input type="month" id="hr-month" value="${esc(h.month)}" max="${thisMonth()}" data-change="hr-month" aria-label="الشهر">
       <span class="spacer"></span>
       <button class="btn" data-action="hr-adj-new" data-type="bonus">${icon('plus', 'sm')} حافز</button>
       <button class="btn" data-action="hr-adj-new" data-type="fine">${icon('minus', 'sm')} غرامة</button>

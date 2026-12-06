@@ -56,7 +56,7 @@ function forgot() {
   return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">
     <h1>نسيت كلمة المرور؟</h1>
     <p>لا تحتاج كلمة المرور على الأجهزة المربوطة بمقهاك: شاشة الرمز تكفي. تُطلب كلمة المرور فقط لربط جهاز جديد.</p>
-    <p>لاستعادتها تواصل مع مزوّد الخدمة: يعطيك كلمة مرور مؤقتة تدخل بها ثم تغيّرها من الإدارة ← الإعدادات.</p>
+    <p>لاستعادتها تواصل مع مزوّد الخدمة: يعطيك كلمة مرور مؤقتة تدخل بها ثم تغيّرها من الإدارة ← المقهى ← الإعدادات.</p>
     ${wa ? `<a class="btn primary lg block" href="${wa}" target="_blank" rel="noopener">تواصل مع الدعم على واتساب</a>` : support === undefined ? '<p class="muted small">…</p>' : '<p class="muted small">تواصل مع الجهة التي زوّدتك بالبرنامج.</p>'}
     <a class="btn ghost block" href="#/login">العودة لتسجيل الدخول</a></div></div>`;
 }
@@ -219,7 +219,7 @@ export function initAccount({ loadSession }) {
     login: (_el, _e, d) => busy(async () => {
       const r = await post('/api/account/login', { email: d.email, password: d.password });
       afterShopReady(() => set({ shop: r.shop, employee: null, view: { pin: '' } }));
-      if (r.mustChangePassword) toast('دخلت بكلمة مرور مؤقتة. غيّرها من الإدارة ← الإعدادات بعد إدخال رمزك.', 'bad');
+      if (r.mustChangePassword) toast('دخلت بكلمة مرور مؤقتة. غيّرها من الإدارة ← المقهى ← الإعدادات بعد إدخال رمزك.', 'bad');
     }),
     'demo-enter': () => busy(async () => {
       const r = await post('/api/account/login', DEMO_ACCOUNT);

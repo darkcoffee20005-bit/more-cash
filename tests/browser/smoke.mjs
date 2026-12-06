@@ -234,7 +234,7 @@ try {
   await page.waitForSelector('.pill.warn:has-text("بانتظار الموافقة")');
   await shot('11e-my-record');
   await page.goto(`http://127.0.0.1:${PORT}/#/admin/hr`);
-  await page.waitForSelector('h1:has-text("الموارد البشرية")');
+  await page.waitForSelector('h1:has-text("الحضور والرواتب")');
   await page.waitForSelector('tr.click');
   await page.click('[data-action="hr-adj-new"][data-type="fine"]');
   await page.fill('#adj-amount', '2000');

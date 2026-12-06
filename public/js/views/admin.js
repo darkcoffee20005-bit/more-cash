@@ -22,22 +22,37 @@ const COLORS = { olive: 'أخضر', petrol: 'أخضر داكن', sage: 'مريم
 const MAT_UNITS = ['غ', 'كغم', 'مل', 'لتر', 'قطعة', 'كوب', 'علبة'];
 const SECTIONS = [
   ['dashboard', 'المتابعة', 'chart', 'admin.reports'],
-  ['daily', 'التقرير اليومي', 'receipt', 'admin.reports'],
+  ['daily', 'تقرير اليوم', 'receipt', 'admin.reports'],
   ['reports', 'التقارير', 'list', 'admin.reports'],
-  ['expenses', 'المصروفات', 'cash', 'admin.reports'],
   ['shifts', 'الورديات', 'clock', 'admin.reports'],
-  ['audit', 'سجل العمليات', 'list', 'admin.settings'],
-  ['branches', 'الفروع', 'layers', 'admin.settings'],
+  ['expenses', 'المصروفات والربح', 'cash', 'admin.reports'],
   ['items', 'الأصناف', 'cup', 'admin.catalog'],
   ['categories', 'التصنيفات', 'layers', 'admin.catalog'],
   ['modifiers', 'الإضافات', 'plus', 'admin.catalog'],
   ['discounts', 'الخصومات والكوبونات', 'tag', 'admin.catalog'],
   ['floor', 'خريطة الطاولات', 'layers', 'admin.catalog'],
   ['inventory', 'المخزون', 'box', 'admin.inventory'],
-  ['hr', 'الموارد البشرية', 'users', 'hr.manage'],
   ['employees', 'الموظفون', 'users', 'admin.employees'],
+  ['hr', 'الحضور والرواتب', 'clock', 'hr.manage'],
   ['settings', 'الإعدادات', 'gear', 'admin.settings'],
+  ['branches', 'الفروع', 'layers', 'admin.settings'],
+  ['audit', 'سجل العمليات', 'list', 'admin.settings'],
 ];
+// ترتيب الإدارة (طلب المالك 2026-12-06): 16 قسماً في 6 مجاميع بالقائمة، وأقسام المجموعة تبويبات أعلى الصفحة.
+// الروابط #/admin/<قسم> كما هي، فلا يتغير أي رابط قديم.
+const GROUPS = [
+  ['overview', 'نظرة عامة', 'chart', ['dashboard', 'daily']],
+  ['numbers', 'الأرقام', 'list', ['reports', 'shifts', 'expenses']],
+  ['menu', 'المنيو', 'cup', ['items', 'categories', 'modifiers', 'discounts', 'floor']],
+  ['stock', 'المخزون', 'box', ['inventory']],
+  ['team', 'الفريق', 'users', ['employees', 'hr']],
+  ['shop', 'المقهى', 'gear', ['settings', 'branches', 'audit']],
+];
+const SECTION = Object.fromEntries(SECTIONS.map((x) => [x[0], x]));
+const allowed = (k) => SECTION[k] && can(SECTION[k][3]);
+const groupOf = (k) => GROUPS.find(([, , , subs]) => subs.includes(k));
+/** أول قسم مسموح ومفتوح في المجموعة (وإلا أول مسموح، فتظهر صفحة القفل) */
+const groupFirst = (subs) => subs.find((k) => allowed(k) && !locked(SECTION_FEATURE[k])) ?? subs.find(allowed);
 
 // أقسام ضمن الاشتراك الكامل (مقفلة في النسخة المجانية)
 const SECTION_FEATURE = { expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr' };
@@ -49,10 +64,17 @@ const A = () => state.view.admin ?? (state.view.admin = {});
 export const routes = {
   admin(s) {
     const sub = s.params.sub || firstSection();
+    const group = groupOf(sub);
+    const lowBadge = (k) => (k === 'inventory' || k === 'stock') && A().lowCount && !isBasic() ? `<span class="count pill warn">${A().lowCount}</span>` : '';
     const nav = `<nav class="admin-nav" aria-label="أقسام الإدارة"><span class="label">الإدارة</span>
-      ${SECTIONS.filter(([, , , p]) => can(p)).map(([k, label, ic]) => `<a href="#/admin/${k}" class="${sub === k ? 'on' : ''}">${icon(ic, 'sm')} ${label}${k === 'inventory' && A().lowCount && !isBasic() ? `<span class="count pill warn">${A().lowCount}</span>` : ''}${lockTag(SECTION_FEATURE[k])}</a>`).join('')}</nav>`;
+      ${GROUPS.filter(([, , , subs]) => subs.some(allowed)).map(([g, label, ic, subs]) => {
+        const lockAll = subs.filter(allowed).every((k) => locked(SECTION_FEATURE[k]));
+        return `<a href="#/admin/${groupFirst(subs)}" class="${group?.[0] === g ? 'on' : ''}" ${group?.[0] === g ? 'aria-current="page"' : ''}>${icon(ic, 'sm')} ${label}${lowBadge(g)}${lockAll ? lockTag(SECTION_FEATURE[subs.find(allowed)]) : ''}</a>`;
+      }).join('')}</nav>`;
+    const tabs = group ? group[3].filter(allowed) : [];
+    const tabBar = tabs.length > 1 ? `<nav class="admin-tabs" aria-label="${esc(group[1])}">${tabs.map((k) => `<a href="#/admin/${k}" class="${sub === k ? 'on' : ''}" ${sub === k ? 'aria-current="page"' : ''}>${SECTION[k][1]}${lowBadge(k)}${lockTag(SECTION_FEATURE[k])}</a>`).join('')}</nav>` : '';
     const body = locked(SECTION_FEATURE[sub]) ? lockedView(SECTION_FEATURE[sub], { inline: true }) : (PAGES[sub] ?? (() => ''))(s, A());
-    return `<div class="admin">${nav}<div class="page">${body}</div></div>`;
+    return `<div class="admin">${nav}<div class="page">${tabBar}${body}</div></div>`;
   },
 };
 
@@ -307,7 +329,7 @@ const PAGES = {
         <div class="table-wrap"><table><thead><tr><th>اليوم</th><th>البند</th><th>ملاحظة</th><th>بواسطة</th><th class="num">المبلغ</th><th></th></tr></thead>
         <tbody>${e.rows.map((x) => `<tr><td class="small">${esc(x.day)}</td><td><b>${esc(x.categoryName)}</b>${x.fromDrawer ? ' <span class="pill">من الدرج</span>' : ''}</td>
           <td class="small">${esc(x.note ?? '')}</td><td class="small">${esc(x.byName ?? '')}</td><td class="num">${money(x.amount)}</td>
-          <td>${x.ref ? `<a class="pill" href="#/admin/hr" title="يُلغى من الموارد البشرية">${x.ref === 'payroll' ? 'راتب' : 'سحب من الراتب'}</a>` : `<button class="icon-btn" data-action="exp-delete" data-id="${x.id}" aria-label="حذف">${icon('trash', 'sm')}</button>`}</td></tr>`).join('')
+          <td>${x.ref ? `<a class="pill" href="#/admin/hr" title="يُلغى من الفريق ← الحضور والرواتب">${x.ref === 'payroll' ? 'راتب' : 'سحب من الراتب'}</a>` : `<button class="icon-btn" data-action="exp-delete" data-id="${x.id}" aria-label="حذف">${icon('trash', 'sm')}</button>`}</td></tr>`).join('')
           || `<tr><td colspan="6" class="muted">لا مصروفات في هذه الفترة. <button class="btn sm" data-action="exp-new">${icon('plus', 'sm')} سجّل مصروف</button></td></tr>`}</tbody></table></div>
         <p class="muted small" style="margin:0">المصروفات تنطرح من الربح الإجمالي بالتقارير حتى يطلع صافي الربح. المصروف المدفوع من الدرج ينسجل هم كسحب من الوردية.</p>
       </section>`;
