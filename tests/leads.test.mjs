@@ -57,7 +57,7 @@ test('المزوّد يتابع الطلبات ويحرر محتوى الموق�
   assert.equal(u.body.status, 'contacted');
   assert.equal((await call('a', 'POST', '/api/platform/leads/lead-1', { status: 'maybe' })).body.error, 'INVALID_CHOICE');
 
-  assert.deepEqual((await call('v', 'GET', '/api/site')).body, { whatsapp: '9647700000000', trusted: [], testimonials: [], plans: { month: 50000, year: 500000, advisor: 30000 } });
+  assert.deepEqual((await call('v', 'GET', '/api/site')).body, { whatsapp: '9647700000000', trusted: [], testimonials: [], plans: { month: 50000, year: 600000, advisor: 30000 } });
   await call('a', 'PUT', '/api/platform/site', { trusted: [{ name: 'كوفي النخلة', city: 'البصرة' }], testimonials: [{ name: 'سارة', shop: 'كوفي النخلة', quote: 'الدرج صار يطابق كل يوم.' }] });
   const site = (await call('v', 'GET', '/api/site')).body;
   assert.equal(site.trusted[0].name, 'كوفي النخلة');

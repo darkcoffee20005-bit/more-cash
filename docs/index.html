@@ -8232,7 +8232,7 @@ const DEFAULT_CONFIG = {
   details: 'اشتراك شهري في مور كاش: البيع، المخزون، الموظفون والرواتب، والتقارير، مع الدعم.',
   methods: [],
   whatsapp: null,
-  plans: { month: 50_000, year: 500_000, advisor: DEFAULT_ADVISOR_PRICE }, // الأسعار الموحّدة: الموقع التعريفي وصفحة الاشتراك (دينار)
+  plans: { month: 50_000, year: 600_000, advisor: DEFAULT_ADVISOR_PRICE }, // الأسعار الموحّدة: الموقع التعريفي وصفحة الاشتراك (دينار)
 };
 
 /** إضافة أشهر تقويمية (31 كانون الثاني + شهر = آخر شباط) */
@@ -8599,7 +8599,7 @@ function createLeads({ db, now, audit = async () => {} }) {
   /** محتوى الموقع العام: من يثق بنا، والآراء، والأسعار وواتساب من إعدادات المزوّد (نفس ما في صفحة الاشتراك) */
   async function site() {
     const [c, main] = await Promise.all([CONFIG().findOne({ _id: 'site' }), CONFIG().findOne({ _id: 'main' })]);
-    return { trusted: c?.trusted ?? [], testimonials: c?.testimonials ?? [], plans: { month: 50_000, year: 500_000, advisor: 30_000, ...(main?.plans ?? {}) }, whatsapp: main?.whatsapp || null };
+    return { trusted: c?.trusted ?? [], testimonials: c?.testimonials ?? [], plans: { month: 50_000, year: 600_000, advisor: 30_000, ...(main?.plans ?? {}) }, whatsapp: main?.whatsapp || null };
   }
 
   async function saveSite(admin, body = {}) {
@@ -12638,7 +12638,7 @@ const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWit
 const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
 const img = (name) => `${BASE()}/img/site/${name}.webp`;
 const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
-const PRICE = { month: 50_000, year: 500_000, advisor: 30_000 };
+const PRICE = { month: 50_000, year: 600_000, advisor: 30_000 };
 const num = (n) => n.toLocaleString('en-US');
 // السعر من إعدادات المزوّد (نفس صفحة الاشتراك)، والقيم الثابتة احتياط قبل التحميل
 const plans = () => S().info?.plans ?? PRICE;
@@ -12664,18 +12664,20 @@ const MODULES = [
   ['sale', 'نقاط البيع', 'كاشير سريع على الآيباد', ['صور جاهزة لأشهر الأصناف تطلع وحدها حسب الاسم، أو صورك انت', 'وضع ليلي مريح للعين، ونهاري بلمسة', 'الحجم والإضافات بلمسة، والسعر يُحسب وحده', 'دفع نقد أو كي أو الاثنين بنفس الطلب', 'منيوك الحالي ينربط من إكسل أو نص أو صورة']],
   ['table', 'الطاولات', 'خريطة صالتك كما هي', ['ترسم الطاولات وأماكنها بالسحب', 'المشغولة تبين بمبلغها، والفارغة تنختار بلمسة', 'تذكرة مفتوحة لكل طاولة لحد الدفع']],
   ['list', 'اطلب من الطاولة', 'الزبون يطلب من موبايله', ['رمز QR لكل طاولة، ومنيو بشعار مقهاك وصور أصنافك', 'يطلب وهو على واي فاي المقهى فقط', 'يعدّل أو يلغي طلبه خلال أول دقيقة، والكاشير يتبلّغ', 'الكاشير يقبل أو يرفض، والطلب يوصل للتحضير']],
-  ['bolt', 'البيجر', 'تلفون الزبون هو اللي يناديه', ['بعد الدفع يمسح رمز QR من الشاشة ويقعد', 'لما يجهز طلبه: تلفونه يرن ويهتز «طلبك جاهز»', 'بلا أجهزة بيجر ولا تطبيق، ومجاني بكل الباقات']],
+  ['bolt', 'البيجر', 'تلفون الزبون هو اللي يناديه', ['بعد الدفع يمسح رمز QR من الشاشة ويقعد', 'لما يجهز طلبه: تلفونه يرن مثل المكالمة ويهتز لحد ما يدوس «وصلني»', 'بلا أجهزة بيجر ولا تطبيق، ومجاني بكل الباقات']],
   ['cup', 'شاشة التحضير', 'الطلب يوصل للباريستا لحظة الدفع', ['الطلبات بالترتيب ومع وقت الانتظار', 'الإلغاء بسبب واضح وباسم الموظف', 'ما انحضّر وانلغى ينحسب هدراً']],
-  ['box', 'المخزون والمشتريات', 'تعرف شكد عندك قبل لا يخلص', ['كل بيعة تخصم مكونات وصفتها تلقائياً', 'تنبيه قبل النفاد بحد لكل مادة', 'استلام البضاعة يدوياً أو بتصوير فاتورة المورد', 'جرد وهدر، والرصيد ما ينزل تحت الصفر']],
+  ['box', 'المخزون والمشتريات', 'تعرف شكد عندك قبل لا يخلص', ['كل بيعة تخصم مكونات وصفتها تلقائياً', 'تنبيه قبل النفاد بحد لكل مادة', 'استلام البضاعة يدوياً أو بتصوير فاتورة المورد', 'جرد وهدر، والرصيد ما ينزل تحت الصفر', 'مادة ما تحتاجها؟ تنحذف نهائياً وباقيها ينحسب هدراً']],
   ['cash', 'الورديات والدرج', 'الدرج يطابق آخر اليوم', ['المتوقع بالدرج مقابل الموجود', 'كل سحب وإدخال بسببه واسم صاحبه', 'إغلاق الوردية بتقرير جاهز']],
-  ['clock', 'الحضور والدوام', 'شاشة حضور على جهاز الكاشير', ['الموظف يدوس اسمه ويكتب رمزه', 'جدول دوام: التأخير والغياب والإضافي تلقائياً', 'إجازات برصيد سنوي وموافقة المدير']],
+  ['clock', 'الحضور والدوام', 'شاشة حضور على جهاز الكاشير', ['الموظف يدوس اسمه ويكتب رمزه', 'جدول دوام: التأخير والغياب والإضافي تلقائياً', 'إجازات برصيد سنوي وموافقة المدير', 'صفحة «سجلي» للموظف، تفتحها انت لمن تريد']],
   ['wallet', 'الرواتب', 'راتب كل شهر بلا نقاش', ['قسيمة مفصّلة تنطبع أو تنرسل واتساب', 'السحب من الراتب ينخصم بنهاية الشهر', 'الصرف ينسجل مصروفاً ويقفل الشهر']],
   ['chart', 'التقارير وصافي الربح', 'ربحك الحقيقي كل يوم', ['من المبيعات للربح الصافي: كلفة المكونات والمصاريف والرواتب والنقص', '«وين راحت فلوسك؟» بحلقة ملونة بصفحة وحدة', 'ينبهك إذا صنف كلفته صارت أعلى من سعره، ويمنع غلطة الكيلو بدل الغرام', 'المتابعة: اليوم مقابل أمس، والأسبوع مقابل اللي قبله']],
   ['print', 'الطباعة والإيصالات', 'إيصال بشعار مقهاك', ['طابعة 80 مم أو 58 مم، أو فاتورة A4', 'طباعة تلقائية بعد البيع، وتذكرة مطبخ بلا أسعار', 'مشاركة الإيصال والتقرير اليومي بواتساب']],
-  ['star', 'العملاء والولاء', 'كل المزايا بفاتورة وحدة', ['نقاط ومستويات، وكوبونات خصم برمز، ورصيد محفظة مدفوع مسبقاً', 'بس اكتب رقم موبايل الزبون: نقاطه ورصيده وطلبه المعتاد قدامك', 'بطاقة أختام: كل 6 أكواب السابع مجاناً، يشوفها الزبون بتلفونه', 'حساسيته وتفضيلاته توصل لتذكرة التحضير', 'هدية عيد ميلاد، ورسالة واتساب للغائبين']],
-  ['card', 'بطاقتي للزبون', 'الزبون يشوف نقاطه من تلفونه', ['مستواه وشكد باقي للمستوى الجاي', 'نقاطه وقيمتها، ورصيد محفظته، وعروضه', 'رابط ترسله إله بواتساب، أو يطلع بصفحة الطلب والبيجر']],
+  ['star', 'العملاء والولاء', 'كل المزايا بفاتورة وحدة', ['نقاط ومستويات، وكوبونات خصم برمز، ورصيد محفظة مدفوع مسبقاً', 'بس اكتب رقم موبايل الزبون: نقاطه ورصيده وطلبه المعتاد قدامك', 'بطاقة أختام تحددها انت: كل كم كوب ومن أي أصناف، والمجاني ينخصم وحده', 'حساسيته وتفضيلاته توصل لتذكرة التحضير', 'هدية عيد ميلاد، ورسالة واتساب للغائبين']],
+  ['card', 'بطاقتي للزبون', 'كارت عضوية على تلفون الزبون', ['كارت بلون مستواه (برونزي، فضي، ذهبي، ماسي) وشعار مقهاك واسمه', 'كارت أختام مثل الورقي، والمجاني يلمع لما يكمّل', 'نقاطه وقيمتها، وشكد باقي للمستوى الجاي، ورصيده وعروضه', 'رابط ترسله إله بواتساب، أو يطلع بصفحة الطلب والبيجر']],
+  ['shield', 'الصلاحيات', 'كل موظف يشوف شغله بس', ['الإيصالات والمبالغ للمالك والكاشير فقط', 'الباريستا يشوف الطلبات بلا أسعار', 'كل عملية حساسة تنسجل باسم صاحبها']],
   ['layers', 'ربط المنيو', 'منيوك جاهز بدقايق', ['الصق من إكسل أو اكتبه نص حر', 'أو صوّر المنيو والبرنامج يقراه', 'الأحجام والأسعار تترتب وحدها، وتراجعها قبل الحفظ']],
   ['branch', 'الفروع', 'أكثر من مقهى بحساب واحد', ['كل فرع بمخزونه وموظفيه', 'تبديل الفرع على الجهاز للمالك', 'تقرير مجمّع لكل الفروع']],
+  ['spark', 'المستشار الذكي', 'إضافة: مستشار يقرأ أرقامك', ['تسأله بالعراقي: شنو صار بالمبيعات وليش؟', 'يقترح أي صنف تركز عليه وأي سعر يحتاج مراجعة', 'يقرأ بيانات مقهاك فقط وما يغيّر شي بدونك']],
   ['wifi', 'بلا إنترنت', 'البيع ما يوقف أبداً', ['المبيعات تنحفظ على الجهاز', 'تنرسل وحدها أول ما يرجع الاتصال', 'وكل بيعة تنحسب لورديتها الصحيحة']],
 ];
 
@@ -12697,6 +12699,7 @@ const SHOTS = [
   ['hr-team', 'الموظفون', 'الموظفون والأداء', 'الساعات والأيام والتأخير والإضافي والمبيعات لكل موظف.'],
   ['hr-payroll', 'الرواتب', 'كشف الرواتب', 'المستحق والخصومات والسحوبات لكل موظف، وصرف بلمسة يقفل الشهر.'],
   ['daily', 'التقرير اليومي', 'التقرير اليومي', 'مبيعات اليوم والموارد المصروفة والإلغاءات، للطباعة أو المشاركة.'],
+  ['card', 'بطاقتي', 'بطاقة الزبون على تلفونه', 'كارت عضوية بلون مستواه، وكارت أختام مثل الورقي: يشوفه بصفحة الطلب والبيجر وبرابط بواتساب.'],
   ['customer', 'الزبون', 'الزبون على الطلب', 'نقاطه ومستواه، وطلبه المعتاد بلمسة، ورصيد محفظته وشحنها من نفس النافذة.'],
   ['receipts', 'الإيصالات', 'الإيصالات', 'بحث وفلاتر باليوم ونوع الدفع، وطباعة 80 أو 58 مم أو A4، والاسترجاع والإلغاء.'],
   ['pos-light', 'الوضع النهاري', 'الوضع النهاري', 'الليلي هو الافتراضي ومريح للعين، وإذا تحب النهاري بلمسة من زر الشمس وينحفظ على الجهاز.'],
@@ -12715,7 +12718,7 @@ const WHY = [
   ['shield', 'حسابات مضمونة', 'كل تحديث يمر بفحوصات آلية ومحاكاة أيام عمل كاملة قبل ما يوصلك.'],
   ['chart', 'أرقام تفهمها', 'صافي ربحك ووين راحت فلوسك، بالدينار وبدون كسور.'],
   ['wifi', 'يشتغل بلا إنترنت', 'انقطاع الإنترنت ما يوقف البيع، وكل شي يتزامن وحده.'],
-  ['lock', 'بياناتك إلك وحدك', 'كل مقهى معزول تماماً، ولكل موظف رمزه وصلاحياته.'],
+  ['lock', 'بياناتك إلك وحدك', 'كل مقهى معزول تماماً، ولكل موظف رمزه وصلاحياته، والمبالغ للمالك والكاشير فقط.'],
 ];
 
 const KINDS = { cafe: 'الكافيهات', restaurant: 'المطاعم', quick: 'الخدمة السريعة' };
@@ -12738,7 +12741,9 @@ const FAQ = [
   ['شكد ياخذ التشغيل؟', 'تسوي الحساب وتضيف أصنافك وتبدي تبيع بنفس اليوم. وإذا تحب، نساعدك بالإعداد بعرض مجاني.'],
   ['أقدر أجرّب قبل ما أشترك؟', 'إي. سجّل مجاناً: أول 30 يوم بكل الميزات، وبعدها يبقى البيع والإيصالات مجانية دائماً. تشترك لما تحتاج المخزون والموظفين والتقارير، وبياناتك ما تنحذف.'],
   ['لازم أصوّر كل أصنافي؟', 'لا. أشهر الأصناف (لاتيه، كابتشينو، آيس لاتيه، شاي، كرواسون…) إلها صور جاهزة تطلع وحدها حسب اسم الصنف. وتگدر ترفع صورك أو تختار إيموجي بأي وقت.'],
-  ['شلون الزبون يعرف إن طلبه جهز؟', 'بالبيجر: بعد الدفع يمسح رمز QR من شاشة الكاشير، ولما يجهز الطلب تلفونه يرن ويهتز «طلبك جاهز». بلا أجهزة ولا تطبيق، ومجاني بكل الباقات.'],
+  ['شلون الزبون يعرف إن طلبه جهز؟', 'بالبيجر: بعد الدفع يمسح رمز QR من شاشة الكاشير، ولما يجهز الطلب تلفونه يرن مثل المكالمة والشاشة تومض لحد ما يدوس «وصلني». بلا أجهزة ولا تطبيق، ومجاني بكل الباقات.'],
+  ['أقدر أسوي بطاقة أختام مثل الكارت الورقي؟', 'إي. تحدد كل كم كوب (مثلاً 6 والسابع مجاناً) ومن أي أصناف، والزبون يشوف أختامه على تلفونه. لما يكمّل، الكاشير يدوس زر والكوب المجاني ينخصم وحده، والاسترجاع يرجّع الأختام.'],
+  ['شنو «المستشار الذكي»؟', 'إضافة اختيارية فوق الاشتراك الكامل: مستشار بالذكاء الاصطناعي تسأله عن مقهاك بالعراقي، يقرأ مبيعاتك وربحك ومصاريفك ومخزونك ويقترح عليك. يقرأ بيانات مقهاك فقط، وما يغيّر أي شي بدونك.'],
   ['شلون الدعم الفني؟', 'دعم بالعربي على واتساب، وتحديثات مستمرة بدون كلفة إضافية.'],
 ];
 
@@ -12888,15 +12893,13 @@ function testimonials(info) {
 function pricing(s) {
   const yearly = s.bill === 'year';
   const P = plans();
-  const save = P.month * 12 - P.year;
-  const months = Math.floor(save / P.month);
   const link = wa('مرحباً، عندي أكثر من فرع وأريد سعر مور كاش للسلسلة.');
   return `<section class="st-sec" id="pricing"><div class="st-wrap">
     ${head('الباقات والأسعار', 'ابدأ مجاناً… واشترك لما تحتاج أكثر', `أول ${TRIAL_DAYS} يوم بكل الميزات · البيع مجاني دائماً · دعم بالعربي`)}
     <div class="st-seg-row">
       <div class="st-seg" role="tablist">${Object.entries(KINDS).map(([k, t]) => `<button type="button" class="${s.kind === k ? 'on' : ''}" data-action="st-kind" data-k="${k}">${t}</button>`).join('')}</div>
       <div class="st-bill"><button type="button" class="${!yearly ? 'on' : ''}" data-action="st-bill" data-k="month">شهري</button>
-        <button type="button" class="${yearly ? 'on' : ''}" data-action="st-bill" data-k="year">سنوي${months > 0 ? ` <span class="save">وفّر ${months === 1 ? 'شهر' : months === 2 ? 'شهرين' : `${months} أشهر`}</span>` : ''}</button></div>
+        <button type="button" class="${yearly ? 'on' : ''}" data-action="st-bill" data-k="year">سنوي</button></div>
     </div>
     <div class="st-plans">
       <article class="st-plan">
@@ -12910,7 +12913,7 @@ function pricing(s) {
         <span class="st-badge">الأنسب لمقهاك</span>
         <h3>مور كاش الكامل</h3><p class="muted">لـ${KINDS[s.kind]} · لكل فرع</p>
         <p class="st-price"><b>${num(yearly ? P.year : P.month)}</b><span>د.ع / ${yearly ? 'سنوياً' : 'شهرياً'}</span></p>
-        <p class="st-price-note">${yearly ? (save > 0 ? `بدل ${num(P.month * 12)} د.ع — توفّر ${num(save)} د.ع` : '') : (save > 0 ? `أو ${num(P.year)} د.ع سنوياً وتوفّر ${num(save)} د.ع` : `أو ${num(P.year)} د.ع سنوياً`)}</p>
+        <p class="st-price-note">${yearly ? 'تدفع مرة وحدة وترتاح سنة كاملة' : `أو ${num(P.year)} د.ع سنوياً`} · بلا عقود</p>
         <ul>${PLAN_FEATURES[s.kind].map((f) => `<li>${icon('check', 'sm')}${f}</li>`).join('')}</ul>
         <a class="st-btn dark block" href="${href('book')}">احجز عرضك المجاني</a>
       </article>
@@ -12965,7 +12968,7 @@ function siteView(s) {
     ${spotlight('team', 'الموظفون والرواتب', 'رواتب تنحسب وحدها', 'الحضور من جهاز الكاشير، والتأخير والإضافي والسحوبات تنحسب تلقائياً لحد القسيمة.',
       [['حضور برمز الموظف', 'شاشة وحدة على الكاشير لكل الموظفين'], ['سحب من الراتب', 'ينخصم من راتب نفس الشهر بنهايته'], ['قسيمة مفصّلة', 'تنطبع أو تنرسل واتساب، والصرف يقفل الشهر']], 'hr-payroll', 'كشف الرواتب في مور كاش')}
     ${spotlight('loyalty', 'العملاء والولاء', 'منو گال لازم تختار بين النقاط والخصم والرصيد؟', 'ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.',
-      [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']], 'customer', 'ملف الزبون على الطلب في مور كاش', true)}
+      [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه أو ياخذ خصم'], ['بطاقة أختام', 'كل 6 أكواب السابع مجاناً، أو العدد اللي تختاره'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']], 'customer', 'ملف الزبون على الطلب في مور كاش', true)}
     ${audience()}${why()}${testimonials(st.info)}${pricing(st)}${faq()}${footer()}${waFloat()}</div>`;
 }
 
@@ -16028,7 +16031,7 @@ function overviewView(p, pendingReqs) {
       ${ready.length ? ready.slice(0, 8).map((r) => `<div class="pf-ready"><div><b>${esc(r.name)}</b>${r.referredBy ? ` <span class="pill">دعوة ${esc(r.referredBy)}</span>` : ''}<small>${r.lead.reasons.map(esc).join(' · ')}</small></div>
         <span class="muted small">${esc(r.ownerName ?? '')}</span></div>`).join('')
         : '<p class="muted small" style="margin:0">لا أحد بعد. يظهر هنا المقهى المجاني اللي يبيع بانتظام ويحاول ميزات مدفوعة، أو تجربته تنتهي خلال أسبوع.</p>'}
-      <p class="muted small" style="margin:0">اتصل بهم واعرض شهراً بسعر الإطلاق. التفعيل من «العملاء».</p>
+      <p class="muted small" style="margin:0">اتصل بهم وكلّمهم عن الاشتراك. التفعيل من «العملاء».</p>
     </section>
     <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من الموقع للاشتراك</h2><span class="pill olive">${recent.length ? Math.round((won / recent.length) * 100) : 0}% تحويل</span></div>
       ${funnel.map(([t, n]) => `<div class="pf-funnel"><span>${t}</span><div class="bar"><i style="width:${Math.round((n / max) * 100)}%"></i></div><b>${n}</b></div>`).join('')}
@@ -16037,7 +16040,7 @@ function overviewView(p, pendingReqs) {
         <button class="btn sm" data-action="pf-tab" data-k="config">الأسعار</button><a class="btn sm" href="/#/site" target="_blank" rel="noopener">${icon('expand', 'sm')} عرض الموقع</a></div>
     </section>
     <section class="card pad stack"><h2>الموقع الآن</h2>
-      <p style="margin:0">الأسعار: <b>${(p.config?.plans?.month ?? 50000).toLocaleString('en-US')}</b> د.ع شهرياً · <b>${(p.config?.plans?.year ?? 500000).toLocaleString('en-US')}</b> د.ع سنوياً</p>
+      <p style="margin:0">الأسعار: <b>${(p.config?.plans?.month ?? 50000).toLocaleString('en-US')}</b> د.ع شهرياً · <b>${(p.config?.plans?.year ?? 600000).toLocaleString('en-US')}</b> د.ع سنوياً</p>
       <p style="margin:0">«يثقون بمور كاش»: <b>${p.site?.trusted?.length ?? 0}</b> مقهى · آراء العملاء: <b>${p.site?.testimonials?.length ?? 0}</b>${!(p.site?.trusted?.length) ? ' <span class="pill warn">تظهر مستطيلات فارغة</span>' : ''}</p>
       <p style="margin:0">واتساب الموقع: ${p.config?.whatsapp ? `<span dir="ltr">${esc(p.config.whatsapp)}</span>` : '<span class="muted">رقم الدعم الافتراضي للخادم</span> <button class="link-btn" data-action="pf-tab" data-k="config">غيّره</button>'}</p>
     </section>
@@ -16095,12 +16098,12 @@ function siteForm(p) {
 const priceNum = (v) => Number(String(v ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x06f0).replace(/\D/g, ''));
 function planHint(plans) {
   const m = priceNum(plans?.month ?? 50000);
-  const y = priceNum(plans?.year ?? 500000);
+  const y = priceNum(plans?.year ?? 600000);
   if (!m || !y) return '<span style="color:var(--bad)">اكتب السعرين بالدينار</span>';
-  const save = m * 12 - y;
-  return `${m.toLocaleString('en-US')} د.ع شهرياً · ${y.toLocaleString('en-US')} د.ع سنوياً · ${save > 0
-    ? `السنوي يوفّر ${save.toLocaleString('en-US')} د.ع`
-    : '<span style="color:var(--warn)">السنوي مو أرخص من 12 شهر، فما يظهر «وفّر» بالموقع</span>'}`;
+  // قرار المالك 2026-12-06: بلا خصم — السنوي = 12 شهر، والموقع ما يعرض أي «توفير»
+  return `${m.toLocaleString('en-US')} د.ع شهرياً · ${y.toLocaleString('en-US')} د.ع سنوياً · ${y === m * 12
+    ? 'بلا خصم (السنوي = 12 شهر)'
+    : `<span style="color:var(--warn)">السنوي لازم يكون ${(m * 12).toLocaleString('en-US')} حتى يكون بلا خصم</span>`}`;
 }
 
 function configForm(p) {
@@ -16110,7 +16113,7 @@ function configForm(p) {
       <h2>الأسعار وما يراه العميل</h2>
       <div class="grid-2">
         ${field('السعر الشهري (د.ع)', `<input id="cf-pm" value="${c.plans?.month ?? 50000}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="month">`)}
-        ${field('السعر السنوي (د.ع)', `<input id="cf-py" value="${c.plans?.year ?? 500000}" inputmode="numeric" dir="ltr" maxlength="10" data-input="pf-cfg-plan" data-k="year">`)}</div>
+        ${field('السعر السنوي (د.ع)', `<input id="cf-py" value="${c.plans?.year ?? 600000}" inputmode="numeric" dir="ltr" maxlength="10" data-input="pf-cfg-plan" data-k="year">`)}</div>
       <p class="small" style="margin:0" id="cf-plan-hint">${planHint(c.plans)}</p>
       ${field('إضافة «المستشار الذكي» شهرياً (د.ع)', `<input id="cf-pa" value="${c.plans?.advisor ?? 30000}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="advisor">`, 'فوق الاشتراك، يظهر بالموقع وبصفحة المستشار. 0 = يخفي السعر')}
       <p class="muted small" style="margin:0">نفس السعر يظهر في الموقع (قسم الأسعار) وفي صفحة الاشتراك داخل البرنامج.</p>
@@ -16372,7 +16375,7 @@ on({
     const c = P().cfgDraft;
     const methods = c.methods.filter((m) => m.label.trim() || m.value.trim());
     if (methods.some((m) => !m.label.trim() || !m.value.trim())) throw new Error('أكمل اسم الطريقة ورقمها، أو احذف السطر');
-    const plans = { month: priceNum(c.plans?.month ?? 50000), year: priceNum(c.plans?.year ?? 500000), advisor: priceNum(c.plans?.advisor ?? 30000) };
+    const plans = { month: priceNum(c.plans?.month ?? 50000), year: priceNum(c.plans?.year ?? 600000), advisor: priceNum(c.plans?.advisor ?? 30000) };
     if (plans.month < 1000 || plans.year < 1000) throw new Error('اكتب السعر الشهري والسنوي بالدينار (1,000 على الأقل)');
     if (plans.month > 100_000_000 || plans.year > 1_000_000_000) throw new Error('السعر كبير جداً: الشهري حتى 100 مليون، والسنوي حتى مليار دينار');
     P().config = await put('/api/platform/config', { price: c.price, details: c.details, whatsapp: c.whatsapp || null, methods, plans });
@@ -16608,7 +16611,6 @@ function subscriptionView(s) {
   const methods = cfg?.methods ?? [];
   const plans = cfg?.plans;
   const year = sub.period === 'year';
-  const save = plans && plans.month * 12 > plans.year ? plans.month * 12 - plans.year : 0;
   const isFull = st.status === 'active' || (st.status === 'trial' && !st.auto);
   const showPay = !(st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq);
 
@@ -16623,7 +16625,7 @@ function subscriptionView(s) {
   const progress = st.auto && st.daysLeft !== null ? Math.max(4, Math.min(100, Math.round((st.daysLeft / TRIAL_DAYS) * 100))) : null;
 
   const priceBlock = plans ? `<div class="sp-price"><b>${num(year ? plans.year : plans.month)}</b><span>د.ع / ${year ? 'سنة' : 'شهر'}</span></div>
-      <p class="sp-note">${year ? `يعني ${num(Math.round(plans.year / 12))} د.ع بالشهر${save ? ` · توفّر ${num(save)} د.ع` : ''}` : save ? `أو ${num(plans.year)} د.ع سنوياً وتوفّر ${num(save)}` : '&nbsp;'}</p>`
+      <p class="sp-note">${year ? 'تدفع مرة وحدة وترتاح سنة كاملة' : `أو ${num(plans.year)} د.ع سنوياً`}</p>`
     : cfg?.price ? `<div class="sp-price"><b style="font-size:1.6rem">${esc(cfg.price)}</b></div>` : '<div class="sp-price skeleton"></div>';
   const fullCta = isFull ? `<span class="sp-current">${icon('check', 'sm')} باقتك الحالية</span>`
     : `<button class="btn primary lg sp-cta" data-action="sub-go">${pendingReq ? 'متابعة طلبك' : 'اشترك بالباقة الكاملة'}</button>`;
@@ -16644,7 +16646,7 @@ function subscriptionView(s) {
 
       <section class="sub-sec"><div class="sub-sec-head"><h2>الباقات</h2>
         ${plans ? `<div class="seg sub-period" role="group" aria-label="مدة الاشتراك"><button type="button" class="${year ? '' : 'on'}" data-action="sub-period" data-k="month">شهري</button>
-          <button type="button" class="${year ? 'on' : ''}" data-action="sub-period" data-k="year">سنوي${save ? ` <small>وفّر ${num(save)}</small>` : ''}</button></div>` : ''}</div>
+          <button type="button" class="${year ? 'on' : ''}" data-action="sub-period" data-k="year">سنوي</button></div>` : ''}</div>
         <div class="sub-plans${info?.freeTier ? '' : ' one'}">
           ${info?.freeTier ? `<article class="sp-card"><h3>المجانية</h3><div class="sp-price"><b>0</b><span>د.ع · دائماً</span></div><p class="sp-note">للبيع اليومي بلا اشتراك</p>
             <ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')}${x}</li>`).join('')}</ul>

@@ -157,7 +157,7 @@ function overviewView(p, pendingReqs) {
       ${ready.length ? ready.slice(0, 8).map((r) => `<div class="pf-ready"><div><b>${esc(r.name)}</b>${r.referredBy ? ` <span class="pill">دعوة ${esc(r.referredBy)}</span>` : ''}<small>${r.lead.reasons.map(esc).join(' · ')}</small></div>
         <span class="muted small">${esc(r.ownerName ?? '')}</span></div>`).join('')
         : '<p class="muted small" style="margin:0">لا أحد بعد. يظهر هنا المقهى المجاني اللي يبيع بانتظام ويحاول ميزات مدفوعة، أو تجربته تنتهي خلال أسبوع.</p>'}
-      <p class="muted small" style="margin:0">اتصل بهم واعرض شهراً بسعر الإطلاق. التفعيل من «العملاء».</p>
+      <p class="muted small" style="margin:0">اتصل بهم وكلّمهم عن الاشتراك. التفعيل من «العملاء».</p>
     </section>
     <section class="card pad stack"><div class="row"><h2 style="margin-inline-end:auto">من الموقع للاشتراك</h2><span class="pill olive">${recent.length ? Math.round((won / recent.length) * 100) : 0}% تحويل</span></div>
       ${funnel.map(([t, n]) => `<div class="pf-funnel"><span>${t}</span><div class="bar"><i style="width:${Math.round((n / max) * 100)}%"></i></div><b>${n}</b></div>`).join('')}
@@ -166,7 +166,7 @@ function overviewView(p, pendingReqs) {
         <button class="btn sm" data-action="pf-tab" data-k="config">الأسعار</button><a class="btn sm" href="/#/site" target="_blank" rel="noopener">${icon('expand', 'sm')} عرض الموقع</a></div>
     </section>
     <section class="card pad stack"><h2>الموقع الآن</h2>
-      <p style="margin:0">الأسعار: <b>${(p.config?.plans?.month ?? 50000).toLocaleString('en-US')}</b> د.ع شهرياً · <b>${(p.config?.plans?.year ?? 500000).toLocaleString('en-US')}</b> د.ع سنوياً</p>
+      <p style="margin:0">الأسعار: <b>${(p.config?.plans?.month ?? 50000).toLocaleString('en-US')}</b> د.ع شهرياً · <b>${(p.config?.plans?.year ?? 600000).toLocaleString('en-US')}</b> د.ع سنوياً</p>
       <p style="margin:0">«يثقون بمور كاش»: <b>${p.site?.trusted?.length ?? 0}</b> مقهى · آراء العملاء: <b>${p.site?.testimonials?.length ?? 0}</b>${!(p.site?.trusted?.length) ? ' <span class="pill warn">تظهر مستطيلات فارغة</span>' : ''}</p>
       <p style="margin:0">واتساب الموقع: ${p.config?.whatsapp ? `<span dir="ltr">${esc(p.config.whatsapp)}</span>` : '<span class="muted">رقم الدعم الافتراضي للخادم</span> <button class="link-btn" data-action="pf-tab" data-k="config">غيّره</button>'}</p>
     </section>
@@ -224,12 +224,12 @@ function siteForm(p) {
 const priceNum = (v) => Number(String(v ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x06f0).replace(/\D/g, ''));
 function planHint(plans) {
   const m = priceNum(plans?.month ?? 50000);
-  const y = priceNum(plans?.year ?? 500000);
+  const y = priceNum(plans?.year ?? 600000);
   if (!m || !y) return '<span style="color:var(--bad)">اكتب السعرين بالدينار</span>';
-  const save = m * 12 - y;
-  return `${m.toLocaleString('en-US')} د.ع شهرياً · ${y.toLocaleString('en-US')} د.ع سنوياً · ${save > 0
-    ? `السنوي يوفّر ${save.toLocaleString('en-US')} د.ع`
-    : '<span style="color:var(--warn)">السنوي مو أرخص من 12 شهر، فما يظهر «وفّر» بالموقع</span>'}`;
+  // قرار المالك 2026-12-06: بلا خصم — السنوي = 12 شهر، والموقع ما يعرض أي «توفير»
+  return `${m.toLocaleString('en-US')} د.ع شهرياً · ${y.toLocaleString('en-US')} د.ع سنوياً · ${y === m * 12
+    ? 'بلا خصم (السنوي = 12 شهر)'
+    : `<span style="color:var(--warn)">السنوي لازم يكون ${(m * 12).toLocaleString('en-US')} حتى يكون بلا خصم</span>`}`;
 }
 
 function configForm(p) {
@@ -239,7 +239,7 @@ function configForm(p) {
       <h2>الأسعار وما يراه العميل</h2>
       <div class="grid-2">
         ${field('السعر الشهري (د.ع)', `<input id="cf-pm" value="${c.plans?.month ?? 50000}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="month">`)}
-        ${field('السعر السنوي (د.ع)', `<input id="cf-py" value="${c.plans?.year ?? 500000}" inputmode="numeric" dir="ltr" maxlength="10" data-input="pf-cfg-plan" data-k="year">`)}</div>
+        ${field('السعر السنوي (د.ع)', `<input id="cf-py" value="${c.plans?.year ?? 600000}" inputmode="numeric" dir="ltr" maxlength="10" data-input="pf-cfg-plan" data-k="year">`)}</div>
       <p class="small" style="margin:0" id="cf-plan-hint">${planHint(c.plans)}</p>
       ${field('إضافة «المستشار الذكي» شهرياً (د.ع)', `<input id="cf-pa" value="${c.plans?.advisor ?? 30000}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="advisor">`, 'فوق الاشتراك، يظهر بالموقع وبصفحة المستشار. 0 = يخفي السعر')}
       <p class="muted small" style="margin:0">نفس السعر يظهر في الموقع (قسم الأسعار) وفي صفحة الاشتراك داخل البرنامج.</p>
@@ -501,7 +501,7 @@ on({
     const c = P().cfgDraft;
     const methods = c.methods.filter((m) => m.label.trim() || m.value.trim());
     if (methods.some((m) => !m.label.trim() || !m.value.trim())) throw new Error('أكمل اسم الطريقة ورقمها، أو احذف السطر');
-    const plans = { month: priceNum(c.plans?.month ?? 50000), year: priceNum(c.plans?.year ?? 500000), advisor: priceNum(c.plans?.advisor ?? 30000) };
+    const plans = { month: priceNum(c.plans?.month ?? 50000), year: priceNum(c.plans?.year ?? 600000), advisor: priceNum(c.plans?.advisor ?? 30000) };
     if (plans.month < 1000 || plans.year < 1000) throw new Error('اكتب السعر الشهري والسنوي بالدينار (1,000 على الأقل)');
     if (plans.month > 100_000_000 || plans.year > 1_000_000_000) throw new Error('السعر كبير جداً: الشهري حتى 100 مليون، والسنوي حتى مليار دينار');
     P().config = await put('/api/platform/config', { price: c.price, details: c.details, whatsapp: c.whatsapp || null, methods, plans });

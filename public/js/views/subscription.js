@@ -52,7 +52,6 @@ export function subscriptionView(s) {
   const methods = cfg?.methods ?? [];
   const plans = cfg?.plans;
   const year = sub.period === 'year';
-  const save = plans && plans.month * 12 > plans.year ? plans.month * 12 - plans.year : 0;
   const isFull = st.status === 'active' || (st.status === 'trial' && !st.auto);
   const showPay = !(st.status === 'active' && (st.daysLeft ?? 99) > 5 && !pendingReq);
 
@@ -67,7 +66,7 @@ export function subscriptionView(s) {
   const progress = st.auto && st.daysLeft !== null ? Math.max(4, Math.min(100, Math.round((st.daysLeft / TRIAL_DAYS) * 100))) : null;
 
   const priceBlock = plans ? `<div class="sp-price"><b>${num(year ? plans.year : plans.month)}</b><span>د.ع / ${year ? 'سنة' : 'شهر'}</span></div>
-      <p class="sp-note">${year ? `يعني ${num(Math.round(plans.year / 12))} د.ع بالشهر${save ? ` · توفّر ${num(save)} د.ع` : ''}` : save ? `أو ${num(plans.year)} د.ع سنوياً وتوفّر ${num(save)}` : '&nbsp;'}</p>`
+      <p class="sp-note">${year ? 'تدفع مرة وحدة وترتاح سنة كاملة' : `أو ${num(plans.year)} د.ع سنوياً`}</p>`
     : cfg?.price ? `<div class="sp-price"><b style="font-size:1.6rem">${esc(cfg.price)}</b></div>` : '<div class="sp-price skeleton"></div>';
   const fullCta = isFull ? `<span class="sp-current">${icon('check', 'sm')} باقتك الحالية</span>`
     : `<button class="btn primary lg sp-cta" data-action="sub-go">${pendingReq ? 'متابعة طلبك' : 'اشترك بالباقة الكاملة'}</button>`;
@@ -88,7 +87,7 @@ export function subscriptionView(s) {
 
       <section class="sub-sec"><div class="sub-sec-head"><h2>الباقات</h2>
         ${plans ? `<div class="seg sub-period" role="group" aria-label="مدة الاشتراك"><button type="button" class="${year ? '' : 'on'}" data-action="sub-period" data-k="month">شهري</button>
-          <button type="button" class="${year ? 'on' : ''}" data-action="sub-period" data-k="year">سنوي${save ? ` <small>وفّر ${num(save)}</small>` : ''}</button></div>` : ''}</div>
+          <button type="button" class="${year ? 'on' : ''}" data-action="sub-period" data-k="year">سنوي</button></div>` : ''}</div>
         <div class="sub-plans${info?.freeTier ? '' : ' one'}">
           ${info?.freeTier ? `<article class="sp-card"><h3>المجانية</h3><div class="sp-price"><b>0</b><span>د.ع · دائماً</span></div><p class="sp-note">للبيع اليومي بلا اشتراك</p>
             <ul>${FREE_LIST.map((x) => `<li>${icon('check', 'sm')}${x}</li>`).join('')}</ul>
