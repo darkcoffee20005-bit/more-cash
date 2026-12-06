@@ -247,7 +247,7 @@ export function createInventory(ctx) {
     const vs = await variants().find({ _id: { $in: [...new Set(rows.map((m) => m.variantId))] } }).toArray();
     const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set(vs.map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
     const vmap = new Map(vs.map((v) => [v._id, v]));
-    return rows.map((m) => {
+    return rows.filter((m) => vmap.has(m.variantId)).map((m) => {
       const v = vmap.get(m.variantId);
       const item = v ? items.get(v.itemId) : null;
       return {
@@ -317,6 +317,55 @@ export function createInventory(ctx) {
     return { checked: sums.size, fixed };
   }
 
+  // ---------------------------------------------------------------- حذف مادة نهائياً
+  // المادة (صنف ليس للبيع) تُحذف بكل أحجامها وصورتها. لا تُحذف إن كانت في وصفة صنف للبيع (MATERIAL_IN_USE بأسماء الأصناف).
+  // الرصيد المتبقي يُسجَّل هدراً بتكلفته (يُطرح من صافي الربح كأي نقص)، ودفتر الحركات يبقى كما هو للتدقيق.
+  async function materialOf(itemId) {
+    const item = await db.collection('items').findOne({ _id: checkId(itemId) });
+    if (!item || item.forSale) throw notFound('MATERIAL_NOT_FOUND');
+    const vs = await variants().find({ itemId: item._id }).toArray();
+    const ids = new Set(vs.map((v) => v._id));
+    const users = (await variants().find({ 'recipe.variantId': { $in: [...ids] } }).toArray());
+    const owners = new Map((await db.collection('items').find({ _id: { $in: [...new Set(users.map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    const usedBy = [...new Set(users.filter((v) => owners.get(v.itemId)?.active !== false).map((v) => {
+      const o = owners.get(v.itemId);
+      return o ? (v.name ? `${o.name} — ${v.name}` : o.name) : null;
+    }).filter(Boolean))];
+    return { item, vs, ids, users, owners, usedBy };
+  }
+
+  async function materialInfo(actor, itemId) {
+    requirePerm(actor, 'admin.catalog');
+    const { item, vs, usedBy } = await materialOf(itemId);
+    const stock = vs.reduce((a, v) => a + Math.max(0, v.stock ?? 0), 0);
+    return { id: item._id, name: item.name, unit: item.unit ?? 'قطعة', stock, value: vs.reduce((a, v) => a + (v.stock > 0 ? costOf(v.stock, v.costMilli ?? 0) : 0), 0), usedBy };
+  }
+
+  async function removeMaterial(actor, itemId, input = {}) {
+    requirePerm(actor, 'admin.catalog');
+    requirePerm(actor, 'admin.inventory');
+    const { item, vs, ids, users, owners, usedBy } = await materialOf(itemId);
+    if (usedBy.length) throw new AppError(409, 'MATERIAL_IN_USE', usedBy.slice(0, 8).join('، '));
+    if (str(input.confirmName, { field: 'confirmName', max: 80 }).trim() !== item.name.trim()) throw bad('NAME_MISMATCH');
+    // وصفات أصناف مؤرشفة تشير للمادة: يُشال السطر حتى لا تبقى وصفة مكسورة إن رجع الصنف
+    for (const v of users) if (owners.get(v.itemId)?.active === false || !owners.has(v.itemId)) {
+      await variants().updateOne({ _id: v._id }, { $set: { recipe: v.recipe.filter((r) => !ids.has(r.variantId)), updatedAt: now() } });
+    }
+    let writtenOff = 0;
+    for (const v of vs) {
+      if (v.stock > 0) {
+        const value = -costOf(v.stock, v.costMilli ?? 0);
+        await applyMove({ key: `matdel:${v._id}`, variantId: v._id, delta: -v.stock, reason: 'loss', by: actor, note: 'حذف المادة', value });
+        writtenOff += -value;
+      }
+    }
+    await variants().deleteMany({ itemId: item._id });
+    await db.collection('item_images').deleteOne({ _id: item._id });
+    await db.collection('items').deleteOne({ _id: item._id });
+    await audit({ ...ctx, actor }, 'inventory.delete', { itemId: item._id, name: item.name, stock: vs.reduce((a, v) => a + Math.max(0, v.stock ?? 0), 0), unit: item.unit ?? 'قطعة', writtenOff });
+    return { ok: true, name: item.name, writtenOff };
+  }
+
   /** تعديل حد التنبيه لمادة من شاشة المخزون (قيمة مطلقة، فتكرار الطلب لا يغيّر النتيجة) */
   async function setLowStock(actor, input = {}) {
     requirePerm(actor, 'admin.inventory');
@@ -330,5 +379,5 @@ export function createInventory(ctx) {
     return { variantId: v._id, lowStock, low: v.stock <= lowStock };
   }
 
-  return { applyMove, priceCheck, list, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
+  return { applyMove, priceCheck, list, materialInfo, removeMaterial, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
 }

@@ -6,13 +6,15 @@
 import { AppError, bad, id as checkId, int, str } from './core.js';
 import { TRIAL_DAYS, basicGate } from './plans.js';
 
+export const DEFAULT_ADVISOR_PRICE = 30_000; // المستشار الذكي شهرياً فوق الاشتراك (يغيّره المزوّد)
+
 const MAX_IMAGE = 600_000; // base64 لوصل التحويل (يصغّره المتصفح قبل الرفع)
 const DEFAULT_CONFIG = {
   price: '',
   details: 'اشتراك شهري في مور كاش: البيع، المخزون، الموظفون والرواتب، والتقارير، مع الدعم.',
   methods: [],
   whatsapp: null,
-  plans: { month: 50_000, year: 500_000 }, // الأسعار الموحّدة: الموقع التعريفي وصفحة الاشتراك (دينار)
+  plans: { month: 50_000, year: 500_000, advisor: DEFAULT_ADVISOR_PRICE }, // الأسعار الموحّدة: الموقع التعريفي وصفحة الاشتراك (دينار)
 };
 
 /** إضافة أشهر تقويمية (31 كانون الثاني + شهر = آخر شباط) */
@@ -98,7 +100,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
 
   async function config() {
     const c = await CONFIG().findOne({ _id: 'main' });
-    return { ...DEFAULT_CONFIG, ...(c ?? {}), _id: undefined };
+    return { ...DEFAULT_CONFIG, ...(c ?? {}), plans: { ...DEFAULT_CONFIG.plans, ...(c?.plans ?? {}) }, _id: undefined };
   }
 
   const publicRequest = (r) => ({ id: r._id, method: r.method, period: r.period ?? null, reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
@@ -268,6 +270,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const plans = body.plans === undefined ? cur.plans : {
       month: int(body.plans?.month, { field: 'plans.month', min: 1000, max: 100_000_000 }),
       year: int(body.plans?.year, { field: 'plans.year', min: 1000, max: 1_000_000_000 }),
+      advisor: body.plans?.advisor === undefined || body.plans?.advisor === '' || body.plans?.advisor === null ? (cur.plans?.advisor ?? DEFAULT_ADVISOR_PRICE) : int(body.plans.advisor, { field: 'plans.advisor', min: 0, max: 100_000_000 }),
     };
     const c = { plans, price: str(body.price, { field: 'price', max: 80, optional: true }) ?? '', details: str(body.details, { field: 'details', max: 1200, optional: true }) ?? '', methods, whatsapp, updatedAt: now(), updatedBy: admin.email };
     await CONFIG().updateOne({ _id: 'main' }, { $set: c }, { upsert: true });

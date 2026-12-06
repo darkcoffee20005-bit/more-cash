@@ -14,6 +14,7 @@ import { EMOJIS, guessEmoji } from '../emoji.js';
 import { itemArt } from '../item-art.js';
 import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
+import { advisorPage, loadAdvisor } from './advisor.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
 import { hidden, hideBtn, isBasic, lockTag, lockedView, locked } from '../plan.js';
@@ -23,6 +24,7 @@ const MAT_UNITS = ['غ', 'كغم', 'مل', 'لتر', 'قطعة', 'كوب', 'عل
 const SECTIONS = [
   ['dashboard', 'المتابعة', 'chart', 'admin.reports'],
   ['daily', 'تقرير اليوم', 'receipt', 'admin.reports'],
+  ['advisor', 'المستشار الذكي', 'spark', 'admin.settings'],
   ['reports', 'التقارير', 'list', 'admin.reports'],
   ['shifts', 'الورديات', 'clock', 'admin.reports'],
   ['expenses', 'المصروفات والربح', 'cash', 'admin.reports'],
@@ -38,10 +40,11 @@ const SECTIONS = [
   ['branches', 'الفروع', 'layers', 'admin.settings'],
   ['audit', 'سجل العمليات', 'list', 'admin.settings'],
 ];
-// ترتيب الإدارة (طلب المالك 2026-12-06): 16 قسماً في 6 مجاميع بالقائمة، وأقسام المجموعة تبويبات أعلى الصفحة.
+// ترتيب الإدارة (طلب المالك 2026-12-06): 17 قسماً في 7 مجاميع بالقائمة (والمستشار الذكي 2026-12-06)، وأقسام المجموعة تبويبات أعلى الصفحة.
 // الروابط #/admin/<قسم> كما هي، فلا يتغير أي رابط قديم.
 const GROUPS = [
   ['overview', 'نظرة عامة', 'chart', ['dashboard', 'daily']],
+  ['advisor', 'المستشار الذكي', 'spark', ['advisor']],
   ['numbers', 'الأرقام', 'list', ['reports', 'shifts', 'expenses']],
   ['menu', 'المنيو', 'cup', ['items', 'categories', 'modifiers', 'discounts', 'floor']],
   ['stock', 'المخزون', 'box', ['inventory']],
@@ -276,6 +279,7 @@ function delta(now, before) {
 
 // ---------------------------------------------------------------- الصفحات
 const PAGES = {
+  advisor: (s) => advisorPage(s),
   floor(s, a) {
     const ed = a.floor;
     const head = `<div class="page-head"><h1>خريطة الطاولات</h1><span class="spacer"></span>
@@ -530,7 +534,8 @@ const PAGES = {
         <td class="num"><span class="pill ${r.stock <= 0 ? 'bad' : r.low ? 'warn' : 'ok'}">${r.stock.toLocaleString('en-US')} ${esc(r.unit)}</span></td>
         <td class="num"><button class="link-num" data-action="inv-low" data-id="${r.variantId}" title="تعديل حد التنبيه">${r.lowStock.toLocaleString('en-US')} ${icon('edit', 'sm')}</button></td><td class="num">${formatMilli(r.costMilli)}</td><td class="num">${money(r.value)}</td>
         <td><div class="row" style="justify-content:flex-end"><button class="btn sm" data-action="inv-adjust" data-id="${r.variantId}">تعديل</button>
-          <button class="icon-btn" data-action="inv-history" data-id="${r.variantId}" aria-label="السجل">${icon('list', 'sm')}</button></div></td></tr>`).join('')
+          <button class="icon-btn" data-action="inv-history" data-id="${r.variantId}" aria-label="السجل">${icon('list', 'sm')}</button>
+          ${r.ingredient && can('admin.catalog') ? `<button class="icon-btn" data-action="mat-del" data-id="${r.itemId}" aria-label="حذف المادة" title="حذف المادة نهائياً">${icon('trash', 'sm')}</button>` : ''}</div></td></tr>`).join('')
         || '<tr><td colspan="6" class="muted">لا مواد</td></tr>'}</tbody></table></div>
       <p class="muted small">كل حركة (بيع، استلام، هدر، جرد) تُسجَّل في دفتر لا يُعدَّل. المشروبات تخصم مكوناتها حسب الوصفة لحظة البيع.</p>`;
   },
@@ -603,13 +608,13 @@ const EXPENSE_NAMES = { ...EXPENSE_CATS, advances: 'سحوبات من الروا
 const AUDIT_LABELS = {
   'receipt.refund': 'استرجاع', 'receipt.cancel': 'إلغاء طلب', 'inventory.receive_fix': 'تصحيح استلام', 'inventory.threshold': 'تعديل حد التنبيه', 'inventory.shortfall': 'بيع بنقص مخزون',
   'hr.bonus': 'حافز', 'hr.fine': 'غرامة', 'hr.adjustment_delete': 'حذف حافز/غرامة', 'hr.attendance_fix': 'تصحيح حضور', 'hr.leave_approved': 'موافقة إجازة', 'hr.leave_rejected': 'رفض إجازة', 'hr.award': 'موظف الشهر', 'hr.policy': 'إعدادات الموارد البشرية', 'hr.profile': 'ملف موظف', 'hr.advance': 'سحب من الراتب', 'hr.advance_cancel': 'إلغاء سحب من الراتب', 'hr.payroll_pay': 'صرف راتب', 'hr.payroll_cancel': 'إلغاء صرف راتب', 'discount.restricted': 'خصم مقيد على بيع', 'discount.update': 'تعديل خصم', 'coupon.create': 'كوبون جديد', 'coupon.update': 'تعديل كوبون', 'wallet.topup': 'شحن محفظة زبون', 'discounts.archive': 'أرشفة خصم',
-  'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون',
+  'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون', 'inventory.delete': 'حذف مادة نهائياً',
   'item.create': 'صنف جديد', 'item.update': 'تعديل صنف/سعر', 'items.archive': 'أرشفة صنف', 'categories.archive': 'أرشفة تصنيف', 'modifiers.archive': 'أرشفة إضافة',
   'shift.open': 'فتح وردية', 'shift.close': 'إغلاق وردية', 'shift.pay_in': 'إدخال نقد للدرج', 'shift.pay_out': 'سحب نقد من الدرج',
   'ticket.delete': 'حذف تذكرة محفوظة', 'ticket.move': 'نقل طاولة', 'employee.create': 'موظف جديد', 'employee.update': 'تعديل موظف', 'settings.update': 'تعديل الإعدادات',
   'expense.create': 'مصروف', 'expense.delete': 'حذف مصروف',
 };
-const AUDIT_WARN = new Set(['receipt.refund', 'receipt.cancel', 'inventory.receive_fix', 'hr.adjustment_delete', 'hr.attendance_fix', 'discount.restricted', 'inventory.loss', 'inventory.adjust', 'shift.pay_out', 'ticket.delete', 'item.update', 'expense.delete']);
+const AUDIT_WARN = new Set(['inventory.delete', 'receipt.refund', 'receipt.cancel', 'inventory.receive_fix', 'hr.adjustment_delete', 'hr.attendance_fix', 'discount.restricted', 'inventory.loss', 'inventory.adjust', 'shift.pay_out', 'ticket.delete', 'item.update', 'expense.delete']);
 
 function auditDetails(x) {
   const d = x.data ?? {};
@@ -961,6 +966,24 @@ export const modals = {
         <button class="btn primary" type="submit" ${s.busy ? 'disabled' : ''}>${m.costIssue ? 'متأكد، سجّل بهالسعر' : 'تسجيل'}</button></form>`}` });
   },
 
+  'mat-delete'(s) {
+    const m = s.modal;
+    const x = m.info;
+    if (!x) return modalFrame({ title: 'حذف مادة', body: '<p class="muted">جارٍ التحميل…</p>' });
+    if (x.usedBy.length) {
+      return modalFrame({ title: `ما تنحذف: ${esc(x.name)}`, body: `<div class="stack">
+        <div class="alert-low" role="alert">${icon('alert')}<div><b>المادة داخلة بوصفة ${x.usedBy.length} ${x.usedBy.length === 1 ? 'صنف' : 'أصناف'}</b>
+          <div class="small">${x.usedBy.map(esc).join(' · ')}</div></div></div>
+        <p class="small">شيلها من وصفة كل صنف (الأصناف ← الصنف ← الوصفة) أو بدّلها بمادة ثانية، وبعدها احذفها. هيچ ما ينكسر حساب كلفة الأصناف.</p>
+        <a class="btn" href="#/admin/items" data-action="close-modal">${icon('list', 'sm')} روح للأصناف</a></div>` });
+    }
+    return modalFrame({ title: `حذف ${esc(x.name)} نهائياً`, sub: 'تختفي من المخزون والاستلام والوصفات. سجل حركاتها القديم يبقى بالتقارير وسجل العمليات.', body: `<form class="stack" data-form="mat-del-submit">
+      ${x.stock > 0 ? `<div class="alert-low" role="alert">${icon('alert')}<div><b>باقي منها ${x.stock.toLocaleString('en-US')} ${esc(x.unit)}${x.value ? ` بقيمة ${money(x.value)}` : ''}</b>
+        <div class="small">تنسجل هدراً بتكلفتها (تنطرح من صافي الربح مثل أي نقص بالمخزون). إذا بعدها موجودة بالمقهى، سجّلها بمادة ثانية قبل الحذف.</div></div></div>` : ''}
+      ${field(`للتأكيد اكتب اسم المادة: <b>${esc(x.name)}</b>`, `<input name="confirmName" id="mat-del-name" required maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false">`)}
+      <button class="btn danger lg" type="submit" ${s.busy ? 'disabled' : ''}>${icon('trash', 'sm')} احذف نهائياً</button></form>` });
+  },
+
   'mat-new'(s) {
     return modalFrame({ title: 'مادة جديدة', sub: 'مكوّن يُشترى ويُصرف من المخزون: بن، حليب، أكواب، سكر…', body: `<form class="stack" data-form="mat-save" id="mat-form">
       ${field('اسم المادة', '<input name="name" id="mat-name" required maxlength="50" placeholder="مثلاً: حليب كامل الدسم" autocomplete="off">')}
@@ -1143,6 +1166,7 @@ async function loadSection(sub) {
     discounts: async () => { [a.discounts, a.coupons] = await Promise.all([get('/api/admin/discounts'), isBasic() ? Promise.resolve([]) : get('/api/admin/coupons')]); },
     inventory: async () => { a.inventory = await get('/api/admin/inventory'); a.lowCount = a.inventory.lowCount; a.stockItems = null; },
     employees: async () => { a.employees = await get('/api/admin/employees'); },
+    advisor: loadAdvisor,
     settings: async () => { [a.settings, a.account] = await Promise.all([get('/api/admin/settings'), loadAccount()]); },
   };
   await loaders[sub]?.();
@@ -1458,6 +1482,17 @@ on({
 
   // المخزون
   'mat-new': () => openModal({ type: 'mat-new' }),
+  'mat-del': async (el) => {
+    openModal({ type: 'mat-delete', id: el.dataset.id, info: null });
+    try { state.modal.info = await get(`/api/admin/materials/${el.dataset.id}`); render(); } catch (e) { state.modal = null; fail(e); }
+  },
+  'mat-del-submit': (_el, _e, d) => busy(async () => {
+    const r = await post(`/api/admin/materials/${state.modal.id}/delete`, { confirmName: d.confirmName });
+    state.modal = null;
+    toast(`انحذفت المادة: ${r.name}${r.writtenOff ? ` · سُجّل ${money(r.writtenOff)} هدراً` : ''}`, 'ok');
+    A().items = null; A().stockItems = null;
+    await loadSection('inventory');
+  }),
   'mat-unit': (el) => { const input = document.getElementById('mat-unit'); if (input) input.value = el.dataset.u; },
   'mat-save': (_el, _e, d) => busy(async () => {
     const cost = String(d.cost ?? '').trim();

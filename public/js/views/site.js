@@ -15,7 +15,7 @@ const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWit
 const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
 const img = (name) => `${BASE()}/img/site/${name}.webp`;
 const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
-const PRICE = { month: 50_000, year: 500_000 };
+const PRICE = { month: 50_000, year: 500_000, advisor: 30_000 };
 const num = (n) => n.toLocaleString('en-US');
 // السعر من إعدادات المزوّد (نفس صفحة الاشتراك)، والقيم الثابتة احتياط قبل التحميل
 const plans = () => S().info?.plans ?? PRICE;
@@ -299,7 +299,29 @@ function pricing(s) {
         ${link ? `<a class="st-btn light block" href="${link}" target="_blank" rel="noopener">${icon('chat', 'sm')} تواصل واتساب</a>` : `<a class="st-btn light block" href="${href('book')}">اطلب عرض سعر</a>`}
       </article>
     </div>
+    ${advisorAddon(P)}
   </div></section>`;
+}
+
+/** إضافة «المستشار الذكي» بسعر شهري فوق «الكامل» (السعر من لوحة المزوّد؛ 0 يخفي السعر) */
+function advisorAddon(P) {
+  const price = P.advisor ?? PRICE.advisor;
+  const link = wa('مرحباً، أريد أعرف أكثر عن «المستشار الذكي» بمور كاش.');
+  return `<article class="st-addon">
+    <div class="st-addon-head"><span class="st-addon-ic">${icon('spark')}</span>
+      <div><span class="st-badge static">إضافة اختيارية</span><h3>المستشار الذكي</h3><p class="muted">مستشار أعمال بالذكاء الاصطناعي يقرأ أرقام مقهاك ويحچي وياك بالعراقي</p></div>
+      ${price ? `<p class="st-price"><b>+${num(price)}</b><span>د.ع / شهرياً</span></p>` : ''}</div>
+    <ul>
+      <li>${icon('check', 'sm')}يحلل المبيعات والربح والمصاريف: شنو صار وليش</li>
+      <li>${icon('check', 'sm')}يگلك أي صنف تركز عليه وأي سعر يحتاج مراجعة</li>
+      <li>${icon('check', 'sm')}يسوي خطة شهرية بأهداف من أرقامك الحقيقية</li>
+      <li>${icon('check', 'sm')}يتابع المخزون ويقرأ صورة الفاتورة للمراجعة والإدخال</li>
+      <li>${icon('check', 'sm')}يتذكر أهدافك وقراراتك بين المحادثات</li>
+      <li>${icon('check', 'sm')}يقرأ بيانات مقهاك فقط، وما يغيّر شي بدونك</li>
+    </ul>
+    <p class="st-price-note">فوق اشتراك «مور كاش الكامل» · للمالك فقط</p>
+    ${link ? `<a class="st-btn light" href="${link}" target="_blank" rel="noopener">${icon('chat', 'sm')} اسأل عنه بواتساب</a>` : `<a class="st-btn light" href="${href('book')}">احجز عرضك ونوريك إياه</a>`}
+  </article>`;
 }
 
 function faq() {

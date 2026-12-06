@@ -14,9 +14,10 @@ import { createSales } from './sales.js';
 import { createShifts } from './shifts.js';
 import { createQr } from './qr.js';
 import { createWallet } from './wallet.js';
+import { createAdvisor } from './advisor.js';
 
-export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null }) {
-  const ctx = { db, now, newId, pepper, log, readInvoice, readMenu };
+export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null, advisorModel = null }) {
+  const ctx = { db, now, newId, pepper, log, readInvoice, readMenu, advisorModel };
   ctx.inventory = createInventory(ctx);
   ctx.shifts = createShifts(ctx);
   ctx.expenses = createExpenses(ctx);
@@ -29,7 +30,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   const reports = createReports(ctx);
   // يرث ctx حياً (ctx.plan يتغير مع كل طلب) ويضيف الكتالوج والمبيعات
   const qr = createQr({ ...ctx, catalog, sales, get plan() { return ctx.plan; } });
-  ctx.services = { auth, settings, catalog, sales, reports, qr };
+  const advisor = createAdvisor(ctx, { reports, catalog });
+  ctx.services = { auth, settings, catalog, sales, reports, qr, advisor };
   // النسخة الأساسية: شاشة البيع لا تعرض النقاط ولا طلبات الطاولات
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
 
@@ -96,6 +98,12 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['GET', '/api/admin/coupons', (actor) => ctx.wallet.listCoupons(actor)],
     ['POST', '/api/admin/coupons', (actor, req) => ctx.wallet.saveCoupon(actor, req.body)],
 
+    // المستشار الذكي (إضافة يفعّلها المزوّد): للمالك فقط
+    ['GET', '/api/advisor', (actor) => advisor.status(actor)],
+    ['POST', '/api/advisor/ask', (actor, req) => advisor.ask(actor, req.body)],
+    ['POST', '/api/advisor/notes', (actor, req) => advisor.addNote(actor, req.body)],
+    ['DELETE', '/api/advisor/notes/:id', (actor, req, p) => advisor.removeNote(actor, p.id)],
+    ['DELETE', '/api/advisor/thread', (actor) => advisor.clearThread(actor)],
     ['GET', '/api/admin/dashboard', (actor) => reports.dashboard(actor)],
     ['GET', '/api/admin/reports', (actor, req) => reports.report(actor, req.query)],
     ['GET', '/api/admin/reports/daily', (actor, req) => reports.daily(actor, req.query)],
@@ -160,6 +168,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['POST', '/api/admin/inventory/low-stock', (actor, req) => ctx.inventory.setLowStock(actor, req.body)],
     ['GET', '/api/admin/inventory/receipts', (actor, req) => ctx.inventory.receipts(actor, req.query)],
     ['POST', '/api/admin/inventory/receipts/:id/fix', (actor, req, p) => ctx.inventory.fixReceipt(actor, p.id, req.body)],
+    ['GET', '/api/admin/materials/:id', (actor, req, p) => ctx.inventory.materialInfo(actor, p.id)],
+    ['POST', '/api/admin/materials/:id/delete', (actor, req, p) => ctx.inventory.removeMaterial(actor, p.id, req.body)],
     ['GET', '/api/admin/inventory/:id/history', (actor, req, p) => ctx.inventory.history(actor, p.id)],
     ['POST', '/api/admin/inventory/reconcile', (actor) => ctx.inventory.reconcile(actor)],
     ['GET', '/api/admin/inventory/stock-items', async (actor) => { requirePerm(actor, 'admin.inventory'); return ctx.inventory.stockItems(); }],
@@ -187,6 +197,7 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   async function handle(req) {
     // خطة المقهى (من طبقة المنصة): full أو basic — نفس القيمة لكل طلبات هذا المقهى
     ctx.plan = req.plan ?? 'full';
+    ctx.addons = req.addons ?? {};
     const route = routes.find((r) => r.method === req.method && r.re.test(req.path));
     if (!route) return { status: 404, body: { error: 'NOT_FOUND' } };
     const params = Object.fromEntries(route.keys.map((k, i) => [k, req.path.match(route.re)[i + 1]]));

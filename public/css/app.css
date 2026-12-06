@@ -1804,3 +1804,51 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 :root[data-theme="dark"] .st-solution, :root[data-theme="dark"] .st-final { box-shadow: 0 0 0 1px rgb(255 255 255 / 8%) inset; }
 :root[data-theme="dark"] .st-done > svg { background: #173a2a; color: #7fd49f; }
 @media (prefers-reduced-motion: reduce) { .qg-ready.is-ringing { background: rgb(180 200 61 / 94%); } }
+
+/* ---------------------------------------------------------------- المستشار الذكي (2026-12-06) */
+.adv { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.adv-chat { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.adv-thread { display: flex; flex-direction: column; gap: 10px; }
+.adv-msg { max-width: min(760px, 92%); padding: 12px 14px; border-radius: 16px; line-height: 1.75; box-shadow: var(--shadow-1); }
+.adv-msg p { margin: 0 0 6px; } .adv-msg p:last-child { margin-bottom: 0; }
+.adv-msg h4 { margin: 10px 0 4px; font-size: 1rem; color: var(--heading); }
+.adv-msg ul, .adv-msg ol { margin: 4px 0 8px; padding-inline-start: 22px; }
+.adv-msg li { margin: 2px 0; }
+.adv-msg.me { align-self: flex-start; background: var(--olive-grad); color: #fff; border-end-start-radius: 4px; }
+.adv-msg.ai { align-self: flex-end; background: var(--surface); border: 1px solid var(--line); border-end-end-radius: 4px; }
+.adv-msg.wait { color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.adv-msg.wait svg { animation: adv-pulse 1.2s ease-in-out infinite; }
+@keyframes adv-pulse { 50% { opacity: .3; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .adv-msg.wait svg { animation: none; } }
+.adv-empty { padding: 18px; border: 1px dashed var(--line-strong); border-radius: 16px; background: var(--surface-2); }
+.adv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.adv-chips .chip { white-space: normal; text-align: start; }
+.adv-compose { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: flex-end; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-2); }
+.adv-compose textarea { flex: 1; resize: vertical; min-height: 48px; border: 0; background: transparent; font: inherit; color: var(--ink); }
+.adv-compose textarea:focus { outline: none; }
+.adv-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.adv-side h3 { margin: 0; display: flex; gap: 6px; align-items: center; }
+.adv-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; }
+.adv-notes li { display: flex; gap: 6px; align-items: flex-start; justify-content: space-between; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; font-size: .9rem; }
+.adv-offer { max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+.adv-offer h2 { margin: 0; }
+.adv-feats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.adv-feats li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.7; }
+.adv-feats svg { flex: none; margin-top: 5px; color: var(--olive); }
+.adv-price { font-size: 1.3rem; margin: 0; }
+@media (max-width: 960px) { .adv { grid-template-columns: minmax(0, 1fr); } .adv-side { position: static; } .adv-msg { max-width: 100%; } }
+
+/* الموقع: إضافة «المستشار الذكي» تحت الباقات */
+.st-addon { max-width: 1120px; margin: 22px auto 0; background: var(--st-card); border: 1px dashed var(--st-brand); border-radius: 26px; padding: 26px 30px; display: grid; gap: 14px; }
+.st-addon-head { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.st-addon-head > div { flex: 1; min-width: 220px; }
+.st-addon-head h3 { font-size: 1.35rem; margin: 6px 0 2px; }
+.st-addon-head .muted { color: var(--st-soft); font-size: .92rem; margin: 0; }
+.st-addon-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--st-brand); color: #fff; flex: none; }
+.st-addon-ic svg { width: 26px; height: 26px; }
+.st-addon .st-price { margin: 0; }
+.st-addon ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 18px; }
+.st-addon li { display: flex; gap: 10px; align-items: flex-start; font-size: .94rem; line-height: 1.6; color: var(--st-ink); }
+.st-addon li svg { flex: none; color: var(--st-olive); margin-top: 3px; }
+.st-addon .st-btn { justify-self: start; }
+.st-badge.static { position: static; display: inline-block; transform: none; }

@@ -43,6 +43,8 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
     for (const a of accounts) for (const t of [a.tenantId, ...(a.branches ?? [])]) byTenant.set(t, a);
     const since = new Date(now().getTime() - 30 * 86400_000);
     const q = String(search).trim().toLowerCase();
+    const month = new Date(now().getTime() + 180 * 60000).toISOString().slice(0, 7);
+    const advUse = new Map((await db.collection('counters').find({ _id: { $regex: `:advisor:${month}$` } }).toArray()).map((c) => [c.tenantId, c]));
     const rows = [];
     for (const t of tenants) {
       const acc = byTenant.get(t._id);
@@ -61,7 +63,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
         lastLoginAt: acc?.lastLoginAt ?? null, lastSaleAt: last[0]?.createdAt ?? null, sales30, devices,
         disabled: !!t.disabled, disabledReason: t.disabledReason ?? null, branchOf: t.branchOf ?? null,
         subscription: subState, pendingRequest: pendingReq.has(t._id), sales7, items,
-        signals: acc?.signals ? { ...acc.signals } : null, referredBy: referrer ? (tenants.find((x) => x._id === referrer.tenantId)?.name ?? referrer.email) : null,
+        signals: acc?.signals ? { ...acc.signals } : null, advisor: advisorRow(acc, t._id, advUse.get(t._id)), referredBy: referrer ? (tenants.find((x) => x._id === referrer.tenantId)?.name ?? referrer.email) : null,
         lead: !t.branchOf ? leadScore({ sub: subState, sales7, items, signals: acc?.signals, pending: pendingReq.has(t._id) }) : null,
       });
     }
@@ -73,6 +75,30 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
         paying: rows.filter((r) => r.subscription?.status === 'active' && !r.subscription.unlimited && !r.branchOf).length, basic: rows.filter((r) => r.subscription?.status === 'basic' && !r.branchOf).length, freeTier: !!subs?.freeTier, trial: rows.filter((r) => r.subscription?.status === 'trial' && !r.branchOf).length,
         requests: pendingReq.size, approval: !!subs?.enabled, leads: rows.filter((r) => r.lead).length },
     };
+  }
+
+  /** حالة «المستشار الذكي» لحساب المقهى واستهلاك هذا الشهر (الفرع يعرض حساب مالكه) */
+  function advisorRow(acc, tenantId, use) {
+    const a = acc?.addons?.advisor;
+    return {
+      enabled: !!a?.enabled && (!a.until || new Date(a.until) > now()), until: a?.until ?? null, limit: a?.limit ?? null,
+      questions: use?.questions ?? 0, costUsd: use ? Math.round((use.costMicroUsd ?? 0) / 10_000) / 100 : 0,
+    };
+  }
+
+  /** تفعيل/إيقاف المستشار الذكي لحساب مالك المقهى: أشهر من اليوم (0 = بلا تاريخ انتهاء) وحد أسئلة شهري */
+  async function setAdvisor(tenantId, body = {}, admin) {
+    const acc = await db.collection('accounts').findOne({ $or: [{ tenantId }, { branches: tenantId }] });
+    if (!acc) throw new AppError(404, 'NOT_FOUND');
+    const enabled = body.enabled === true;
+    const months = Number.isInteger(body.months) && body.months >= 0 && body.months <= 36 ? body.months : 1;
+    const limit = Number.isInteger(body.limit) && body.limit >= 10 && body.limit <= 5000 ? body.limit : null;
+    const until = enabled && months ? new Date(now().getTime() + months * 30 * 86400_000) : null;
+    const v = enabled ? { enabled: true, until, limit, at: now(), by: admin.email } : { ...(acc.addons?.advisor ?? {}), enabled: false, at: now(), by: admin.email };
+    await db.collection('accounts').updateOne({ _id: acc._id }, { $set: { 'addons.advisor': v } });
+    onTenantChange(tenantId);
+    if (subs) await subs.audit(admin, enabled ? 'addon.advisor_on' : 'addon.advisor_off', { tenantId, email: acc.email, months: enabled ? months : 0, limit });
+    return { ok: true, advisor: { enabled, until, limit } };
   }
 
   /**
@@ -120,7 +146,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
 
   /** نسخة احتياطية كاملة لمقهى (وفروعه) بصيغة JSON، بلا أسرار: لا كلمات مرور ولا رموز ولا جلسات */
   const BACKUP = ['settings', 'employees', 'categories', 'items', 'variants', 'modifiers', 'discounts', 'customers', 'receipts', 'shifts', 'tickets', 'stock_moves',
-    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters', 'coupons', 'coupon_uses', 'wallet_moves'];
+    'expenses', 'attendance', 'hr_adjustments', 'leaves', 'hr_awards', 'hr_advances', 'payrolls', 'audit', 'point_moves', 'item_images', 'qr_orders', 'qr_blocks', 'counters', 'coupons', 'coupon_uses', 'wallet_moves', 'advisor_messages', 'advisor_notes'];
   async function backup(tenantId, admin) {
     const id = checkId(tenantId);
     const t = await db.collection('tenants').findOne({ _id: id });
@@ -230,6 +256,8 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
       if (subs) await subs.audit(admin, 'shop.menu_import', { tenantId: id, items: r.itemsCreated, categories: r.categoriesCreated });
       return { status: 200, body: r };
     }
+    const ad = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/advisor$/.exec(req.path);
+    if (ad && req.method === 'POST') return { status: 200, body: await setAdvisor(ad[1], req.body, admin) };
     const bk = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/backup$/.exec(req.path);
     if (bk && req.method === 'GET') return { status: 200, body: await backup(bk[1], admin) };
     const m = /^\/api\/platform\/shops\/([A-Za-z0-9_-]{1,64})\/(disable|enable|reset-password)$/.exec(req.path);

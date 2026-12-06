@@ -2,6 +2,7 @@
 // متغيرات البيئة في Vercel: MONGODB_URI (إلزامي — Atlas)، MONGODB_DB، PIN_PEPPER.
 import { connectDb } from '../server/db/connect.js';
 import { createPlatform } from '../server/app/platform.js';
+import { createAdvisorModel } from '../server/app/advisor-llm.js';
 import { createInvoiceReader, createMenuReader } from '../server/app/invoice.js';
 import { handleApiRequest } from '../server/http.js';
 
@@ -39,7 +40,8 @@ async function init() {
   // قراءة صور الفواتير تعمل فقط عند ضبط ANTHROPIC_API_KEY في متغيرات Vercel؛ الإدخال اليدوي يعمل دائماً
   const readInvoice = process.env.ANTHROPIC_API_KEY ? createInvoiceReader({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
   const readMenu = process.env.ANTHROPIC_API_KEY ? createMenuReader({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
-  return createPlatform({ db, newId: () => crypto.randomUUID(), pepper: process.env.PIN_PEPPER || null, readInvoice, readMenu,
+  const advisorModel = process.env.ANTHROPIC_API_KEY ? createAdvisorModel({ apiKey: process.env.ANTHROPIC_API_KEY, ...(process.env.ADVISOR_MODEL ? { model: process.env.ADVISOR_MODEL } : {}) }) : null;
+  return createPlatform({ db, newId: () => crypto.randomUUID(), pepper: process.env.PIN_PEPPER || null, readInvoice, readMenu, advisorModel,
     admins: (process.env.PLATFORM_ADMINS ?? '').split(','), support: process.env.SUPPORT_WHATSAPP || null, adminReset: process.env.PLATFORM_RESET_PASSWORD || null,
     approval: process.env.REQUIRE_APPROVAL !== 'false' });
 }
@@ -66,7 +68,7 @@ export default async function handler(req, res) {
   // فحص الحالة: يرد دائماً 200 ليُقرأ بسهولة من المتصفح وأدوات المراقبة
   if (req.method === 'GET' && /^\/api\/health(\/[a-z0-9-]*)?$/.test(String(req.url).split('?')[0])) {
     let body;
-    try { ready ??= init(); await ready; body = { ok: true, db: 'connected', invoiceScan: Boolean(process.env.ANTHROPIC_API_KEY) }; } catch (e) { ready = null; body = { ok: false, db: reason(e) }; }
+    try { ready ??= init(); await ready; body = { ok: true, db: 'connected', invoiceScan: Boolean(process.env.ANTHROPIC_API_KEY), advisor: Boolean(process.env.ANTHROPIC_API_KEY) }; } catch (e) { ready = null; body = { ok: false, db: reason(e) }; }
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');

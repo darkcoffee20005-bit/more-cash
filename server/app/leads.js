@@ -88,7 +88,7 @@ export function createLeads({ db, now, audit = async () => {} }) {
   /** محتوى الموقع العام: من يثق بنا، والآراء، والأسعار وواتساب من إعدادات المزوّد (نفس ما في صفحة الاشتراك) */
   async function site() {
     const [c, main] = await Promise.all([CONFIG().findOne({ _id: 'site' }), CONFIG().findOne({ _id: 'main' })]);
-    return { trusted: c?.trusted ?? [], testimonials: c?.testimonials ?? [], plans: main?.plans ?? { month: 50_000, year: 500_000 }, whatsapp: main?.whatsapp || null };
+    return { trusted: c?.trusted ?? [], testimonials: c?.testimonials ?? [], plans: { month: 50_000, year: 500_000, advisor: 30_000, ...(main?.plans ?? {}) }, whatsapp: main?.whatsapp || null };
   }
 
   async function saveSite(admin, body = {}) {

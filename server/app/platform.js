@@ -47,7 +47,7 @@ async function matchPassword(pass, hash) {
   return false;
 }
 
-export function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, admins = [], support = null, approval = false, freeTier = true, adminReset = null } = {}) {
+export function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, advisorModel = null, admins = [], support = null, approval = false, freeTier = true, adminReset = null } = {}) {
   const adminSet = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
   const subs = createSubscriptions({ db, now, newId, admins: adminSet, enabled: approval, freeTier });
   const leads = createLeads({ db, now, audit: subs.audit });
@@ -68,7 +68,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       apps.delete(tenantId); apps.set(tenantId, entry); // الأحدث استخداماً في النهاية
       return entry;
     }
-    const app = createApp({ db: scopeDb(db, tenantId), now, newId, pepper, log: appLog(tenantId), readInvoice, readMenu });
+    const app = createApp({ db: scopeDb(db, tenantId), now, newId, pepper, log: appLog(tenantId), readInvoice, readMenu, advisorModel });
     entry = { app, ready: app.start().catch((e) => log.error?.(e)) };
     apps.set(tenantId, entry);
     if (apps.size > MAX_CACHED_APPS) apps.delete(apps.keys().next().value);
@@ -125,6 +125,19 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       createdAt: now(), expiresAt: new Date(now().getTime() + DEVICE_DAYS * 86400_000),
     });
     return token;
+  }
+
+  // إضافات الحساب (المستشار الذكي) تُخزَّن 20 ثانية؛ تُمسح عند تغييرها من لوحة المزوّد
+  const addonCache = new Map();
+  async function advisorAddon(accountId) {
+    const c = addonCache.get(accountId);
+    if (c && now().getTime() - c.at < 20_000) return c.v;
+    const acc = await db.collection('accounts').findOne({ _id: accountId }, { projection: { addons: 1 } });
+    const a = acc?.addons?.advisor;
+    const v = { enabled: !!a?.enabled && (!a.until || new Date(a.until) > now()), until: a?.until ?? null, limit: a?.limit ?? null };
+    addonCache.set(accountId, { at: now().getTime(), v });
+    if (addonCache.size > 5000) addonCache.clear();
+    return v;
   }
 
   async function resolveDevice(token) {
@@ -405,6 +418,12 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         return { status: 200, body: await qrLinks.list(device.tenantId, tables) };
       }
       if (req.path === '/api/setup') return { status: 404, body: { error: 'NOT_FOUND' } };
+      // المستشار الذكي: إضافة على حساب المالك يفعّلها المزوّد (الفروع تتبع الحساب)
+      if (req.path === '/api/advisor' || req.path.startsWith('/api/advisor/')) {
+        const cfg = req.method === 'GET' ? await subs.config() : null;
+        const advisor = { ...(await advisorAddon(device.accountId)), ...(cfg ? { price: cfg.plans?.advisor ?? null, whatsapp: cfg.whatsapp || support || null } : {}) };
+        return await app.handle({ ...req, plan, addons: { advisor } });
+      }
       return await app.handle({ ...req, plan });
     } catch (e) {
       if (e instanceof AppError) return { status: e.status, body: { error: e.code, detail: e.detail } };
@@ -416,7 +435,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
 
   // الإيقاف يسري فوراً على هذه النسخة من الخادم، وخلال 30 ثانية على غيرها
   const branches = createBranches({ db, now, newId, appFor, forgetApp: (id) => apps.delete(id) });
-  const platformAdmin = createPlatformAdmin({ db, now, newId, admins, passwordIterations, checkIp, failIp, onTenantChange: (id) => { disabledCache.delete(id); apps.delete(id); }, log, subs, leads, shopApp: appFor });
+  const platformAdmin = createPlatformAdmin({ db, now, newId, admins, passwordIterations, checkIp, failIp, onTenantChange: (id) => { disabledCache.delete(id); apps.delete(id); addonCache.clear(); }, log, subs, leads, shopApp: appFor });
 
   return { handle, appFor };
 }
