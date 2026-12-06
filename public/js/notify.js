@@ -1,6 +1,10 @@
 // تنبيه «طلبك جاهز» على هاتف الزبون (طلب الطاولة QR، و«البيجر» لكل طلب):
-// صوت (WebAudio، يُفتح بلمسة من الزبون)، اهتزاز، عنوان التبويب، وإشعار النظام إن سمح الزبون.
+// «رنّة» مثل مكالمة (طلب المالك 2026-12-06): نغمة متكررة + اهتزاز + شاشة تومض + عنوان التبويب يرمش،
+// تستمر حتى يضغط الزبون «وصلني» (أو دقيقتين كحد أقصى)، وإشعار النظام إن سمح الزبون.
+// أثناء الانتظار نطلب إبقاء الشاشة مضاءة (Wake Lock) حتى لا ينام التلفون وتفوته الرنة.
 // إشعار النظام عبر عامل الخدمة (أندرويد يمنع new Notification من الصفحة)، واللمس يرجع للصفحة (sw.js notificationclick).
+import { esc } from '../../shared/format.js';
+import { icon } from './icons.js';
 import { render, toast } from './ui.js';
 
 let audio = null;
@@ -10,29 +14,91 @@ export const canNotify = () => typeof Notification !== 'undefined' && typeof win
 
 /** يُستدعى داخل لمسة من الزبون (إرسال الطلب، «نبهني»، فتح البيجر) حتى يُسمح بالصوت لاحقاً */
 export function unlockAudio() {
-  try { audio ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
+  try {
+    audio ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    // آيفون: صوت صامت داخل اللمسة نفسها يفتح الصوت لبقية الصفحة
+    const b = audio.createBuffer(1, 1, 22050); const src = audio.createBufferSource(); src.buffer = b; src.connect(audio.destination); src.start(0);
+  } catch { audio = null; }
 }
+export const audioReady = () => Boolean(audio);
 
-function chime() {
+const RING_MS = 120_000;   // أقصى مدة للرنة إن لم يوقفها الزبون
+const RING_EVERY = 2_600;  // دورة الرنة: نغمتان ثم سكتة
+let ringTimer = null;
+let blinkTimer = null;
+let ringStop = 0;
+
+/** رنّة واحدة: «تررررن… تررررن» مثل التلفون (نغمتان متناوبتان بسرعة) */
+function ringOnce() {
   if (!audio) return;
   try {
+    if (audio.state === 'suspended') audio.resume();
     const t0 = audio.currentTime;
-    for (const [i, f] of [880, 1175, 1568].entries()) {
-      const o = audio.createOscillator(); const v = audio.createGain();
-      o.frequency.value = f; o.type = 'sine';
-      v.gain.setValueAtTime(0.0001, t0 + i * 0.18); v.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.18 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
-      o.connect(v).connect(audio.destination); o.start(t0 + i * 0.18); o.stop(t0 + i * 0.18 + 0.55);
+    const v = audio.createGain();
+    v.gain.value = 0.0001;
+    v.connect(audio.destination);
+    for (const start of [0, 0.75]) {
+      for (let k = 0; k < 14; k++) {
+        const o = audio.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = k % 2 ? 1320 : 1660;
+        const at = t0 + start + k * 0.042;
+        o.connect(v); o.start(at); o.stop(at + 0.042);
+      }
+      v.gain.setValueAtTime(0.0001, t0 + start);
+      v.gain.exponentialRampToValueAtTime(0.5, t0 + start + 0.02);
+      v.gain.setValueAtTime(0.5, t0 + start + 0.56);
+      v.gain.exponentialRampToValueAtTime(0.0001, t0 + start + 0.6);
     }
   } catch { /* بلا صوت */ }
 }
 
+const vibrate = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* لا اهتزاز (آيفون لا يدعمه من المتصفح) */ } };
+
+export const ringing = () => ringTimer !== null;
+
+/** يبدأ الرنة: تتكرر حتى stopRing() أو انتهاء المدة */
+export function startRing(tabTitle) {
+  stopRing();
+  ringStop = Date.now() + RING_MS;
+  const tick = () => {
+    if (Date.now() > ringStop) { stopRing(); render(); return; }
+    ringOnce();
+    vibrate([500, 150, 500, 150, 500]);
+  };
+  tick();
+  ringTimer = setInterval(tick, RING_EVERY);
+  // عنوان التبويب يرمش (يبين حتى لو الزبون على تبويب ثاني)
+  let on = false;
+  blinkTimer = setInterval(() => { on = !on; document.title = on ? '🔔🔔 طلبك جاهز!' : (tabTitle ?? '☕ طلبك جاهز'); }, 1000);
+  document.documentElement.classList.add('ringing');
+}
+
+export function stopRing() {
+  clearInterval(ringTimer); clearInterval(blinkTimer);
+  ringTimer = null; blinkTimer = null;
+  vibrate(0);
+  if (typeof document !== 'undefined') document.documentElement.classList.remove('ringing');
+}
+
+// ---------------------------------------------------------------- إبقاء الشاشة مضاءة أثناء انتظار الطلب
+let wake = null;
+export async function keepAwake(onOff) {
+  try {
+    if (onOff && !wake && navigator.wakeLock && document.visibilityState === 'visible') {
+      wake = await navigator.wakeLock.request('screen');
+      wake.addEventListener?.('release', () => { wake = null; });
+    } else if (!onOff && wake) { await wake.release(); wake = null; }
+  } catch { wake = null; /* غير مدعوم أو رفض */ }
+}
+
 export function alertReady({ title, body, tag, tabTitle }) {
-  chime();
-  try { navigator.vibrate?.([300, 150, 300, 150, 500]); } catch { /* لا اهتزاز */ }
   if (savedTitle === null) savedTitle = document.title;
   document.title = tabTitle ?? title;
+  startRing(tabTitle ?? title);
   if (canNotify() && Notification.permission === 'granted') {
-    const opts = { body, tag, icon: '/icon.svg', badge: '/icon.svg', vibrate: [300, 150, 300], data: { url: location.href } };
+    const opts = { body, tag, icon: '/icon.svg', badge: '/icon.svg', vibrate: [500, 150, 500, 150, 500], requireInteraction: true, renotify: true, data: { url: location.href } };
     (navigator.serviceWorker?.getRegistration?.() ?? Promise.resolve(null))
       .then((reg) => (reg ? reg.showNotification(title, opts) : new Notification(title, opts)))
       .catch(() => { try { new Notification(title, opts); } catch { /* المتصفح لا يدعم */ } });
@@ -40,6 +106,7 @@ export function alertReady({ title, body, tag, tabTitle }) {
 }
 
 export function restoreTitle() {
+  stopRing();
   if (savedTitle !== null) { document.title = savedTitle; savedTitle = null; }
 }
 
@@ -50,4 +117,13 @@ export async function askNotify() {
   const ok = Notification.permission === 'granted';
   toast(ok ? 'تمام، راح يوصلك إشعار لما يجهز' : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', ok ? 'ok' : 'bad');
   render();
+}
+
+/** شاشة «طلبك جاهز»: ترن وتومض حتى يضغط الزبون «وصلني» */
+export function readyOverlay(number, sub, action) {
+  const ring = ringing();
+  return `<div class="qg-ready ${ring ? 'is-ringing' : ''}" role="alertdialog" aria-live="assertive" aria-label="طلبك جاهز" data-stop><div class="qg-ready-card">
+    <span class="qg-ready-ic">${icon(ring ? 'bell' : 'cup')}</span>
+    <h2>طلبك جاهز!</h2><p class="qg-ready-no">${esc(number)}</p><p>${esc(sub)}</p>
+    <button class="qg-btn ${ring ? 'is-ringing' : ''}" data-action="${action}">${ring ? '✋ وصلني · أوقف الرنة' : 'تمام'}</button></div></div>`;
 }

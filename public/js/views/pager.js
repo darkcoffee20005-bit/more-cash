@@ -5,16 +5,24 @@ import { get } from '../api.js';
 import { icon } from '../icons.js';
 import { mark, shopLogo } from '../brand.js';
 import { on, render, state } from '../ui.js';
-import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
+import { alertReady, askNotify, audioReady, canNotify, keepAwake, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
 import { loyaltyCard } from '../card.js';
 
 const P = () => state.pager ?? (state.pager = { token: null, data: undefined, error: null, ready: false, armed: false });
 let timer = null;
+let firstTap = null;
+const waitingNow = () => ['new', 'preparing'].includes(P().data?.status);
 
 export async function enterPager(token) {
   const p = P();
   if (p.token !== token) Object.assign(p, { token, data: undefined, error: null, ready: false });
   clearInterval(timer);
+  // أول لمسة على الصفحة تفتح الصوت وتبقي الشاشة مضاءة (المتصفح لا يسمح بهما بلا لمسة)
+  if (!firstTap) {
+    firstTap = () => { unlockAudio(); if (waitingNow()) keepAwake(true); };
+    document.addEventListener('pointerdown', firstTap, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (location.hash.startsWith('#/p/') && waitingNow() && audioReady()) keepAwake(true); });
+  }
   await load();
   timer = setInterval(() => { if (location.hash.startsWith('#/p/')) load().catch(() => {}); else clearInterval(timer); }, 5_000);
 }
@@ -33,6 +41,7 @@ async function load() {
     p.ready = true;
     alertReady({ title: `طلبك جاهز ☕ رقم ${p.data.number}`, body: `من ${p.data.shop} — تفضل استلمه من الكاشير.`, tag: `pager-${p.token}`, tabTitle: `☕ طلبك جاهز! #${p.data.number}` });
   }
+  if (!waitingNow() && !p.ready) keepAwake(false);
   render();
 }
 
@@ -59,10 +68,10 @@ export function pagerView() {
   const waiting = d.status === 'new' || d.status === 'preparing';
   // التنبيه: إشعار الهاتف إن أمكن، وإلا «شغّل الصوت» (آيفون من المتصفح لا يسمح بالإشعارات)
   const arm = waiting ? (canNotify() && Notification.permission === 'default'
-    ? `<button class="pg-arm" data-action="pg-arm">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
+    ? `<button class="pg-arm" data-action="pg-arm">${icon('bell', 'sm')} نبهني على التلفون لما يجهز</button>`
     : canNotify() && Notification.permission === 'granted' ? `<p class="pg-note">${icon('check', 'sm')} راح يوصلك إشعار لما يجهز</p>`
-      : p.armed ? `<p class="pg-note">${icon('check', 'sm')} التنبيه بالصوت شغّال · خلي الصفحة مفتوحة</p>`
-        : `<button class="pg-arm" data-action="pg-sound">${icon('alert', 'sm')} شغّل التنبيه بالصوت</button>`) : '';
+      : p.armed ? `<p class="pg-note">${icon('check', 'sm')} الرنة شغّالة · خلي الصفحة مفتوحة والشاشة تبقى مضاءة</p>`
+        : `<button class="pg-arm" data-action="pg-sound">${icon('bell', 'sm')} شغّل الرنة لما يجهز</button>`) : '';
   return `<div class="pg ${d.status}"><div class="pg-card">
     <div class="pg-shop">${shopLogo(d.logo, 'shop-logo pg-logo', mark())}<b>${esc(d.shop)}</b></div>
     <p class="pg-label">رقم طلبك</p>
@@ -73,13 +82,11 @@ export function pagerView() {
     <p class="pg-foot">${mark()} البيجر من مور كاش · بلا تطبيق</p>
   </div>
   ${d.card ? `<div class="cp-wrap">${loyaltyCard(d.card, { compact: true })}</div>` : ''}
-  ${p.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
-    <h2>طلبك جاهز!</h2><p class="qg-ready-no">#${d.number}</p><p>تفضل استلمه من الكاشير</p>
-    <button class="qg-btn" data-action="pg-ok">تمام</button></div></div>` : ''}</div>`;
+  ${p.ready ? readyOverlay(`#${d.number}`, 'تفضل استلمه من الكاشير', 'pg-ok') : ''}</div>`;
 }
 
 on({
   'pg-arm': () => askNotify(),
-  'pg-sound': () => { unlockAudio(); P().armed = true; render(); },
-  'pg-ok': () => { P().ready = false; restoreTitle(); render(); },
+  'pg-sound': () => { unlockAudio(); keepAwake(true); P().armed = true; render(); },
+  'pg-ok': () => { P().ready = false; restoreTitle(); keepAwake(false); render(); },
 });

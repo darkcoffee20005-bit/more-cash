@@ -1439,6 +1439,16 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-ready-no { margin: 0; font-family: var(--font-display); font-size: 2.4rem; font-weight: 800; color: #4f5e10; direction: ltr; }
 .qg-ready-card p { margin: 0; color: #55665f; }
 .qg-ready-card .qg-btn { width: 100%; margin-top: 12px; }
+/* الرنة (2026-12-06): الشاشة تومض بين البترولي والليموني (مرة بالثانية، أبطأ من حد الوميض المؤذي 3/ث)، والبطاقة تهتز مثل مكالمة */
+.qg-ready.is-ringing { animation: ring-flash 1s steps(1, end) infinite; backdrop-filter: none; }
+.qg-ready.is-ringing .qg-ready-card { animation: ring-shake 2.6s ease-in-out infinite; }
+.qg-ready.is-ringing .qg-ready-ic { width: 92px; height: 92px; animation: ring-bell .5s ease-in-out infinite alternate; }
+.qg-ready.is-ringing .qg-ready-ic svg { width: 44px; height: 44px; }
+.qg-ready.is-ringing .qg-ready-no { font-size: 3.4rem; }
+.qg-btn.is-ringing { min-height: 60px; font-size: 1.15rem; }
+@keyframes ring-flash { 0% { background: rgb(7 60 60 / 94%); } 50% { background: rgb(180 200 61 / 94%); } }
+@keyframes ring-shake { 0%, 40%, 100% { transform: none; } 5%, 15%, 25%, 35% { transform: translateX(-7px) rotate(-1.5deg); } 10%, 20%, 30% { transform: translateX(7px) rotate(1.5deg); } }
+@keyframes ring-bell { from { transform: rotate(-14deg) scale(1); } to { transform: rotate(14deg) scale(1.08); } }
 @keyframes qg-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* «البيجر»: الرمز على شاشة «تم الدفع» */
@@ -1793,3 +1803,4 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 :root[data-theme="dark"] .st-plan.main { box-shadow: 0 30px 60px rgb(0 0 0 / 35%); border-color: var(--st-lime); }
 :root[data-theme="dark"] .st-solution, :root[data-theme="dark"] .st-final { box-shadow: 0 0 0 1px rgb(255 255 255 / 8%) inset; }
 :root[data-theme="dark"] .st-done > svg { background: #173a2a; color: #7fd49f; }
+@media (prefers-reduced-motion: reduce) { .qg-ready.is-ringing { background: rgb(180 200 61 / 94%); } }

@@ -5,7 +5,7 @@ import { esc, money } from '../../../shared/format.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark, shopLogo } from '../brand.js';
-import { alertReady, askNotify, canNotify, restoreTitle, unlockAudio } from '../notify.js';
+import { alertReady, askNotify, canNotify, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
 import { loyaltyCard } from '../card.js';
 import { itemEmoji } from '../emoji.js';
 import { blobUrl } from '../blob-url.js';
@@ -197,9 +197,7 @@ export function guestView() {
       ${editable(o) ? `<div class="qg-edit-row"><button data-action="qg-edit" data-id="${o.id}">${icon('edit', 'sm')} عدّل الطلب</button><button class="ghost" data-action="qg-cancel" data-id="${o.id}">${g.confirmCancel === o.id ? 'اضغط مرة ثانية للإلغاء' : 'إلغاء'}</button><span class="qg-left" data-until="${o.until}">${leftText(o.until)}</span></div>` : ''}</div></div>`; }).join('')}
       ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
-    ${g.ready ? `<div class="qg-ready" role="alertdialog" aria-live="assertive" data-stop><div class="qg-ready-card"><span class="qg-ready-ic">${icon('cup')}</span>
-      <h2>طلبك جاهز!</h2><p class="qg-ready-no">Q${g.ready.number}</p><p>${g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه'}</p>
-      <button class="qg-btn" data-action="qg-ready-ok">تمام</button></div></div>` : ''}
+    ${g.ready ? readyOverlay(`Q${g.ready.number}`, g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه', 'qg-ready-ok') : ''}
     ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
     <div class="qg-sticky"><label class="qg-search">${icon('search', 'sm')}<input id="qg-q" type="search" placeholder="دوّر بالمنيو…" value="${esc(g.q ?? '')}" data-input="qg-q" autocomplete="off" enterkeyhint="search"></label>
       ${q ? '' : `<nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>`}</div>
