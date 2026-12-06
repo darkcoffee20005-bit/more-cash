@@ -8,7 +8,7 @@ const SESSION_HOURS = 4;
 const FEATURE_NAMES = { inventory: 'المخزون', expenses: 'المصروفات', hr: 'الموظفين', qr: 'طلب الطاولة', branches: 'الفروع', scan: 'قراءة الصور', loyalty: 'الولاء والكوبونات', items: 'أكثر من 30 صنف', other: 'ميزات أخرى' };
 const DUMMY_HASH = 'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
-export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null, shopApp = null }) {
+export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID(), admins = [], passwordIterations, checkIp, failIp, onTenantChange = () => {}, log = console, subs = null, leads = null, shopApp = null, advisorReady = false }) {
   const allowed = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
   const sessions = () => db.collection('platform_sessions');
   const hashOpts = passwordIterations ? { iterations: passwordIterations } : undefined;
@@ -36,7 +36,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
 
   async function shops({ search = '' } = {}) {
     const tenants = await db.collection('tenants').find({}).sort({ createdAt: -1 }).limit(2000).toArray();
-    const accounts = await db.collection('accounts').find({}).project({ email: 1, name: 1, tenantId: 1, branches: 1, lastLoginAt: 1, sub: 1, createdAt: 1, signals: 1, referredBy: 1, ref: 1 }).limit(5000).toArray();
+    const accounts = await db.collection('accounts').find({}).project({ email: 1, name: 1, tenantId: 1, branches: 1, lastLoginAt: 1, sub: 1, createdAt: 1, signals: 1, referredBy: 1, ref: 1, addons: 1 }).limit(5000).toArray();
     const pendingReq = new Set((await db.collection('sub_requests').find({ status: 'pending' }).project({ tenantId: 1 }).toArray()).map((r) => r.tenantId));
     // الفروع: كل فرع مقهى مستقل يعود لنفس حساب المالك
     const byTenant = new Map();
@@ -73,7 +73,8 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
       totals: { shops: rows.length, active7: rows.filter((r) => r.lastSaleAt && new Date(r.lastSaleAt).getTime() >= weekAgo).length, disabled: rows.filter((r) => r.disabled).length,
         pending: rows.filter((r) => r.subscription?.status === 'pending' && !r.branchOf).length, expired: rows.filter((r) => r.subscription?.status === 'expired' && !r.branchOf).length,
         paying: rows.filter((r) => r.subscription?.status === 'active' && !r.subscription.unlimited && !r.branchOf).length, basic: rows.filter((r) => r.subscription?.status === 'basic' && !r.branchOf).length, freeTier: !!subs?.freeTier, trial: rows.filter((r) => r.subscription?.status === 'trial' && !r.branchOf).length,
-        requests: pendingReq.size, approval: !!subs?.enabled, leads: rows.filter((r) => r.lead).length },
+        requests: pendingReq.size, approval: !!subs?.enabled, leads: rows.filter((r) => r.lead).length,
+        advisorOn: rows.filter((r) => r.advisor.enabled && !r.branchOf).length, advisorReady },
     };
   }
 

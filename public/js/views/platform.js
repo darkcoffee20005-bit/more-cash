@@ -74,7 +74,7 @@ export function platformView() {
   const T = l?.totals ?? {};
   const pendingReqs = (p.requests ?? []).filter((r) => r.status === 'pending');
   const newLeads = p.leads?.counts?.new ?? 0;
-  const TABS = [['overview', 'نظرة عامة'], ['requests', `طلبات الاشتراك${pendingReqs.length ? ` (${pendingReqs.length})` : ''}`], ['leads', `طلبات العرض${newLeads ? ` (${newLeads})` : ''}`], ['clients', 'العملاء'], ['log', 'السجل'], ['site', 'محتوى الموقع'], ['config', 'الأسعار والتحويل'], ['errors', `أخطاء الخادم${p.errors?.count24h ? ` (${p.errors.count24h})` : ''}`]];
+  const TABS = [['overview', 'نظرة عامة'], ['requests', `طلبات الاشتراك${pendingReqs.length ? ` (${pendingReqs.length})` : ''}`], ['leads', `طلبات العرض${newLeads ? ` (${newLeads})` : ''}`], ['clients', 'العملاء'], ['advisor', `المستشار الذكي${T.advisorOn ? ` (${T.advisorOn})` : ''}`], ['log', 'السجل'], ['site', 'محتوى الموقع'], ['config', 'الأسعار والتحويل'], ['errors', `أخطاء الخادم${p.errors?.count24h ? ` (${p.errors.count24h})` : ''}`]];
   const head = `<div class="page-head"><h1>لوحة المزوّد</h1><span class="muted small" dir="ltr">${esc(p.me.email)}</span>
       <span class="spacer"></span><a class="btn sm" href="/#/site" target="_blank" rel="noopener">${icon('expand', 'sm')} عرض الموقع</a><button class="btn sm" data-action="platform-refresh">${icon('check', 'sm')} تحديث</button>
       <button class="btn sm ghost" data-action="platform-logout">${icon('lock', 'sm')} خروج</button></div>
@@ -107,9 +107,11 @@ export function platformView() {
         <td class="num">${r.sales30}</td><td class="num">${r.devices}</td>
         <td><div class="row wrap" style="justify-content:flex-end;gap:6px">
           ${r.branchOf || r.subscription?.unlimited ? '' : `<button class="btn sm primary" data-action="pf-extend" data-id="${r.id}">تفعيل / تمديد</button>`}
+          ${r.branchOf ? '' : advQuick(r)}
           <button class="btn sm" data-action="pf-more" data-id="${r.id}">المزيد</button></div></td></tr>`).join('')
         : '<tr><td colspan="9" class="muted">لا نتائج</td></tr>'}</tbody></table></div>`;
     },
+    advisor: () => advisorView(p),
     leads: () => leadsView(p),
     site: () => siteForm(p),
     log: () => `<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>المقهى</th><th>التفاصيل</th></tr></thead><tbody>
@@ -390,6 +392,19 @@ on({
     await enterPlatform();
   }),
   'pf-more': (el) => openModal({ type: 'pf-more', id: el.dataset.id }),
+  // تشغيل/إيقاف المستشار بلمسة من الجدول: التشغيل شهر واحد بحد المقهى السابق، والإيقاف بتأكيد
+  'pf-adv-quick': (el) => {
+    const r = P().list?.rows.find((x) => x.id === el.dataset.id);
+    if (!r) return;
+    const enabled = el.dataset.on === '1';
+    if (!enabled && !window.confirm(`إيقاف المستشار الذكي لـ«${r.name}»؟`)) return;
+    return busy(async () => {
+      await post(`/api/platform/shops/${encodeURIComponent(r.id)}/advisor`, { enabled, months: 1, limit: r.advisor?.limit ?? null });
+      toast(enabled ? `شُغّل المستشار لـ«${r.name}» لمدة شهر` : `أُوقف المستشار لـ«${r.name}»`, 'ok');
+      await enterPlatform();
+    });
+  },
+  'pf-adv-filter': (el) => { P().advFilter = el.dataset.k; render(); },
   'pf-advisor': (_el, _e, d) => busy(async () => {
     const id = state.modal.id;
     const enabled = d.enabled === 'on';
@@ -527,4 +542,50 @@ function advisorBox(r) {
       ${field('المدة (أشهر، 0 = مفتوح)', '<input name="months" id="pf-adv-m" inputmode="numeric" value="1" maxlength="2" dir="ltr">')}
       ${field('حد الأسئلة بالشهر', `<input name="limit" id="pf-adv-l" inputmode="numeric" value="${a.limit ?? ''}" placeholder="150" maxlength="4" dir="ltr">`)}</div>
     <button class="btn sm primary" type="submit">${icon('check', 'sm')} حفظ</button></form>`;
+}
+
+/** زر سريع بجدول العملاء: «شغّل المستشار» أو «المستشار ✓» (يفتح الإعدادات) */
+function advQuick(r) {
+  const a = r.advisor ?? {};
+  if (a.enabled) return `<button class="btn sm" data-action="pf-more" data-id="${r.id}" title="${a.questions} سؤال هذا الشهر">${icon('spark', 'sm')} المستشار مفعّل</button>`;
+  return `<button class="btn sm" data-action="pf-adv-quick" data-on="1" data-id="${r.id}">${icon('spark', 'sm')} شغّل المستشار</button>`;
+}
+
+// ---------------------------------------------------------------- المستشار الذكي: تشغيله للعملاء ومتابعة استهلاكه وكلفته
+function advisorView(p) {
+  const l = p.list;
+  if (!l) return '<p class="muted">جارٍ التحميل…</p>';
+  const all = l.rows.filter((r) => !r.branchOf);
+  const f = p.advFilter ?? 'all';
+  const q = (p.search ?? '').trim().toLowerCase();
+  const rows = all.filter((r) => (f === 'all' || (f === 'on') === !!r.advisor?.enabled) && (!q || `${r.name} ${r.email ?? ''} ${r.ownerName ?? ''}`.toLowerCase().includes(q)))
+    .sort((a, b) => (b.advisor?.enabled - a.advisor?.enabled) || (b.advisor?.questions - a.advisor?.questions) || (b.sales30 - a.sales30));
+  const on = all.filter((r) => r.advisor?.enabled);
+  const qs = all.reduce((a, r) => a + (r.advisor?.questions ?? 0), 0);
+  const cost = Math.round(all.reduce((a, r) => a + (r.advisor?.costUsd ?? 0), 0) * 100) / 100;
+  const price = p.config?.plans?.advisor ?? PRICE.advisor;
+  const F = [['all', 'الكل'], ['on', 'مفعّل'], ['off', 'غير مفعّل']];
+  return `${l.totals.advisorReady ? '' : `<div class="card pad" style="border-inline-start:4px solid var(--warn)"><b>${icon('alert', 'sm')} المستشار يحتاج مفتاح Claude على الخادم</b>
+      <p class="muted small" style="margin:4px 0 0">أضف ANTHROPIC_API_KEY بمتغيرات Vercel ثم أعد النشر. تقدر تشغّله للعملاء الآن، بس يظهر لهم «قريباً» حتى يُضاف المفتاح.</p></div>`}
+    <div class="kpis">
+      <div class="kpi lead"><span class="label">مقاهٍ مفعّل لها</span><b>${on.length}</b><span class="small">من ${all.length} مقهى</span></div>
+      <div class="kpi"><span class="label">أسئلة هذا الشهر</span><b>${qs}</b></div>
+      <div class="kpi"><span class="label">كلفة Claude التقريبية</span><b dir="ltr">$${cost}</b><span class="muted small">هذا الشهر</span></div>
+      <div class="kpi"><span class="label">الدخل المتوقع</span><b>${(on.length * price).toLocaleString('en-US')}</b><span class="muted small">د.ع شهرياً بسعر ${price.toLocaleString('en-US')}</span></div></div>
+    <div class="row wrap"><div class="search-box" style="flex:1">${icon('search', 'sm')}<input type="search" id="pf-adv-search" placeholder="ابحث باسم المقهى أو البريد" value="${esc(p.search)}" data-input="platform-search" autocomplete="off"></div>
+      <div class="seg">${F.map(([k, label]) => `<button class="${f === k ? 'on' : ''}" data-action="pf-adv-filter" data-k="${k}">${label}</button>`).join('')}</div></div>
+    <p class="muted small" style="margin:0">«شغّل» = شهر واحد من اليوم. للمدة والحد الشهري اضغط «إعدادات». يعمل فقط مع الاشتراك الكامل أو التجربة.</p>
+    <div class="table-wrap"><table><thead><tr><th>المقهى</th><th>الاشتراك</th><th>المستشار</th><th class="num">أسئلة الشهر</th><th class="num">الكلفة</th><th></th></tr></thead><tbody>
+      ${rows.length ? rows.map((r) => {
+        const a = r.advisor ?? {};
+        const basic = r.subscription?.plan === 'basic';
+        return `<tr><td><b>${esc(r.name)}</b><div class="muted small" dir="ltr">${esc(r.email ?? '')}</div></td>
+          <td>${subPill(r.subscription)}</td>
+          <td>${a.enabled ? `<span class="pill ok">${icon('spark', 'sm')} مفعّل${a.until ? ` حتى ${day(a.until)}` : ''}</span>` : '<span class="pill">غير مفعّل</span>'}${a.enabled && basic ? ' <span class="pill warn" title="المستشار يحتاج الاشتراك الكامل">النسخة المجانية</span>' : ''}</td>
+          <td class="num">${a.questions ?? 0} / ${a.limit ?? 150}</td><td class="num" dir="ltr">$${a.costUsd ?? 0}</td>
+          <td><div class="row wrap" style="justify-content:flex-end;gap:6px">
+            ${a.enabled ? `<button class="btn sm" data-action="pf-adv-quick" data-on="0" data-id="${r.id}">إيقاف</button>`
+              : `<button class="btn sm primary" data-action="pf-adv-quick" data-on="1" data-id="${r.id}">${icon('spark', 'sm')} شغّل شهر</button>`}
+            <button class="btn sm" data-action="pf-more" data-id="${r.id}">إعدادات</button></div></td></tr>`;
+      }).join('') : '<tr><td colspan="6" class="muted">لا نتائج</td></tr>'}</tbody></table></div>`;
 }

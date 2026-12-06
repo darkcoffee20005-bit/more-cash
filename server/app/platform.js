@@ -435,7 +435,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
 
   // الإيقاف يسري فوراً على هذه النسخة من الخادم، وخلال 30 ثانية على غيرها
   const branches = createBranches({ db, now, newId, appFor, forgetApp: (id) => apps.delete(id) });
-  const platformAdmin = createPlatformAdmin({ db, now, newId, admins, passwordIterations, checkIp, failIp, onTenantChange: (id) => { disabledCache.delete(id); apps.delete(id); addonCache.clear(); }, log, subs, leads, shopApp: appFor });
+  const platformAdmin = createPlatformAdmin({ db, now, newId, admins, passwordIterations, checkIp, failIp, onTenantChange: (id) => { disabledCache.delete(id); apps.delete(id); addonCache.clear(); }, log, subs, leads, shopApp: appFor, advisorReady: !!advisorModel });
 
   return { handle, appFor };
 }

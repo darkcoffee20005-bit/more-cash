@@ -59,6 +59,9 @@ test('مقفل حتى يفعّله المزوّد، ثم يجاوب بأدوات
   assert.equal(A.advisor.enabled, false);
   assert.equal((await call('x', 'POST', `/api/platform/shops/${A.id}/advisor`, { enabled: true })).status, 401, 'المزوّد فقط');
   await ok('admin', 'POST', `/api/platform/shops/${A.id}/advisor`, { enabled: true, months: 1, limit: 20 });
+  const tot = (await ok('admin', 'GET', '/api/platform/shops')).totals;
+  assert.equal(tot.advisorOn, 1, 'تبويب «المستشار الذكي» بلوحة المزوّد يعدّ المفعّلين');
+  assert.equal(tot.advisorReady, true, 'المفتاح موجود (نموذج تجريبي)');
 
   // أ: المالك يسأل، الكاشير لا
   await ok('a', 'POST', '/api/admin/employees', { name: 'سارة', role: 'cashier', pin: '2580' });
