@@ -837,8 +837,10 @@ export function createSales(ctx) {
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
       shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, loyalty: L.enabled,
-      tier: tier ? { name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
-      next: next ? { name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0 } : null,
+      tier: tier ? { id: tier.id, name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
+      // progressBp: كم قطع من المستوى الحالي للتالي (للشريط فقط، بلا مبلغ صرفه)
+      next: next ? { id: next.tier.id, name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0,
+        progressBp: Math.max(0, Math.min(10000, Math.floor((10000 * (next.tier.minSpent - (tier?.minSpent ?? 0) - next.remaining)) / Math.max(1, next.tier.minSpent - (tier?.minSpent ?? 0))))) } : null,
       points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
       birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
         ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
