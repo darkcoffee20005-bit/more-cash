@@ -1200,6 +1200,10 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-cart li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0ece2; }
 .qg-form { display: flex; flex-direction: column; gap: 10px; }
 .qg-form p { margin: 0; text-align: center; }
+/* ميلاد الزبون (2026-12-07): يوم + شهر بلا سنة */
+.qg-bday { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.qg-bday legend { padding: 0 0 6px; font-size: .9rem; color: #55665f; }
+.qg-bday select { width: 100%; min-height: 44px; }
 .qg ~ .toast-zone { top: calc(76px + env(safe-area-inset-top, 0px)); bottom: auto; }
 .qr-tile.takeaway { border-color: #c9d86b; background: #fbfdf2; }
 
@@ -6670,10 +6674,10 @@ function createSales(ctx) {
   }
 
   /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
-  async function createGuestCustomer({ name, phone = null, guestKey }) {
+  async function createGuestCustomer({ name, phone = null, guestKey, birthday = null }) {
     const welcome = loyaltyOf(planSettings(await getSettings(db)));
     const gift = welcome.enabled ? welcome.welcomePoints : 0;
-    const created = { _id: newId(), name: String(name).slice(0, 50), phone, note: null, prefs: null, allergy: null, birthday: null, guestKey, source: 'qr',
+    const created = { _id: newId(), name: String(name).slice(0, 50), phone, note: null, prefs: null, allergy: null, birthday, guestKey, source: 'qr',
       points: gift, wallet: 0, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now(), updatedAt: now() };
     try {
       await C('customers').insertOne(created);
@@ -6951,9 +6955,12 @@ function createQr(ctx) {
       guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
       if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
     }
+    // ميلاد الزبون (اختياري، شهر-يوم بلا سنة): ينحفظ بملفه عند القبول إن ما عنده ميلاد
+    const guestBirthday = str(body.birthday, { field: 'birthday', max: 5, optional: true }) || null;
+    if (guestBirthday && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(guestBirthday)) throw bad('INVALID_DATE', 'birthday');
     const doc = {
       _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
-      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
+      guestName, guestPhone: guestPhone || null, ...(guestBirthday ? { guestBirthday } : {}), note: str(body.note, { field: 'note', max: 200, optional: true }),
       lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null,
     };
     try { await C('qr_orders').insertOne(doc); } catch (e) {
@@ -7095,11 +7102,14 @@ function createQr(ctx) {
       if (!c.guestKey && !byGuest) set.guestKey = o.guestId;
       if (o.guestPhone && !c.phone) set.phone = o.guestPhone;
       if (o.guestName && placeholder(c.name)) set.name = o.guestName;
+      // الميلاد يُضاف فقط إن كان فارغاً: الزبون ما يغيّر ميلاد مسجّل (حتى ما تتكرر هدية الميلاد)
+      if (o.guestBirthday && !c.birthday) set.birthday = o.guestBirthday;
       if (Object.keys(set).length) await C('customers').updateOne({ _id: c._id }, { $set: { ...set, updatedAt: now() } }).catch(() => {});
       return c._id;
     }
     const created = await sales.createGuestCustomer({
       name: o.guestName || `زبون ${o.takeaway ? 'سفري' : 'طاولة'} ${o.guestId.slice(-4)}`, phone: o.guestPhone ?? null, guestKey: o.guestId,
+      birthday: o.guestBirthday ?? null,
     });
     return created._id;
   }
@@ -17019,8 +17029,24 @@ function notifyReady(o) {
 
 // الاسم والرقم يُحفظان على جهاز الزبون: الطلب الجاي بلا كتابة، ونفس العميل عند المقهى
 const ME_KEY = 'mc_guest_me';
-function me() { try { return { name: '', phone: '', ...JSON.parse(localStorage.getItem(ME_KEY) ?? '{}') }; } catch { return { name: '', phone: '' }; } }
-function rememberMe(name, phone) { try { localStorage.setItem(ME_KEY, JSON.stringify({ name: String(name ?? '').trim(), phone: String(phone ?? '').trim() })); } catch { /* التخزين ممنوع */ } }
+function me() { try { return { name: '', phone: '', birthday: '', ...JSON.parse(localStorage.getItem(ME_KEY) ?? '{}') }; } catch { return { name: '', phone: '', birthday: '' }; } }
+function rememberMe(name, phone, birthday) { try { localStorage.setItem(ME_KEY, JSON.stringify({ name: String(name ?? '').trim(), phone: String(phone ?? '').trim(), birthday: birthday || '' })); } catch { /* التخزين ممنوع */ } }
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const pad2 = (n) => String(n).padStart(2, '0');
+/** يوم وشهر الميلاد (بلا سنة) → «MM-DD»، أو null إن ما اختار الاثنين */
+function birthdayOf(day, month) {
+  const d = Number(day), m = Number(month);
+  if (!d || !m) return null;
+  const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  return d >= 1 && d <= max ? `${pad2(m)}-${pad2(d)}` : null;
+}
+function birthdayPicker(saved) {
+  const [sm, sd] = (saved || '').split('-').map(Number);
+  const opt = (v, label, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${label}</option>`;
+  return `<fieldset class="qg-bday"><legend>🎂 ميلادك (اختياري)</legend>
+    <select name="bdDay" id="qg-bd-day" aria-label="يوم الميلاد">${opt('', 'اليوم', !sd)}${Array.from({ length: 31 }, (_, i) => opt(i + 1, i + 1, sd === i + 1)).join('')}</select>
+    <select name="bdMonth" id="qg-bd-month" aria-label="شهر الميلاد">${opt('', 'الشهر', !sm)}${MONTHS.map((n, i) => opt(i + 1, n, sm === i + 1)).join('')}</select></fieldset>`;
+}
 
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
@@ -17150,6 +17176,7 @@ function reviewSheet(g) {
     <form data-form="qg-send" class="qg-form" data-keep>
       <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" value="${esc(me().name)}" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
+      ${birthdayPicker(me().birthday)}
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
       <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
@@ -17310,10 +17337,12 @@ on({
       await loadStatus();
       return;
     }
+    const birthday = birthdayOf(d.bdDay, d.bdMonth);
+    if ((d.bdDay || d.bdMonth) && !birthday) { toast('اختار يوم وشهر ميلادك الاثنين، أو خلّهم فارغين', 'bad'); document.getElementById(d.bdDay ? 'qg-bd-month' : 'qg-bd-day')?.focus(); return; }
     g.clientId ??= uidv();
     try {
       await post('/api/qr/order', {
-        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, note: d.note || null,
+        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, birthday, note: d.note || null,
         lines: linesOut(g.cart),
       });
     } catch (e) {
@@ -17321,13 +17350,13 @@ on({
       throw e;
     }
     Object.assign(g, { cart: [], review: false, clientId: null });
-    rememberMe(d.name, d.phone);
+    rememberMe(d.name, d.phone, birthday);
     toast('وصل طلبك للكاشير', 'ok');
     await loadStatus();
   }),
 });
 
-return { enterGuest, guestView };
+return { enterGuest, birthdayOf, guestView };
 })();
 
 // ---- public/js/views/pager.js

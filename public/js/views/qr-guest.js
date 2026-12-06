@@ -113,8 +113,24 @@ function notifyReady(o) {
 
 // الاسم والرقم يُحفظان على جهاز الزبون: الطلب الجاي بلا كتابة، ونفس العميل عند المقهى
 const ME_KEY = 'mc_guest_me';
-function me() { try { return { name: '', phone: '', ...JSON.parse(localStorage.getItem(ME_KEY) ?? '{}') }; } catch { return { name: '', phone: '' }; } }
-function rememberMe(name, phone) { try { localStorage.setItem(ME_KEY, JSON.stringify({ name: String(name ?? '').trim(), phone: String(phone ?? '').trim() })); } catch { /* التخزين ممنوع */ } }
+function me() { try { return { name: '', phone: '', birthday: '', ...JSON.parse(localStorage.getItem(ME_KEY) ?? '{}') }; } catch { return { name: '', phone: '', birthday: '' }; } }
+function rememberMe(name, phone, birthday) { try { localStorage.setItem(ME_KEY, JSON.stringify({ name: String(name ?? '').trim(), phone: String(phone ?? '').trim(), birthday: birthday || '' })); } catch { /* التخزين ممنوع */ } }
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const pad2 = (n) => String(n).padStart(2, '0');
+/** يوم وشهر الميلاد (بلا سنة) → «MM-DD»، أو null إن ما اختار الاثنين */
+export function birthdayOf(day, month) {
+  const d = Number(day), m = Number(month);
+  if (!d || !m) return null;
+  const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  return d >= 1 && d <= max ? `${pad2(m)}-${pad2(d)}` : null;
+}
+function birthdayPicker(saved) {
+  const [sm, sd] = (saved || '').split('-').map(Number);
+  const opt = (v, label, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${label}</option>`;
+  return `<fieldset class="qg-bday"><legend>🎂 ميلادك (اختياري)</legend>
+    <select name="bdDay" id="qg-bd-day" aria-label="يوم الميلاد">${opt('', 'اليوم', !sd)}${Array.from({ length: 31 }, (_, i) => opt(i + 1, i + 1, sd === i + 1)).join('')}</select>
+    <select name="bdMonth" id="qg-bd-month" aria-label="شهر الميلاد">${opt('', 'الشهر', !sm)}${MONTHS.map((n, i) => opt(i + 1, n, sm === i + 1)).join('')}</select></fieldset>`;
+}
 
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
@@ -244,6 +260,7 @@ function reviewSheet(g) {
     <form data-form="qg-send" class="qg-form" data-keep>
       <input name="name" id="qg-name" maxlength="30" placeholder="${g.menu.table.takeaway ? 'اسمك (حتى نناديك من يجهز)' : 'اسمك (اختياري)'}" autocomplete="given-name" value="${esc(me().name)}" ${g.menu.table.takeaway ? 'required minlength="2"' : ''}>
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
+      ${birthdayPicker(me().birthday)}
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
       <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
@@ -404,10 +421,12 @@ on({
       await loadStatus();
       return;
     }
+    const birthday = birthdayOf(d.bdDay, d.bdMonth);
+    if ((d.bdDay || d.bdMonth) && !birthday) { toast('اختار يوم وشهر ميلادك الاثنين، أو خلّهم فارغين', 'bad'); document.getElementById(d.bdDay ? 'qg-bd-month' : 'qg-bd-day')?.focus(); return; }
     g.clientId ??= uidv();
     try {
       await post('/api/qr/order', {
-        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, note: d.note || null,
+        t: g.token, guestId: guestId(), clientId: g.clientId, name: d.name || null, phone: d.phone || null, birthday, note: d.note || null,
         lines: linesOut(g.cart),
       });
     } catch (e) {
@@ -415,7 +434,7 @@ on({
       throw e;
     }
     Object.assign(g, { cart: [], review: false, clientId: null });
-    rememberMe(d.name, d.phone);
+    rememberMe(d.name, d.phone, birthday);
     toast('وصل طلبك للكاشير', 'ok');
     await loadStatus();
   }),

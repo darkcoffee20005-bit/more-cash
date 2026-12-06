@@ -1197,6 +1197,10 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-cart li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0ece2; }
 .qg-form { display: flex; flex-direction: column; gap: 10px; }
 .qg-form p { margin: 0; text-align: center; }
+/* ميلاد الزبون (2026-12-07): يوم + شهر بلا سنة */
+.qg-bday { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.qg-bday legend { padding: 0 0 6px; font-size: .9rem; color: #55665f; }
+.qg-bday select { width: 100%; min-height: 44px; }
 .qg ~ .toast-zone { top: calc(76px + env(safe-area-inset-top, 0px)); bottom: auto; }
 .qr-tile.takeaway { border-color: #c9d86b; background: #fbfdf2; }
 

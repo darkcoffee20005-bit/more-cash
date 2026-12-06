@@ -851,10 +851,10 @@ export function createSales(ctx) {
   }
 
   /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
-  async function createGuestCustomer({ name, phone = null, guestKey }) {
+  async function createGuestCustomer({ name, phone = null, guestKey, birthday = null }) {
     const welcome = loyaltyOf(planSettings(await getSettings(db)));
     const gift = welcome.enabled ? welcome.welcomePoints : 0;
-    const created = { _id: newId(), name: String(name).slice(0, 50), phone, note: null, prefs: null, allergy: null, birthday: null, guestKey, source: 'qr',
+    const created = { _id: newId(), name: String(name).slice(0, 50), phone, note: null, prefs: null, allergy: null, birthday, guestKey, source: 'qr',
       points: gift, wallet: 0, visits: 0, totalSpent: 0, lastVisitAt: null, createdAt: now(), updatedAt: now() };
     try {
       await C('customers').insertOne(created);

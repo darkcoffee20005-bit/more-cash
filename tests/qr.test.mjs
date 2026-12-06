@@ -276,3 +276,32 @@ test('كل من يطلب من تلفونه يصير عميلاً: بالرقم �
   assert.ok(sale.receipt.pointsEarned > 0);
   assert.equal((await db.collection('customers').findOne({ _id: noor._id })).points, 500 + sale.receipt.pointsEarned);
 });
+
+test('ميلاد الزبون من صفحة الطلب: اختياري، يُحفظ بملفه عند القبول، ولا يغيّر ميلاداً مسجّلاً', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true }, loyalty: { enabled: true, rateBp: 1000 } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items.find((i) => i.name === 'ماء').variants[0];
+  const send = (guestId, extra = {}) => call('g', 'POST', '/api/qr/order', { t: t1, guestId, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], ...extra });
+
+  for (const bad of ['13-01', '00-10', '04-32', '3-4']) assert.equal((await send('g-x', { birthday: bad })).body.error, 'INVALID_DATE', bad);
+  assert.equal((await send('g-x', { birthday: '2026-03-14' })).status, 400, 'بالسنة مرفوض');
+  // زبون جديد: الاسم والرقم والميلاد بملفه
+  const o1 = (await send('g-sara', { name: 'سارة', phone: '07711112222', birthday: '03-14' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o1.id}/accept`);
+  const sara = await db.collection('customers').findOne({ phone: '07711112222' });
+  assert.deepEqual([sara.name, sara.birthday], ['سارة', '03-14']);
+  // عميل مسجّل بلا ميلاد: يُضاف ميلاده
+  const old = await ok('pos', 'POST', '/api/customers', { name: 'زيد', phone: '07733334444' });
+  const o2 = (await send('g-zaid', { phone: '07733334444', birthday: '11-02' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o2.id}/accept`);
+  assert.equal((await db.collection('customers').findOne({ _id: old.id })).birthday, '11-02');
+  // ميلاد مسجّل لا يتغيّر من صفحة الطلب (حتى ما تتكرر هدية الميلاد)
+  const o3 = (await send('g-sara', { birthday: '12-25' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o3.id}/accept`);
+  assert.equal((await db.collection('customers').findOne({ _id: sara._id })).birthday, '03-14');
+  // بلا ميلاد: عادي
+  const o4 = (await send('g-anon')).body;
+  await ok('pos', 'POST', `/api/pos/qr/${o4.id}/accept`);
+  assert.equal((await db.collection('customers').findOne({ guestKey: 'g-anon' })).birthday, null);
+});

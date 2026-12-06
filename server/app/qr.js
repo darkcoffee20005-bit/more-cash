@@ -75,9 +75,12 @@ export function createQr(ctx) {
       guestPhone = latin(guestPhone).replace(/[\s-]/g, '');
       if (!/^\+?[0-9]{7,15}$/.test(guestPhone)) throw bad('INVALID_PHONE');
     }
+    // ميلاد الزبون (اختياري، شهر-يوم بلا سنة): ينحفظ بملفه عند القبول إن ما عنده ميلاد
+    const guestBirthday = str(body.birthday, { field: 'birthday', max: 5, optional: true }) || null;
+    if (guestBirthday && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(guestBirthday)) throw bad('INVALID_DATE', 'birthday');
     const doc = {
       _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
-      guestName, guestPhone: guestPhone || null, note: str(body.note, { field: 'note', max: 200, optional: true }),
+      guestName, guestPhone: guestPhone || null, ...(guestBirthday ? { guestBirthday } : {}), note: str(body.note, { field: 'note', max: 200, optional: true }),
       lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null,
     };
     try { await C('qr_orders').insertOne(doc); } catch (e) {
@@ -219,11 +222,14 @@ export function createQr(ctx) {
       if (!c.guestKey && !byGuest) set.guestKey = o.guestId;
       if (o.guestPhone && !c.phone) set.phone = o.guestPhone;
       if (o.guestName && placeholder(c.name)) set.name = o.guestName;
+      // الميلاد يُضاف فقط إن كان فارغاً: الزبون ما يغيّر ميلاد مسجّل (حتى ما تتكرر هدية الميلاد)
+      if (o.guestBirthday && !c.birthday) set.birthday = o.guestBirthday;
       if (Object.keys(set).length) await C('customers').updateOne({ _id: c._id }, { $set: { ...set, updatedAt: now() } }).catch(() => {});
       return c._id;
     }
     const created = await sales.createGuestCustomer({
       name: o.guestName || `زبون ${o.takeaway ? 'سفري' : 'طاولة'} ${o.guestId.slice(-4)}`, phone: o.guestPhone ?? null, guestKey: o.guestId,
+      birthday: o.guestBirthday ?? null,
     });
     return created._id;
   }
