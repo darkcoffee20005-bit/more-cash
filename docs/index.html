@@ -845,7 +845,8 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-logo-card.empty small { color: #aaa28c; }
 
 /* الأقسام */
-.st-sec { padding: clamp(72px, 10vw, 120px) 0; scroll-margin-top: 72px; }
+.st-sec { padding: clamp(72px, 10vw, 120px) 0; scroll-margin-top: 72px;}
+/* content-visibility: الأقسام خارج الشاشة لا تُرسم ولا تُحسب حتى يقترب منها التمرير (أخف على التلفونات الضعيفة) */
 .st-sec.alt { background: linear-gradient(180deg, rgb(239 235 223 / 0%), var(--st-bg-2) 18%, var(--st-bg-2) 82%, rgb(239 235 223 / 0%)); }
 .st-head { text-align: center; max-width: 760px; margin: 0 auto 48px; }
 .st-head h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); line-height: 1.35; margin-top: 12px; font-weight: 700; }
@@ -8924,6 +8925,7 @@ const renderedHooks = [];
 /** يُستدعى بعد كل رسم (لقياسات تعتمد على DOM الفعلي) */
 function onRendered(fn) { renderedHooks.push(fn); }
 
+let lastPage = null;
 function render() {
   if (scheduled || typeof document === 'undefined' || !views) return;
   scheduled = true;
@@ -8934,6 +8936,12 @@ function render() {
     const focusId = active?.id && root.contains(active) ? active.id : null;
     const sel = focusId && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
     const scrolls = [...root.querySelectorAll('[data-keep-scroll]')].map((el) => [el.dataset.keepScroll, el.scrollTop]);
+    // الصفحات الطويلة (الموقع، منيو الزبون) تتمرر داخل #app: إعادة الرسم أثناء التمرير (وصول بيانات الموقع مثلاً)
+    // كانت ترجع Safari لأعلى الصفحة، فنثبّت موضعه ونعيده بعد الرسم وبعد أول إطار
+    const page = location.hash.split('?')[0];
+    const samePage = page === lastPage;
+    const rootTop = samePage ? root.scrollTop : 0;
+    lastPage = page;
     // حقول النماذج غير المرتبطة بالحالة (عميل جديد، فتح وردية، الدخول…): لا يضيع ما كُتب عند إعادة الرسم
     // (اختفاء إشعار مثلاً يعيد الرسم). الحقول ذات data-input تُرسم من الحالة فلا تُستعاد
     const kept = [...root.querySelectorAll('form [id]:not([data-input])')].filter((el) => 'value' in el && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button')
@@ -8948,6 +8956,9 @@ function render() {
     if (state.modal) state.modal.__shown = true;
     for (const t of state.toasts) t.shown = true;
     for (const [key, top] of scrolls) { const el = root.querySelector(`[data-keep-scroll="${key}"]`); if (el) el.scrollTop = top; }
+    if (!samePage) root.scrollTop = 0; // صفحة جديدة تبدأ من فوق
+    else if (rootTop && root.scrollTop !== rootTop) root.scrollTop = rootTop;
+    if (rootTop) requestAnimationFrame(() => { if (Math.abs(root.scrollTop - rootTop) > 2 && root.scrollTop < 8) root.scrollTop = rootTop; });
     if (focusId) {
       const el = document.getElementById(focusId);
       if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) try { el.setSelectionRange(...sel); } catch { /* */ } }
@@ -12235,6 +12246,15 @@ function bookView() {
 }
 
 // ---------------------------------------------------------------- التفاعل
+// تبديل اللقطة أو الباقة يغيّر قسماً واحداً: نستبدله وحده بدل إعادة رسم الموقع كله (ألف عنصر وعشرين صورة)
+function patch(id, html) {
+  const el = document.getElementById(id);
+  if (!el) { render(); return; }
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  el.replaceWith(t.content);
+}
+
 function scrollToSection(id) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -12253,9 +12273,9 @@ on({
     requestAnimationFrame(() => scrollToSection(id));
   },
   'st-menu': () => { S().menu = !S().menu; render(); },
-  'st-shot': (el) => { S().shot = el.dataset.k; render(); },
-  'st-bill': (el) => { S().bill = el.dataset.k; render(); },
-  'st-kind': (el) => { S().kind = el.dataset.k; render(); },
+  'st-shot': (el) => { S().shot = el.dataset.k; patch('inside', inside(S())); },
+  'st-bill': (el) => { S().bill = el.dataset.k; patch('pricing', pricing(S())); },
+  'st-kind': (el) => { S().kind = el.dataset.k; patch('pricing', pricing(S())); },
   'st-lead': (_el, _e, d) => busy(async () => {
     const st = S();
     await post('/api/leads', {

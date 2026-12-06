@@ -842,7 +842,8 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-logo-card.empty small { color: #aaa28c; }
 
 /* الأقسام */
-.st-sec { padding: clamp(72px, 10vw, 120px) 0; scroll-margin-top: 72px; }
+.st-sec { padding: clamp(72px, 10vw, 120px) 0; scroll-margin-top: 72px;}
+/* content-visibility: الأقسام خارج الشاشة لا تُرسم ولا تُحسب حتى يقترب منها التمرير (أخف على التلفونات الضعيفة) */
 .st-sec.alt { background: linear-gradient(180deg, rgb(239 235 223 / 0%), var(--st-bg-2) 18%, var(--st-bg-2) 82%, rgb(239 235 223 / 0%)); }
 .st-head { text-align: center; max-width: 760px; margin: 0 auto 48px; }
 .st-head h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); line-height: 1.35; margin-top: 12px; font-weight: 700; }

@@ -22,6 +22,7 @@ const renderedHooks = [];
 /** يُستدعى بعد كل رسم (لقياسات تعتمد على DOM الفعلي) */
 export function onRendered(fn) { renderedHooks.push(fn); }
 
+let lastPage = null;
 export function render() {
   if (scheduled || typeof document === 'undefined' || !views) return;
   scheduled = true;
@@ -32,6 +33,12 @@ export function render() {
     const focusId = active?.id && root.contains(active) ? active.id : null;
     const sel = focusId && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
     const scrolls = [...root.querySelectorAll('[data-keep-scroll]')].map((el) => [el.dataset.keepScroll, el.scrollTop]);
+    // الصفحات الطويلة (الموقع، منيو الزبون) تتمرر داخل #app: إعادة الرسم أثناء التمرير (وصول بيانات الموقع مثلاً)
+    // كانت ترجع Safari لأعلى الصفحة، فنثبّت موضعه ونعيده بعد الرسم وبعد أول إطار
+    const page = location.hash.split('?')[0];
+    const samePage = page === lastPage;
+    const rootTop = samePage ? root.scrollTop : 0;
+    lastPage = page;
     // حقول النماذج غير المرتبطة بالحالة (عميل جديد، فتح وردية، الدخول…): لا يضيع ما كُتب عند إعادة الرسم
     // (اختفاء إشعار مثلاً يعيد الرسم). الحقول ذات data-input تُرسم من الحالة فلا تُستعاد
     const kept = [...root.querySelectorAll('form [id]:not([data-input])')].filter((el) => 'value' in el && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button')
@@ -46,6 +53,9 @@ export function render() {
     if (state.modal) state.modal.__shown = true;
     for (const t of state.toasts) t.shown = true;
     for (const [key, top] of scrolls) { const el = root.querySelector(`[data-keep-scroll="${key}"]`); if (el) el.scrollTop = top; }
+    if (!samePage) root.scrollTop = 0; // صفحة جديدة تبدأ من فوق
+    else if (rootTop && root.scrollTop !== rootTop) root.scrollTop = rootTop;
+    if (rootTop) requestAnimationFrame(() => { if (Math.abs(root.scrollTop - rootTop) > 2 && root.scrollTop < 8) root.scrollTop = rootTop; });
     if (focusId) {
       const el = document.getElementById(focusId);
       if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) try { el.setSelectionRange(...sel); } catch { /* */ } }

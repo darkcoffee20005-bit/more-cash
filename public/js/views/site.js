@@ -366,6 +366,15 @@ export function bookView() {
 }
 
 // ---------------------------------------------------------------- التفاعل
+// تبديل اللقطة أو الباقة يغيّر قسماً واحداً: نستبدله وحده بدل إعادة رسم الموقع كله (ألف عنصر وعشرين صورة)
+function patch(id, html) {
+  const el = document.getElementById(id);
+  if (!el) { render(); return; }
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  el.replaceWith(t.content);
+}
+
 function scrollToSection(id) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -384,9 +393,9 @@ on({
     requestAnimationFrame(() => scrollToSection(id));
   },
   'st-menu': () => { S().menu = !S().menu; render(); },
-  'st-shot': (el) => { S().shot = el.dataset.k; render(); },
-  'st-bill': (el) => { S().bill = el.dataset.k; render(); },
-  'st-kind': (el) => { S().kind = el.dataset.k; render(); },
+  'st-shot': (el) => { S().shot = el.dataset.k; patch('inside', inside(S())); },
+  'st-bill': (el) => { S().bill = el.dataset.k; patch('pricing', pricing(S())); },
+  'st-kind': (el) => { S().kind = el.dataset.k; patch('pricing', pricing(S())); },
   'st-lead': (_el, _e, d) => busy(async () => {
     const st = S();
     await post('/api/leads', {
