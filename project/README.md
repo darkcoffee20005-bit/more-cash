@@ -28,12 +28,12 @@
 - **«مور كاش — التسويق»**: تعليماتها `marketing/project-instructions.md` + `marketing/brief.md` + `marketing/content-playbook.md`، ومهارة الفريق `more-cash-team` (سارة، حيدر، زينب، مصطفى، علي، نور، ياسر: «اجتماع:»، «@اسم»…).
 
 ### ب) مشروعين بـ claude.ai ← Projects ← Create project
-| | مشروع التطوير | مشروع التسويق |
-|---|---|---|
-| الاسم | مور كاش — التطوير البرمجي | مور كاش — التسويق |
-| Project instructions | الصق `project/dev-instructions.md` | الصق `marketing/project-instructions.md` ثم `marketing/team-meeting-prompt.md` |
-| Project knowledge | اربط GitHub بالمستودع كامل (أو ارفع `CLAUDE.md`) | اربط GitHub بمجلد `marketing/` فقط، وارفع لقطات `public/img/site/*.webp` |
-| أول رسالة | «اقرأ CLAUDE.md وكلّي شنو أقدر أطلب» | «اجتماع سريع: خطة محتوى هالأسبوع» |
+| | مشروع التطوير | مشروع التسويق | مشروع الأفكار |
+|---|---|---|---|
+| الاسم | مور كاش — التطوير البرمجي | مور كاش — التسويق | مور كاش — الأفكار |
+| Project instructions | الصق `project/dev-instructions.md` | الصق `marketing/project-instructions.md` ثم `marketing/team-meeting-prompt.md` | الصق `project/ideas-instructions.md` |
+| Project knowledge | `CLAUDE.md` + `project/owner-profile.md` (أو اربط GitHub بالمستودع كامل) | `project/owner-profile.md` + `marketing/strategy.md` + `brief.md` + `content-playbook.md` + لقطات `public/img/site/*.webp` | `project/owner-profile.md` + `marketing/brief.md` + `marketing/strategy.md` (+ `CLAUDE.md` للأفكار التقنية) |
+| أول رسالة | «اقرأ CLAUDE.md وكلّي شنو أقدر أطلب» | «اجتماع: نبدأ المرحلة 0 من الخطة» | «شلون نصير براند مثل فودكس؟» |
 
 ملاحظة: مشاريع claude.ai تكتب وتقترح بس؛ التعديل على الكود والدفع والنشر يصير من جلسة Claude Code (أ).
 
