@@ -15,3 +15,24 @@ export function shopLogo(src, cls = 'shop-logo', fallback = '') {
   if (typeof src !== 'string' || !src.startsWith('data:image/')) return fallback;
   return `<img class="${cls}" src="${blobUrl('logo', `${src.length}:${src.slice(-48)}`, src).replace(/"/g, '')}" alt="">`;
 }
+
+/**
+ * صفحات الزبون (منيو الطاولة، «بطاقتي»): «أضف للشاشة الرئيسية» يصير تطبيق المقهى نفسه —
+ * يفتح على المنيو/البطاقة، باسم المقهى وأيقونة شعاره (2026-12-07، server: GET /api/app/manifest|icon).
+ * kind: 'q' أو 'c'. يُستدعى بعد معرفة اسم المقهى.
+ */
+export function customerApp(kind, token, name, hasLogo) {
+  if (typeof document === 'undefined' || !token) return;
+  try {
+    const head = document.head;
+    const set = (sel, make, attr, val) => { let el = head.querySelector(sel); if (!el) { el = make(); head.append(el); } el.setAttribute(attr, val); };
+    const link = (rel) => () => Object.assign(document.createElement('link'), { rel });
+    const meta = (n) => () => { const m = document.createElement('meta'); m.name = n; return m; };
+    const base = `/api/app/icon?k=${kind}&t=${encodeURIComponent(token)}`;
+    set('link[rel="manifest"]', link('manifest'), 'href', `/api/app/manifest?k=${kind}&t=${encodeURIComponent(token)}`);
+    set('link[rel="apple-touch-icon"]', link('apple-touch-icon'), 'href', hasLogo ? `${base}&f=img` : `${base}&f=svg`);
+    set('meta[name="apple-mobile-web-app-title"]', meta('apple-mobile-web-app-title'), 'content', String(name ?? '').slice(0, 30));
+    set('link[rel="icon"]', link('icon'), 'href', `${base}&f=svg`);
+    if (name) document.title = String(name);
+  } catch { /* لا شيء: الصفحة تشتغل بدونه */ }
+}

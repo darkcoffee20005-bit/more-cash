@@ -227,6 +227,13 @@ async function submitPin() {
 account.initAccount({ loadSession });
 
 export async function boot() {
+  // تطبيق المقهى على الشاشة الرئيسية (2026-12-07): يفتح بـ /?mcq=<رمز الطاولة> أو /?mcc=<رمز البطاقة> → منيو المقهى أو «بطاقتي»
+  try {
+    const sp = new URLSearchParams(location.search);
+    const q = sp.get('mcq'); const c = sp.get('mcc');
+    const ok = (v) => v && /^[A-Za-z0-9_-]{16,64}$/.test(v);
+    if ((ok(q) || ok(c)) && !location.hash.replace('#', '').replace('/', '')) history.replaceState(null, '', `/#/${ok(q) ? 'q' : 'c'}/${ok(q) ? q : c}`);
+  } catch { /* عنوان غريب: نكمل عادي */ }
   setViews(views);
   bindEvents(document.getElementById('app'));
   window.addEventListener('hashchange', () => navigate());

@@ -346,3 +346,53 @@ test('من وين ينطلب (يحدده صاحب المقهى): المنيو و
   assert.equal((await send(HOME)).body.error, 'QR_NOT_ON_NETWORK');
   assert.equal((await ok('pos', 'PUT', '/api/admin/settings', { qrOrderFrom: 'evil' })).qrOrderFrom ?? 'network', 'network', 'قيمة غريبة = الواي فاي فقط');
 });
+
+test('«وين قاعد؟»: الزبون يبدّل طاولته أو سفري من نفس الرابط، وطلباته تتبعه', async () => {
+  const { call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
+  const links = await ok('pos', 'GET', '/api/admin/qr-links');
+  const t1 = links.find((l) => l.tableId === 't1').token;
+  const places = (await call('g', 'GET', '/api/qr/places', null, { t: t1 }, HOME)).body;
+  assert.deepEqual(places.map((p) => [p.name, p.takeaway, p.current]), links.map((l) => [l.tableName, l.takeaway, l.tableId === 't1']), 'سفري والطاولات، والحالية معلّمة (من أي مكان)');
+  assert.ok(places.every((p) => /^[A-Za-z0-9_-]{16,64}$/.test(p.token)));
+  assert.equal((await call('g', 'GET', '/api/qr/places', null, { t: 'z'.repeat(36) })).body.error, 'QR_UNKNOWN_TABLE');
+
+  const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items.find((i) => i.name === 'ماء').variants[0];
+  const o = (await call('g', 'POST', '/api/qr/order', { t: t1, guestId: 'g-move', clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }] }, null, CAFE)).body;
+  const away = places.find((p) => p.takeaway).token;
+  // بدّل لسفري: طلبه الأول باقي ظاهر ويگدر يعدّله، وطلب السفري يطلب اسم
+  const mine = (await call('g', 'GET', '/api/qr/status', null, { t: away, g: 'g-move' }, CAFE)).body;
+  assert.deepEqual(mine.map((x) => x.id), [o.id]);
+  assert.equal((await call('g', 'POST', '/api/qr/edit', { t: away, guestId: 'g-move', orderId: o.id, clientId: crypto.randomUUID(), cancel: true }, null, CAFE)).status, 200);
+  assert.equal((await call('g', 'POST', '/api/qr/order', { t: away, guestId: 'g-move', clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }] }, null, CAFE)).body.error, 'REQUIRED');
+  const o2 = (await call('g', 'POST', '/api/qr/order', { t: away, guestId: 'g-move', clientId: crypto.randomUUID(), name: 'زيد', lines: [{ variantId: water.id, qty: 1 }] }, null, CAFE)).body;
+  assert.equal(o2.tableName, 'سفري');
+  // جهاز ثاني ما يشوف ولا يعدّل طلبات غيره
+  assert.deepEqual((await call('x', 'GET', '/api/qr/status', null, { t: t1, g: 'g-other' }, CAFE)).body, []);
+  assert.equal((await call('x', 'POST', '/api/qr/edit', { t: t1, guestId: 'g-other', orderId: o2.id, clientId: crypto.randomUUID(), cancel: true }, null, CAFE)).status, 404);
+});
+
+test('تطبيق المقهى على الشاشة الرئيسية: دليل باسم المقهى يفتح المنيو، وأيقونة شعاره (أو أول حرف)', async () => {
+  const { call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const m = await call('g', 'GET', '/api/app/manifest', null, { k: 'q', t: t1 }, HOME);
+  assert.equal(m.status, 200);
+  assert.match(m.raw.type, /^application\/manifest\+json/);
+  const man = JSON.parse(m.raw.body);
+  assert.deepEqual([man.name, man.start_url, man.display, man.scope], ['مقهى الزيتون', `/?mcq=${t1}`, 'standalone', '/'], 'يفتح على منيو هذي الطاولة');
+  assert.equal(man.icons.length, 1, 'بلا شعار: أيقونة SVG بأول حرف');
+  const svg = (await call('g', 'GET', '/api/app/icon', null, { k: 'q', t: t1, f: 'svg' })).raw;
+  assert.ok(svg.type === 'image/svg+xml' && svg.body.includes('>م</text>'));
+  assert.equal((await call('g', 'GET', '/api/app/icon', null, { k: 'q', t: t1, f: 'img' })).status, 404);
+  // بشعار المقهى
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await ok('pos', 'PUT', '/api/admin/settings', { logo: { src: `data:image/png;base64,${png.toString('base64')}` } });
+  const man2 = JSON.parse((await call('g', 'GET', '/api/app/manifest', null, { k: 'q', t: t1 })).raw.body);
+  assert.deepEqual(man2.icons.map((i) => i.type), ['image/svg+xml', 'image/png']);
+  const img = (await call('g', 'GET', '/api/app/icon', null, { k: 'q', t: t1, f: 'img' })).raw;
+  assert.ok(img.type === 'image/png' && Buffer.compare(img.body, png) === 0, 'نفس الشعار');
+  assert.ok((await call('g', 'GET', '/api/app/icon', null, { k: 'q', t: t1, f: 'svg' })).raw.body.includes('data:image/png;base64,'));
+  // رموز غلط
+  for (const q of [{ k: 'q', t: 'x'.repeat(36) }, { k: 'z', t: t1 }, { k: 'q', t: '../../x' }, { k: 'c', t: t1 }]) assert.equal((await call('g', 'GET', '/api/app/manifest', null, q)).status, 404, JSON.stringify(q));
+});

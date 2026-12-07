@@ -43,6 +43,7 @@ test('بطاقة الولاء: الرابط العام، البيجر، وصفح
   assert.equal(card.tier.name, 'برونزي');
   assert.equal(card.next.name, 'فضي');
   assert.equal(card.next.remaining, 100_000 - v.price * 5);
+  assert.ok(card.next.pointsLeft > 0 && card.next.pointsLeft < card.next.remaining, 'باقي بالنقاط (حسب نسبة النقاط)، مو بالدينار');
   const pts = (await db.collection('customers').findOne({ _id: noor.id })).points;
   assert.equal(card.points, pts, 'نقاطه = رصيده (ترحيب + هدية عيد الميلاد + الفواتير)');
   assert.ok(pts >= 1000 + 3000, 'الترحيب وهدية عيد الميلاد');

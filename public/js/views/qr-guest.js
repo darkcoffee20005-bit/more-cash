@@ -4,7 +4,7 @@ import { unitPrice } from '../../../shared/calc.js';
 import { esc, money } from '../../../shared/format.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
-import { mark, shopLogo } from '../brand.js';
+import { customerApp, mark, shopLogo } from '../brand.js';
 import { alertReady, askNotify, canNotify, iosInstallHint, iosNeedsInstall, pushOn, pushSupported, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
 import { hidden, hideBtn } from '../plan.js';
 import { loyaltyCard } from '../card.js';
@@ -64,7 +64,9 @@ function spy() {
 export async function enterGuest(token) {
   spy();
   const g = G();
-  if (g.token !== token) Object.assign(g, { token, info: undefined, menu: undefined, error: null, cart: [], orders: [], sheet: null, review: false });
+  // تبديل الطاولة/السفري من نفس الصفحة (2026-12-07): نفس المقهى، فالسلة والطلبات تبقى
+  if (g.token !== token && g.switchTo === token) Object.assign(g, { token, switchTo: null, places: null, sheet: null, error: null });
+  else if (g.token !== token) Object.assign(g, { token, info: undefined, menu: undefined, error: null, cart: [], orders: [], sheet: null, review: false, places: null, picking: false });
   clearInterval(timer);
   await loadMenu();
   // كل 5 ثوانٍ: الزبون ينتظر «جاهز»، والتأخير أكثر من هذا يُلاحظ
@@ -78,6 +80,7 @@ async function loadMenu() {
     g.info = await get('/api/qr/info', { t: g.token });
     if (!g.info.enabled) throw Object.assign(new Error(), { code: 'QR_DISABLED' });
     g.canOrder = g.info.canOrder ?? g.info.onNetwork;
+    customerApp('q', g.token, g.info.shop?.name, !!g.info.shop?.logo);
     g.menu = await get('/api/qr/menu', { t: g.token });
     g.error = null;
     loadStatus().catch(() => {});
@@ -242,7 +245,7 @@ export function guestView() {
     <header class="qg-hero"><div class="qg-cover" aria-hidden="true"></div>
       <div class="qg-id">${shopLogo(m.shop.logo, 'qg-logo', `<span class="qg-logo qg-logo-fb">${mark()}</span>`)}
         <h1>${esc(m.shop.name)}</h1>
-        <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}</span>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
+        <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<button class="qg-where" data-action="qg-pick" aria-label="غيّر الطاولة أو سفري">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}<small>غيّر</small></button>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
         <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
     ${pushInvite(g)}
     ${g.canOrder === false ? `<div class="qg-netnote">${icon('wifi', 'sm')}<span>تتصفح المنيو من برا المقهى. حتى ترسل طلب اتصل بواي فاي ${g.info?.wifi ? `<b dir="auto">${esc(g.info.wifi)}</b>` : 'المقهى'}.</span></div>` : ''}
@@ -261,7 +264,7 @@ export function guestView() {
       <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
     ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> ${g.editing ? 'ارجع لتعديل طلبك' : 'عرض السلة'} <b>${money(cartTotal())}</b></button></div>` : ''}
-    ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}
+    ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}${g.picking ? placesSheet(g) : ''}
   </div>`;
 }
 
@@ -292,6 +295,17 @@ function cartList(g) {
       <b class="num">${money(lineTotal(l))}</b></li>`).join('')}</ul>`;
 }
 
+/** «وين قاعد؟»: سفري أو أي طاولة بالمقهى — الرابط المحفوظ ما يربط الزبون بطاولة وحدة */
+function placesSheet(g) {
+  const list = g.places;
+  const body = !list ? '<p class="muted">جارٍ التحميل…</p>' : !list.length ? '<p class="muted">ما في طاولات بعد.</p>'
+    : `<div class="qg-places">${list.map((p) => `<button class="qg-place ${p.takeaway ? 'away' : ''} ${p.current ? 'on' : ''}" data-action="qg-place" data-t="${esc(p.token)}">
+        ${icon(p.takeaway ? 'sale' : 'table', 'sm')}<b>${esc(p.name)}</b>${p.current ? `<small>${icon('check', 'sm')} هسه</small>` : ''}</button>`).join('')}</div>`;
+  return `<div class="qg-scrim" data-action="qg-pick-close"></div><section class="qg-sheet" role="dialog" aria-label="وين قاعد؟">
+    <header><b>وين قاعد؟</b><button class="qg-x" data-action="qg-pick-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
+    <p class="muted small" style="margin:0 0 10px">اختار طاولتك، أو «سفري» إذا تريد تاخذ طلبك وتطلع. سلتك تبقى مثل ما هي.</p>${body}</section>`;
+}
+
 function reviewSheet(g) {
   if (g.editing) return editSheet(g);
   return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="سلتك">
@@ -302,6 +316,7 @@ function reviewSheet(g) {
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       ${birthdayPicker(me().birthday)}
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
+      <div class="qg-for">${icon(g.menu.table.takeaway ? 'sale' : 'table', 'sm')}<span>طلبك لـ <b>${g.menu.table.takeaway ? 'سفري' : esc(g.menu.table.name)}</b></span><button type="button" data-action="qg-pick">غيّر</button></div>
       ${g.canOrder === false ? wifiSteps(g.info) : `<button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>`}
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
 }
@@ -384,6 +399,24 @@ on({
     render();
   },
   'qg-close': () => { const g = G(); g.sheet = null; g.review = false; render(); },
+  'qg-pick': async () => {
+    const g = G();
+    g.picking = true; g.review = false; render();
+    try { g.places = await get('/api/qr/places', { t: g.token }); } catch (e) { g.places = []; toast('ما كدرنا نجيب الطاولات', 'bad'); }
+    render();
+  },
+  'qg-pick-close': () => { G().picking = false; render(); },
+  'qg-place': (el) => {
+    const g = G();
+    const t = el.dataset.t;
+    g.picking = false;
+    if (!t || t === g.token) { render(); return; }
+    const p = g.places?.find((x) => x.token === t);
+    g.switchTo = t;
+    g.review = g.cart.length > 0; // يرجع للسلة إذا عنده أصناف
+    toast(p ? (p.takeaway ? 'صار طلبك سفري' : `صرت على ${p.name}`) : 'تم', 'ok');
+    location.hash = `#/q/${t}`;
+  },
   'qg-variant': (el) => { G().sheet.variantId = el.dataset.id; render(); },
   'qg-opt': (el) => {
     const g = G();

@@ -164,6 +164,35 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
     return app.ctx.services.sales.customerCard(customerId);
   }
 
+  /** دليل تطبيق المقهى وأيقونته لصفحات الزبون: k = q (منيو الطاولة) أو c («بطاقتي») */
+  async function appInstall(q, icon) {
+    const t = typeof q.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(q.t) ? q.t : null;
+    const link = !t ? null : q.k === 'c' ? await db.collection('card_links').findOne({ _id: t }) : q.k === 'q' ? await db.collection('qr_links').findOne({ token: t }) : null;
+    if (!link || await isDisabled(link.tenantId)) throw new AppError(404, 'NOT_FOUND');
+    const st = await db.collection('settings').findOne({ _id: `${link.tenantId}:store` }, { projection: { name: 1, logo: 1 } });
+    const name = String(st?.name ?? 'المقهى');
+    const logo = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(st?.logo?.src ?? '');
+    const base = `/api/app/icon?k=${q.k}&t=${t}`;
+    if (icon) {
+      if (q.f === 'img') {
+        if (!logo) throw new AppError(404, 'NOT_FOUND');
+        return { status: 200, raw: { type: logo[1], body: Buffer.from(logo[2], 'base64'), maxAge: 86400 } };
+      }
+      const x = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const svg = logo
+        ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#ffffff"/><image href="${logo[0]}" x="72" y="72" width="368" height="368" preserveAspectRatio="xMidYMid meet"/></svg>`
+        : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#073c3c"/><text x="256" y="330" font-size="240" font-family="Tahoma, Arial, sans-serif" font-weight="700" fill="#e8f3c4" text-anchor="middle">${x([...name.trim()][0] ?? '☕')}</text></svg>`;
+      return { status: 200, raw: { type: 'image/svg+xml', body: svg, maxAge: 86400 } };
+    }
+    const manifest = {
+      name, short_name: [...name].length > 14 ? [...name].slice(0, 14).join('') : name, lang: 'ar', dir: 'rtl',
+      id: `/?mc${q.k}=${t}`, start_url: `/?mc${q.k}=${t}`, scope: '/', display: 'standalone', orientation: 'portrait',
+      background_color: '#ffffff', theme_color: '#073c3c',
+      icons: [{ src: `${base}&f=svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' }, ...(logo ? [{ src: `${base}&f=img`, sizes: '256x256', type: logo[1] }] : [])],
+    };
+    return { status: 200, raw: { type: 'application/manifest+json; charset=utf-8', body: JSON.stringify(manifest), maxAge: 300 } };
+  }
+
   async function shopInfo(tenantId) {
     const t = await db.collection('tenants').findOne({ _id: tenantId });
     if (!t) return null;
@@ -298,6 +327,8 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (!card) throw new AppError(404, 'CARD_NOT_FOUND');
         return { status: 200, body: card };
       }
+      // «أضف للشاشة الرئيسية» من صفحة الزبون (2026-12-07): التطبيق يفتح منيو المقهى (أو «بطاقتي») بشعار المقهى واسمه، مو موقع مور كاش
+      if (key === 'GET /api/app/manifest' || key === 'GET /api/app/icon') return await appInstall(req.query ?? {}, key === 'GET /api/app/icon');
       // إشعارات تلفون الزبون: المفتاح العام، والاشتراك من صفحة الطلب / البيجر / «بطاقتي»، والإيقاف
       if (key === 'GET /api/push/key') return { status: 200, body: { key: push.ready() ? (await push.keys()).publicKey : null } };
       if (key === 'POST /api/push/unsubscribe') return { status: 200, body: await push.unsubscribe(req.body?.endpoint) };
@@ -350,6 +381,15 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (!['active', 'trial'].includes(subs.stateOf(owner).status)) throw new AppError(403, 'QR_DISABLED');
         const svc = (await appFor(link.tenantId)).ctx.services.qr;
         if (key === 'GET /api/qr/info') return { status: 200, body: await svc.info(link.tableId, link.onNetwork) };
+        // «وين قاعد؟» (2026-12-07): سفري وطاولات المقهى برموزها، حتى الزبون يبدّل من نفس الصفحة بدل ما يبقى على طاولة الرابط المحفوظ
+        if (key === 'GET /api/qr/places') {
+          const st = await db.collection('settings').findOne({ _id: `${link.tenantId}:store` }, { projection: { floor: 1 } });
+          const tables = (st?.floor?.tables ?? []).filter((t) => t.kind === 'table');
+          const links = new Map((await db.collection('qr_links').find({ tenantId: link.tenantId }).toArray()).map((l) => [l.tableId, l.token]));
+          const places = [{ id: 'takeaway', name: 'سفري', takeaway: true }, ...tables.map((t) => ({ id: t.id, name: t.name }))]
+            .filter((p) => links.has(p.id)).map((p) => ({ token: links.get(p.id), name: p.name, takeaway: !!p.takeaway, current: p.id === link.tableId }));
+          return { status: 200, body: places };
+        }
         if (key === 'GET /api/qr/menu') return { status: 200, body: await svc.menu(link.tableId) };
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
         if (key === 'POST /api/qr/order') { await svc.requireOrderNetwork(link.onNetwork); return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key, offNetwork: !link.onNetwork }) }; }

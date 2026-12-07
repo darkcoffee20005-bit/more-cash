@@ -93,6 +93,8 @@ export async function handleApiRequest(app, req, res, { secureCookie = false, tr
         cookies.push(result.setPlatform ? `${PLATFORM_COOKIE}=${result.setPlatform}; ${pattrs}; Max-Age=${4 * 3600}` : `${PLATFORM_COOKIE}=; ${pattrs}; Max-Age=0`);
       }
       if (cookies.length) headers['Set-Cookie'] = cookies;
+      // ملف بدل JSON (أيقونة المقهى ودليل تطبيقه، 2026-12-07): { raw: { type, body, maxAge } }
+      if (result.raw) return send(result.status, result.raw.type, result.raw.body, { 'Cache-Control': `public, max-age=${result.raw.maxAge ?? 3600}` });
       return send(result.status, 'application/json; charset=utf-8', JSON.stringify(result.body), headers);
   } catch (e) {
     if (!e.status) log.error?.(e);

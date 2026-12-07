@@ -1,7 +1,7 @@
 // رابط «بطاقتي» (#/c/<رمز>): يرسله المقهى للزبون بواتساب، يفتح بطاقة ولائه في أي وقت ومن أي شبكة.
 import { esc } from '../../../shared/format.js';
 import { get } from '../api.js';
-import { mark } from '../brand.js';
+import { customerApp, mark } from '../brand.js';
 import { icon } from '../icons.js';
 import { on, render, state, toast } from '../ui.js';
 import { loyaltyCard } from '../card.js';
@@ -12,7 +12,7 @@ const C = () => state.cardPage ?? (state.cardPage = { token: null, card: undefin
 export async function enterCard(token) {
   const c = C();
   if (c.token !== token) Object.assign(c, { token, card: undefined, error: null });
-  try { c.card = await get('/api/card', { t: token }); c.error = null; } catch (e) { c.error = e.code ?? 'NETWORK'; }
+  try { c.card = await get('/api/card', { t: token }); c.error = null; customerApp('c', token, c.card?.shop, !!c.card?.logo); } catch (e) { c.error = e.code ?? 'NETWORK'; }
   render();
 }
 

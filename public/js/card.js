@@ -30,7 +30,7 @@ export function loyaltyCard(c, { compact = false } = {}) {
   const rows = [];
   if (c.next) {
     const perks = [c.next.discountBp ? `خصم ${pct(c.next.discountBp)}` : '', c.next.bonusBp ? `نقاط +${pct(c.next.bonusBp)}` : ''].filter(Boolean).join(' و');
-    rows.push(`<div class="lc-next"><div class="lc-next-row"><span>المستوى الجاي: <b>${esc(c.next.name)}</b>${perks ? ` · ${perks}` : ''}</span><small>باقي ${money(c.next.remaining)}</small></div>
+    rows.push(`<div class="lc-next"><div class="lc-next-row"><span>المستوى الجاي: <b>${esc(c.next.name)}</b>${perks ? ` · ${perks}` : ''}</span>${c.next.pointsLeft ? `<small>باقي ${Number(c.next.pointsLeft).toLocaleString('en-US')} نقطة</small>` : ''}</div>
       <i class="lc-bar ${TIER_CLS[c.next.id] ?? ''}"><i style="width:${Math.max(4, Math.round((c.next.progressBp ?? 0) / 100))}%"></i></i></div>`);
   }
   if (st && c.loyalty) rows.push(stampCard(st));

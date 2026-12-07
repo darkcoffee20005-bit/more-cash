@@ -138,7 +138,7 @@ export function createQr(ctx) {
   async function edit(tableId, body = {}) {
     await context(tableId);
     const clientId = checkId(body.clientId, 'clientId');
-    const o = await C('qr_orders').findOne({ _id: checkId(body.orderId, 'orderId'), tableId, guestId: checkId(body.guestId, 'guestId') });
+    const o = await C('qr_orders').findOne({ _id: checkId(body.orderId, 'orderId'), guestId: checkId(body.guestId, 'guestId') }); // صاحب الطلب يعدّله حتى لو بدّل طاولته
     if (!o) throw new AppError(404, 'NOT_FOUND');
     if (o.lastEditId === clientId) return view(o);
     if (o.status !== 'pending') throw conflict('QR_ALREADY_DECIDED');
@@ -172,7 +172,8 @@ export function createQr(ctx) {
   async function guestOrders(tableId, guestId) {
     await context(tableId);
     const since = new Date(now().getTime() - 12 * 3600_000);
-    const rows = await C('qr_orders').find({ tableId, guestId: checkId(guestId, 'guestId'), createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(10).toArray();
+    // كل طلبات هذا الجهاز بالمقهى (2026-12-07): الزبون يگدر يبدّل طاولته أو سفري من نفس الصفحة، فطلباته على أي طاولة تبقى ظاهرة
+    const rows = await C('qr_orders').find({ guestId: checkId(guestId, 'guestId'), createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(10).toArray();
     // تذكرة الطلب انسدّت (انباعت أو انحذفت): الزبون ما عاد على الطاولة، وهاتفه يعرف. نُقلت لطاولة ثانية: اسمها الجديد
     const ids = [...new Set(rows.map((o) => o.ticketId).filter(Boolean))];
     const open = new Map((ids.length ? await C('tickets').find({ _id: { $in: ids } }).project({ name: 1, tableId: 1 }).toArray() : []).map((t) => [t._id, t]));

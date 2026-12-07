@@ -839,7 +839,8 @@ export function createSales(ctx) {
       shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, loyalty: L.enabled,
       tier: tier ? { id: tier.id, name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
       // progressBp: كم قطع من المستوى الحالي للتالي (للشريط فقط، بلا مبلغ صرفه)
-      next: next ? { id: next.tier.id, name: next.tier.name, remaining: next.remaining, bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0,
+      // pointsLeft (2026-12-07، طلب المالك): «باقي X نقطة» بدل الدينار — النقاط اللي يجمعها الزبون لحد ما يوصل المستوى (حسب نسبة النقاط ومستواه الحالي)
+      next: next ? { id: next.tier.id, name: next.tier.name, remaining: next.remaining, pointsLeft: Math.max(1, earnPoints(next.remaining, L, c.totalSpent ?? 0)), bonusBp: next.tier.bonusBp, discountBp: next.tier.discountBp ?? 0,
         progressBp: Math.max(0, Math.min(10000, Math.floor((10000 * (next.tier.minSpent - (tier?.minSpent ?? 0) - next.remaining)) / Math.max(1, next.tier.minSpent - (tier?.minSpent ?? 0))))) } : null,
       points: L.enabled ? c.points : 0, reward, wallet: c.wallet ?? 0, visits: c.visits ?? 0,
       birthday: L.enabled && L.birthdayPoints && nearBirthday(c.birthday, today)
