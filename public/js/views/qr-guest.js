@@ -313,14 +313,13 @@ function placesSheet(g) {
     <p class="muted small" style="margin:0 0 10px">اختار طاولتك، أو «سفري» إذا تريد تاخذ طلبك وتطلع. سلتك تبقى مثل ما هي.</p>${body}</section>`;
 }
 
-/** الطاولة المختارة عليها حساب مفتوح لغيره (طلب المالك 2026-12-07): يأكد إنه فعلاً عليها، وطلبه يصير حساب منفصل (أو ويّاهم إذا جماعة وحدة) */
+/** الطاولة المختارة عليها حساب مفتوح لغيره (طلب المالك 2026-12-07): يأكد إنه فعلاً عليها، وطلبه يصير حساب منفصل (لا ينضاف لحساب غيره أبداً) */
 function confirmTableSheet(g) {
   const c = g.confirmTable;
   return `<div class="qg-scrim" data-action="qg-bill-cancel"></div><section class="qg-sheet qg-confirm" role="alertdialog" aria-label="تأكيد الطاولة">
     <header><b>${icon('table', 'sm')} أنت فعلاً على ${esc(c.name)}؟</b><button class="qg-x" data-action="qg-bill-cancel" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
     <p>على <b>${esc(c.name)}</b> حساب مفتوح لزبون ثاني. إذا أنت قاعد عليها، طلبك ينفتحله <b>حساب منفصل</b> باسمك.</p>
     <button class="qg-btn" data-action="qg-bill" data-mode="separate">${icon('check', 'sm')} إي، أنا على ${esc(c.name)} · حساب منفصل</button>
-    <button class="qg-btn ghost" data-action="qg-bill" data-mode="join">إحنا جماعة وحدة · ضيفه على حسابهم</button>
     <button class="qg-link" data-action="qg-bill-other">لا، أختار طاولة ثانية</button></section>`;
 }
 
@@ -334,7 +333,7 @@ function reviewSheet(g) {
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       ${birthdayPicker(me().birthday)}
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
-      <div class="qg-for">${icon(g.menu.table.takeaway ? 'sale' : 'table', 'sm')}<span>طلبك لـ <b>${g.menu.table.takeaway ? 'سفري' : esc(g.menu.table.name)}</b>${g.bill?.[g.token] === 'separate' ? ' · حساب منفصل' : g.bill?.[g.token] === 'join' ? ' · ويّا حسابهم' : ''}</span><button type="button" data-action="qg-pick">غيّر</button></div>
+      <div class="qg-for">${icon(g.menu.table.takeaway ? 'sale' : 'table', 'sm')}<span>طلبك لـ <b>${g.menu.table.takeaway ? 'سفري' : esc(g.menu.table.name)}</b>${g.bill?.[g.token] === 'separate' ? ' · حساب منفصل' : ''}</span><button type="button" data-action="qg-pick">غيّر</button></div>
       ${g.canOrder === false ? wifiSteps(g.info) : `<button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>`}
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
 }
@@ -423,9 +422,9 @@ on({
     const g = G();
     const c = g.confirmTable;
     if (!c) return;
-    g.bill = { ...(g.bill ?? {}), [c.token]: el.dataset.mode === 'join' ? 'join' : 'separate' };
+    g.bill = { ...(g.bill ?? {}), [c.token]: 'separate' };
     g.confirmTable = null;
-    toast(el.dataset.mode === 'join' ? `طلبك ينضاف لحساب ${c.name}` : `تمام، حساب منفصل على ${c.name}`, 'ok');
+    toast(`تمام، حساب منفصل على ${c.name}`, 'ok');
     if (c.token !== g.token) { g.switchTo = c.token; g.review = g.cart.length > 0; location.hash = `#/q/${c.token}`; return; }
     // رجع يرسل نفس الطلب
     g.review = g.cart.length > 0; render();

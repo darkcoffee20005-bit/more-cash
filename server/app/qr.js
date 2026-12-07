@@ -101,9 +101,9 @@ export function createQr(ctx) {
     if (await C('qr_blocks').findOne({ guestId })) throw new AppError(403, 'QR_BLOCKED');
     if (await C('qr_orders').countDocuments({ guestId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
     if (await C('qr_orders').countDocuments({ tableId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
-    // الطاولة عليها حساب مفتوح لغيره: لازم الزبون يأكد (حساب منفصل، أو ويّاهم على نفس الحساب)
+    // الطاولة عليها حساب مفتوح لغيره: لازم الزبون يأكد، وطلبه دائماً حساب منفصل (قرار المالك: لا ينضاف لحساب غيره)
     const bill = await tableBill(tableId, guestId);
-    const billMode = bill.separate ? 'separate' : bill.busy ? (body.bill === 'separate' || body.bill === 'join' ? body.bill : null) : null;
+    const billMode = bill.separate ? 'separate' : bill.busy ? (body.bill === 'separate' ? 'separate' : null) : null;
     if (bill.busy && !billMode) throw new AppError(409, 'QR_TABLE_BUSY', table.name);
     const lines = await priceLines(body.lines);
     // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
