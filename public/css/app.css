@@ -1967,3 +1967,16 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .qg-netbox > b { display: flex; gap: 6px; align-items: center; color: #073c3c; }
 .qg-steps.sm { margin: 0; gap: 6px; font-size: .86rem; }
 .qg-netbox .qg-alt { margin: 0; text-align: center; font-size: .8rem; color: #6b7a73; }
+
+.qg-pass { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; background: #eef3dd; border-radius: 10px; padding: 3px 4px 3px 10px; }
+.qg-pass b { font-family: ui-monospace, monospace; letter-spacing: .02em; color: #3f4d0f; }
+.qg-pass button { border: 0; border-radius: 8px; padding: 4px 10px; background: #073c3c; color: #fff; font: 600 .78rem var(--font-ui, inherit); display: inline-flex; gap: 4px; align-items: center; }
+
+/* «وصلني عروض المقهى» أعلى منيو الطاولة (2026-12-07) */
+.qg-push { position: relative; display: flex; gap: 10px; align-items: center; margin: 12px 16px 0; padding: 12px 40px 12px 12px; border-radius: 16px; background: #eef6f2; border: 1px solid #cfe2d8; color: #0b3b33; }
+.qg-push > svg { flex: none; color: #073c3c; }
+.qg-push > div { flex: 1; display: grid; gap: 2px; font-size: .88rem; line-height: 1.55; }
+.qg-push > div span { color: #55665f; font-size: .8rem; }
+.qg-push .push-ios { margin-top: 4px; }
+.qg-push-btn { flex: none; border: 0; border-radius: 12px; padding: 8px 14px; background: #073c3c; color: #fff; font-weight: 700; display: inline-flex; gap: 6px; align-items: center; }
+.qg-push .note-x { position: absolute; top: 6px; inset-inline-end: 6px; }

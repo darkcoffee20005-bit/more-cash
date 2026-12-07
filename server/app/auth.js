@@ -156,7 +156,7 @@ export function publicEmployee(emp) {
   return { ...o, roleName: ROLES[emp.role], permissions: permissionsOf(emp.role) };
 }
 
-export const settingsKeys = ['name', 'address', 'phone', 'reportPhone', 'tax', 'loyalty', 'paymentTypes', 'diningOptions', 'features', 'receipt', 'cashVarianceAlert', 'qrWifi', 'qrOrderFrom'];
+export const settingsKeys = ['name', 'address', 'phone', 'reportPhone', 'tax', 'loyalty', 'paymentTypes', 'diningOptions', 'features', 'receipt', 'cashVarianceAlert', 'qrWifi', 'qrOrderFrom', 'qrWifiPass', 'qrWifiShowPass'];
 
 export function createSettings(ctx) {
   const { db, now, newId } = ctx;
@@ -178,6 +178,13 @@ export function createSettings(ctx) {
     if ('qrWifi' in input) set.qrWifi = str(input.qrWifi, { field: 'qrWifi', max: 40, optional: true });
     // من وين ينطلب من رمز الطاولة: network = بس من واي فاي المقهى (الافتراضي)، anywhere = من أي مكان (عام)
     if ('qrOrderFrom' in input) set.qrOrderFrom = input.qrOrderFrom === 'anywhere' ? 'anywhere' : 'network';
+    // كلمة سر الواي فاي للزبائن (2026-12-07): تُحفظ كما هي (المسافات والحروف جزء منها)، وتطلع للزبون بس إذا صاحب المقهى اختار
+    if ('qrWifiPass' in input) {
+      const p = input.qrWifiPass;
+      if (p != null && p !== '' && (typeof p !== 'string' || p.length > 63 || /[\u0000-\u001f]/.test(p))) throw bad('INVALID_TEXT', 'qrWifiPass');
+      set.qrWifiPass = p || null;
+    }
+    if ('qrWifiShowPass' in input) set.qrWifiShowPass = input.qrWifiShowPass === true;
     if ('reportPhone' in input) {
       // رقم واتساب لاستلام تقرير الوردية: يُخزَّن بصيغة دولية بأرقام فقط (07… العراقية → 9647…)
       let d = normalizePin(String(input.reportPhone ?? '')).replace(/\D/g, '');

@@ -597,7 +597,9 @@ const PAGES = {
           <label class="check"><input type="checkbox" name="openTickets" ${st.features.openTickets ? 'checked' : ''}> التذاكر المفتوحة (حفظ الطلبات للطاولات)</label>
           <label class="check"><input type="checkbox" name="qr" ${st.features.qr ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> ${lockTag('qr')}الطلب من الطاولة (QR): الزبون يشوف المنيو وبطاقة ولائه من موبايله، ويطلب، والكاشير يقبل أو يرفض</label>
           ${field('منين يگدر الزبون يرسل طلب؟', `<select name="qrOrderFrom" id="st-qr-from"><option value="network" ${st.qrOrderFrom !== 'anywhere' ? 'selected' : ''}>بس من واي فاي المقهى (أنصح بيه)</option><option value="anywhere" ${st.qrOrderFrom === 'anywhere' ? 'selected' : ''}>من أي مكان (عام)</option></select>`, 'المنيو و«بطاقتي» تنفتح من أي مكان دائماً. «عام» = أي أحد عنده الرمز يرسل طلب حتى من بيته؛ الكاشير يشوفه معلّم «من برا المقهى» ويقبل أو يرفض أو يحظر.')}
-          ${field('اسم شبكة الواي فاي للزبائن', `<input name="qrWifi" id="st-qr-wifi" maxlength="40" dir="auto" value="${esc(st.qrWifi ?? '')}" placeholder="مثلاً: Zaytoon-Guests">`, 'يظهر للزبون إذا مسح الرمز وهو مو على شبكة المقهى، ويُطبع تحت الرمز')}</section>
+          ${field('اسم شبكة الواي فاي للزبائن', `<input name="qrWifi" id="st-qr-wifi" maxlength="40" dir="auto" value="${esc(st.qrWifi ?? '')}" placeholder="مثلاً: Zaytoon-Guests">`, 'يظهر للزبون إذا مسح الرمز وهو مو على شبكة المقهى، ويُطبع تحت الرمز')}
+          ${field('لما الزبون مو على الشبكة، شنو يطلعله؟', `<select name="qrWifiShowPass" id="st-qr-showpass"><option value="no" ${st.qrWifiShowPass ? '' : 'selected'}>بس «اتصل بواي فاي المقهى» (كلمة السر من الكاشير)</option><option value="yes" ${st.qrWifiShowPass ? 'selected' : ''}>اسم الشبكة وكلمة السر</option></select>`)}
+          ${field('كلمة سر الواي فاي', `<input name="qrWifiPass" id="st-qr-pass" maxlength="63" dir="ltr" autocomplete="off" value="${esc(st.qrWifiPass ?? '')}" placeholder="اختياري">`, 'تطلع للزبون (مع زر نسخ) وتنطبع تحت الرمز بس إذا اخترت «اسم الشبكة وكلمة السر». أي أحد يمسح رمز الطاولة يشوفها.')}</section>
         <div><button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ الإعدادات</button></div>
       </form>
       ${accountCard(s, a.account)}`;
@@ -1289,7 +1291,9 @@ on({
   'qr-print': () => {
     const m = state.modal;
     const shop = esc(state.settings?.name ?? '');
-    const wifi = state.settings?.qrOrderFrom === 'anywhere' ? '' : state.settings?.qrWifi ? `واي فاي: <b dir="auto">${esc(state.settings.qrWifi)}</b>` : 'على واي فاي المقهى';
+    const st0 = state.settings ?? {};
+    const pass = st0.qrWifiShowPass && st0.qrWifiPass ? ` · الرمز: <b dir="ltr">${esc(st0.qrWifiPass)}</b>` : '';
+    const wifi = st0.qrOrderFrom === 'anywhere' ? '' : st0.qrWifi ? `واي فاي: <b dir="auto">${esc(st0.qrWifi)}</b>${pass}` : 'على واي فاي المقهى';
     printHtml(m.list.map((l) => `<div class="qr-print"><div class="qr-shop">${shop}</div><div class="qr-table">${l.takeaway ? 'اطلب سفري' : esc(l.tableName)}</div>
       ${qrSvg(qrUrl(l.token), { px: 220 })}<div class="qr-hint">${l.takeaway ? 'امسح الرمز، اطلب، واستلم طلبك من الكاشير' : 'امسح الرمز واطلب من طاولتك'}<br>${wifi}</div></div>`).join(''), 'رموز الطاولات والسفري');
   },
@@ -1640,6 +1644,7 @@ on({
       paymentTypes: st.paymentTypes.map((p, i) => ({ id: p.id, name: d[`pt_name_${i}`], kind: d[`pt_kind_${i}`], active: d[`pt_active_${i}`] })),
       diningOptions: names.map((n, i) => ({ id: st.diningOptions.find((x) => x.name === n)?.id ?? `d${i}${Date.now().toString(36)}`, name: n })),
       features: { kds: d.kds, openTickets: d.openTickets, qr: d.qr }, qrWifi: d.qrWifi || null, qrOrderFrom: d.qrOrderFrom === 'anywhere' ? 'anywhere' : 'network',
+      ...('qrWifiShowPass' in d ? { qrWifiShowPass: d.qrWifiShowPass === 'yes' } : {}), ...('qrWifiPass' in d ? { qrWifiPass: d.qrWifiPass || null } : {}),
     };
     A().settings = await put('/api/admin/settings', body);
     state.settings = A().settings;

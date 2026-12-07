@@ -5,7 +5,8 @@ import { esc, money } from '../../../shared/format.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark, shopLogo } from '../brand.js';
-import { alertReady, askNotify, canNotify, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
+import { alertReady, askNotify, canNotify, iosInstallHint, iosNeedsInstall, pushOn, pushSupported, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
+import { hidden, hideBtn } from '../plan.js';
 import { loyaltyCard } from '../card.js';
 import { itemEmoji } from '../emoji.js';
 import { blobUrl } from '../blob-url.js';
@@ -145,13 +146,38 @@ const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' 
 const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' && String(o.prep.updatedAt) === String(o.decidedAt) ? STATUS.accepted : null)
   || (o.status === 'accepted' && PREP[o.prep?.status]) || STATUS[o.status] || [o.status, '', 'clock'];
 
+/**
+ * سطر الشبكة: اسمها، وكلمة السر بزر نسخ إذا صاحب المقهى اختار يظهرها (2026-12-07)،
+ * وإلا «اسأل الكاشير عن كلمة السر».
+ */
+function wifiLine(info) {
+  const ssid = info?.wifi ? `<b class="qg-ssid" dir="auto">${esc(info.wifi)}</b>` : '<b>المقهى</b>';
+  if (info?.wifiPass) return `اختار شبكة ${ssid} واكتب كلمة السر:
+    <span class="qg-pass"><b dir="ltr">${esc(info.wifiPass)}</b><button type="button" data-action="qg-copy-pass">${icon('check', 'sm')} نسخ</button></span>`;
+  return `اختار شبكة ${ssid} (اسأل الكاشير عن كلمة السر)`;
+}
+
+/**
+ * «وصلني عروض المقهى» أعلى المنيو (2026-12-07، افتراضي لكل المنيوات): يطلع لكل زبون ما مشترك بإشعارات هذا المقهى بعد،
+ * حتى لو فاتح المنيو من قبل. يختفي بعد الاشتراك، أو أسبوع بزر ✕، أو إذا الإشعارات ممنوعة بالمتصفح.
+ */
+function pushInvite(g) {
+  const where = { kind: 'qr', t: g.token };
+  if (pushOn(where) || hidden(`push-${g.token}`)) return '';
+  const shop = esc(g.menu?.shop?.name ?? 'المقهى');
+  if (iosNeedsInstall()) return `<div class="qg-push">${icon('bell', 'sm')}<div><b>توصلك عروض ${shop} وتنبيه لما يجهز طلبك</b>${iosInstallHint()}</div>${hideBtn(`push-${g.token}`)}</div>`;
+  if (!pushSupported() || Notification.permission === 'denied') return '';
+  return `<div class="qg-push">${icon('bell', 'sm')}<div><b>خلي توصلك عروض ${shop}</b><span>وتنبيه على تلفونك لما يجهز طلبك، حتى لو سكّرت الصفحة. توقفها بأي وقت.</span></div>
+    <button class="qg-push-btn" data-action="qg-push">${icon('bell', 'sm')} فعّل</button>${hideBtn(`push-${g.token}`)}</div>`;
+}
+
 /** خطوات الاتصال بواي فاي المقهى (داخل السلة لما الزبون يريد يرسل وهو برا الشبكة) */
 function wifiSteps(info) {
   return `<div class="qg-netbox">
     <b>${icon('wifi', 'sm')} حتى ترسل طلبك اتصل بواي فاي المقهى</b>
     <ol class="qg-steps sm">
       <li><span>1</span><div>افتح <b>الإعدادات ← Wi-Fi</b> بموبايلك</div></li>
-      <li><span>2</span><div>اختار شبكة ${info?.wifi ? `<b class="qg-ssid" dir="auto">${esc(info.wifi)}</b>` : '<b>المقهى</b> (اسألنا عن الاسم وكلمة السر)'}</div></li>
+      <li><span>2</span><div>${wifiLine(info)}</div></li>
       <li><span>3</span><div>إذا مشغّل <b>بيانات الموبايل</b>، طفّيها شوية</div></li></ol>
     <button type="button" class="qg-btn" data-action="qg-netcheck">${icon('wifi', 'sm')} اتصلت، كمّل الطلب</button>
     <p class="qg-alt">سلتك محفوظة. وتگدر تطلب من الكاشير مباشرة هم.</p></div>`;
@@ -169,7 +195,7 @@ function blockedView(g) {
         <p>حتى نضمن إنّ الطلبات تجي من داخل المقهى، الطلب من الموبايل يشتغل بس على شبكة ${info?.shop?.name ? `<b>${esc(info.shop.name)}</b>` : 'المقهى'}.</p>
         <ol class="qg-steps">
           <li><span>1</span><div>افتح <b>الإعدادات ← Wi-Fi</b> بموبايلك</div></li>
-          <li><span>2</span><div>اختار شبكة ${info?.wifi ? `<b class="qg-ssid" dir="auto">${esc(info.wifi)}</b>` : '<b>المقهى</b> (اسألنا عن الاسم وكلمة السر)'}</div></li>
+          <li><span>2</span><div>${wifiLine(info)}</div></li>
           <li><span>3</span><div>إذا مشغّل <b>بيانات الموبايل</b>، طفّيها شوية</div></li>
           <li><span>4</span><div>ارجع هنا واضغط «حاول مرة ثانية»</div></li>
         </ol>
@@ -218,13 +244,14 @@ export function guestView() {
         <h1>${esc(m.shop.name)}</h1>
         <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}</span>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
         <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
+    ${pushInvite(g)}
     ${g.canOrder === false ? `<div class="qg-netnote">${icon('wifi', 'sm')}<span>تتصفح المنيو من برا المقهى. حتى ترسل طلب اتصل بواي فاي ${g.info?.wifi ? `<b dir="auto">${esc(g.info.wifi)}</b>` : 'المقهى'}.</span></div>` : ''}
     ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
       <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
     ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}${o.rev > 1 && o.status === 'pending' ? ' · معدّل' : ''}</span>
       ${editable(o) ? `<div class="qg-edit-row"><button data-action="qg-edit" data-id="${o.id}">${icon('edit', 'sm')} عدّل الطلب</button><button class="ghost" data-action="qg-cancel" data-id="${o.id}">${g.confirmCancel === o.id ? 'اضغط مرة ثانية للإلغاء' : 'إلغاء'}</button><span class="qg-left" data-until="${o.until}">${leftText(o.until)}</span></div>` : ''}</div></div>`; }).join('')}
-      ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button><p class="push-small">وراح توصلك عروض المقهى؛ تقدر توقفها بأي وقت من إعدادات الإشعارات بتلفونك.</p>`
+      ${waitingOrder(g) && canNotify() && Notification.permission === 'default' && !pushOn({ kind: 'qr', t: g.token }) ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button><p class="push-small">وراح توصلك عروض المقهى؛ تقدر توقفها بأي وقت من إعدادات الإشعارات بتلفونك.</p>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
     ${g.ready ? readyOverlay(`Q${g.ready.number}`, g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه', 'qg-ready-ok') : ''}
     ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
@@ -422,6 +449,10 @@ on({
   }),
   'qg-notify': () => askNotify({ kind: 'qr', t: G().token, g: guestId() }, { okText: 'تمام، راح يوصلك إشعار لما يجهز وبعروض المقهى' }),
   'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
+  'qg-push': () => askNotify({ kind: 'qr', t: G().token, g: guestId() }, { okText: 'تمام، راح توصلك عروض المقهى وتنبيه لما يجهز طلبك' }),
+  'qg-copy-pass': async () => {
+    try { await navigator.clipboard.writeText(G().info?.wifiPass ?? ''); toast('انسخت كلمة السر', 'ok'); } catch { toast('انسخها يدوياً', 'bad'); }
+  },
   // «اتصلت»: نعيد فحص الشبكة بلا ما تضيع السلة
   'qg-netcheck': () => busy(async () => {
     const g = G();

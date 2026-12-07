@@ -332,6 +332,15 @@ test('من وين ينطلب (يحدده صاحب المقهى): المنيو و
   const pend = (await ok('pos', 'GET', '/api/pos/qr')).find((x) => x.id === o.id) ?? (await ok('pos', 'GET', '/api/pos/qr')).orders?.find((x) => x.id === o.id);
   assert.equal(pend.offNetwork, true, 'الكاشير يعرف إنه من برا المقهى');
   assert.equal((await db.collection('qr_orders').findOne({ _id: fromCafe.id })).offNetwork, undefined, 'طلب من داخل المقهى بلا علامة');
+  // كلمة سر الواي فاي: تطلع للزبون بس إذا صاحب المقهى اختار، وبس وهو برا الشبكة
+  await ok('pos', 'PUT', '/api/admin/settings', { qrWifi: 'Zaytoon-Guests', qrWifiPass: 'qahwa 2026!' });
+  assert.equal((await call('g', 'GET', '/api/qr/info', null, { t: t1 }, HOME)).body.wifiPass, undefined, 'الافتراضي: بس «اتصل بالشبكة»');
+  await ok('pos', 'PUT', '/api/admin/settings', { qrWifiShowPass: true });
+  assert.equal((await call('g', 'GET', '/api/qr/info', null, { t: t1 }, HOME)).body.wifiPass, 'qahwa 2026!', 'كما هي بالمسافات');
+  assert.equal((await call('g', 'GET', '/api/qr/info', null, { t: t1 }, CAFE)).body.wifiPass, undefined, 'المتصل ما يحتاجها');
+  assert.equal((await call('pos', 'PUT', '/api/admin/settings', { qrWifiPass: 'x'.repeat(64) })).body.error, 'INVALID_TEXT');
+  await ok('pos', 'PUT', '/api/admin/settings', { qrWifiShowPass: false });
+  assert.equal((await call('g', 'GET', '/api/qr/info', null, { t: t1 }, HOME)).body.wifiPass, undefined);
   // ويرجّعها: الواي فاي فقط
   await ok('pos', 'PUT', '/api/admin/settings', { qrOrderFrom: 'network' });
   assert.equal((await send(HOME)).body.error, 'QR_NOT_ON_NETWORK');

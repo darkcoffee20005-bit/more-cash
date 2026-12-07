@@ -41,7 +41,9 @@ export function createQr(ctx) {
     const takeaway = tableId === 'takeaway';
     const table = takeaway ? { name: 'سفري' } : (settings.floor?.tables ?? []).find((t) => t.id === tableId && t.kind === 'table');
     const orderFrom = orderFromOf(settings);
-    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table,
+    // كلمة السر تطلع للزبون بس إذا صاحب المقهى اختار «اسم الشبكة وكلمة السر»، وبس وهو مو على الشبكة (ما يحتاجها إذا متصل)
+    const wifiPass = settings.qrWifiShowPass && settings.qrWifiPass && !onNetwork ? settings.qrWifiPass : null;
+    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, ...(wifiPass ? { wifiPass } : {}), enabled: !!settings.features?.qr && !!table,
       onNetwork: !!onNetwork, orderFrom, canOrder: !!onNetwork || orderFrom === 'anywhere' };
   }
   /** الإرسال والتعديل: من شبكة المقهى، إلا إذا صاحب المقهى فتح الطلب من أي مكان */
