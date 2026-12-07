@@ -46,7 +46,7 @@ test('الطلب من الطاولة: من الشبكة فقط، قبول للت
 
   assert.equal((await guest('/api/qr/menu')).body.error, 'QR_DISABLED', 'الميزة مطفأة افتراضياً');
   await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
-  assert.equal((await guest('/api/qr/menu', {}, HOME)).body.error, 'QR_NOT_ON_NETWORK', 'من خارج المقهى');
+  assert.equal((await guest('/api/qr/menu', {}, HOME)).status, 200, 'المنيو يتصفحه من خارج المقهى (2026-12-07)');
   assert.equal((await call('guest', 'GET', '/api/qr/menu', null, { t: 'f'.repeat(36) })).body.error, 'QR_UNKNOWN_TABLE');
   const menu = (await guest('/api/qr/menu')).body;
   assert.equal(menu.table.name, 'طاولة 1');
@@ -132,8 +132,8 @@ test('رمز السفري واسم الواي فاي: الاسم مطلوب، ت
   const tw = links.find((l) => l.takeaway);
   assert.ok(tw && tw.tableName === 'سفري', 'رمز السفري أول القائمة');
   const info = (await call('g', 'GET', '/api/qr/info', null, { t: tw.token }, HOME)).body;
-  assert.deepEqual(info, { shop: { name: 'مقهى الزيتون', logo: null }, table: { name: 'سفري', takeaway: true }, wifi: 'Zaytoon-Guests', enabled: true, onNetwork: false }, 'من البيت: معلومات بلا قائمة');
-  assert.equal((await call('g', 'GET', '/api/qr/menu', null, { t: tw.token }, HOME)).body.error, 'QR_NOT_ON_NETWORK');
+  assert.deepEqual(info, { shop: { name: 'مقهى الزيتون', logo: null }, table: { name: 'سفري', takeaway: true }, wifi: 'Zaytoon-Guests', enabled: true, onNetwork: false, orderFrom: 'network', canOrder: false }, 'من البيت: يتصفح بس ما يطلب');
+  assert.equal((await call('g', 'GET', '/api/qr/menu', null, { t: tw.token }, HOME)).status, 200);
   assert.equal((await call('g', 'GET', '/api/qr/info', null, { t: tw.token })).body.onNetwork, true);
 
   const menu = (await call('g', 'GET', '/api/qr/menu', null, { t: tw.token })).body;
@@ -304,4 +304,36 @@ test('ميلاد الزبون من صفحة الطلب: اختياري، يُح�
   const o4 = (await send('g-anon')).body;
   await ok('pos', 'POST', `/api/pos/qr/${o4.id}/accept`);
   assert.equal((await db.collection('customers').findOne({ guestKey: 'g-anon' })).birthday, null);
+});
+
+test('من وين ينطلب (يحدده صاحب المقهى): المنيو و«بطاقتي» من أي مكان، والطلب من الواي فاي فقط إلا إذا انفتح للعامة', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true }, loyalty: { enabled: true, rateBp: 1000 } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 }, HOME)).body.items.find((i) => i.name === 'ماء').variants[0];
+  const send = (ip, extra = {}) => call('g', 'POST', '/api/qr/order', { t: t1, guestId: 'g-home', clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], ...extra }, null, ip);
+
+  // الافتراضي: من البيت يتصفح ويشوف طلباته وبطاقته، بس ما يرسل
+  assert.equal((await send(HOME)).body.error, 'QR_NOT_ON_NETWORK');
+  const fromCafe = (await send(CAFE, { phone: '07711112222', name: 'سارة' })).body;
+  await ok('pos', 'POST', `/api/pos/qr/${fromCafe.id}/accept`);
+  assert.equal((await call('g', 'GET', '/api/qr/status', null, { t: t1, g: 'g-home' }, HOME)).status, 200, 'حالة طلباته من أي مكان');
+  const me = (await call('g', 'GET', '/api/qr/me', null, { t: t1, g: 'g-home' }, HOME)).body;
+  assert.ok(me.card, '«بطاقتي» (نقاطه وعروضه) من برا المقهى');
+  assert.equal((await call('g', 'POST', '/api/qr/edit', { t: t1, guestId: 'g-home', orderId: fromCafe.id, clientId: crypto.randomUUID(), cancel: true }, null, HOME)).body.error, 'QR_NOT_ON_NETWORK', 'التعديل مثل الإرسال');
+  assert.equal((await ok('pos', 'GET', '/api/admin/settings')).qrOrderFrom ?? 'network', 'network');
+
+  // صاحب المقهى يفتح الطلب للعامة: يرسل من البيت، والكاشير يشوفه معلّم
+  await ok('pos', 'PUT', '/api/admin/settings', { qrOrderFrom: 'anywhere' });
+  const info = (await call('g', 'GET', '/api/qr/info', null, { t: t1 }, HOME)).body;
+  assert.deepEqual([info.onNetwork, info.orderFrom, info.canOrder], [false, 'anywhere', true]);
+  const o = (await send(HOME)).body;
+  assert.equal(o.status, 'pending');
+  const pend = (await ok('pos', 'GET', '/api/pos/qr')).find((x) => x.id === o.id) ?? (await ok('pos', 'GET', '/api/pos/qr')).orders?.find((x) => x.id === o.id);
+  assert.equal(pend.offNetwork, true, 'الكاشير يعرف إنه من برا المقهى');
+  assert.equal((await db.collection('qr_orders').findOne({ _id: fromCafe.id })).offNetwork, undefined, 'طلب من داخل المقهى بلا علامة');
+  // ويرجّعها: الواي فاي فقط
+  await ok('pos', 'PUT', '/api/admin/settings', { qrOrderFrom: 'network' });
+  assert.equal((await send(HOME)).body.error, 'QR_NOT_ON_NETWORK');
+  assert.equal((await ok('pos', 'PUT', '/api/admin/settings', { qrOrderFrom: 'evil' })).qrOrderFrom ?? 'network', 'network', 'قيمة غريبة = الواي فاي فقط');
 });

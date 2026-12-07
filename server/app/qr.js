@@ -16,6 +16,8 @@ export const QR_STATUS = ['pending', 'accepted', 'rejected', 'cancelled'];
 export const EDIT_WINDOW_MS = 60_000;
 const EDIT_GRACE_MS = 5_000;
 
+export const orderFromOf = (st) => (st?.qrOrderFrom === 'anywhere' ? 'anywhere' : 'network');
+
 export function createQr(ctx) {
   const { db, now, newId, catalog, sales } = ctx;
   const C = (name) => db.collection(name);
@@ -29,12 +31,23 @@ export function createQr(ctx) {
     return { settings, table };
   }
 
-  /** ما تعرضه صفحة الزبون قبل القائمة: اسم المقهى والطاولة واسم الواي فاي، وهل هو على شبكة المقهى */
+  /**
+   * ما تعرضه صفحة الزبون قبل القائمة: اسم المقهى والطاولة واسم الواي فاي، وهل هو على شبكة المقهى،
+   * ومن وين ينطلب (2026-12-07، يحدده صاحب المقهى): network = بس من واي فاي المقهى (الافتراضي)، anywhere = من أي مكان.
+   * المنيو و«بطاقتي» وحالة الطلبات تنفتح من أي شبكة؛ الإرسال والتعديل فقط يتقيدان (canOrder).
+   */
   async function info(tableId, onNetwork) {
     const settings = await getSettings(db);
     const takeaway = tableId === 'takeaway';
     const table = takeaway ? { name: 'سفري' } : (settings.floor?.tables ?? []).find((t) => t.id === tableId && t.kind === 'table');
-    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table, onNetwork: !!onNetwork };
+    const orderFrom = orderFromOf(settings);
+    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, enabled: !!settings.features?.qr && !!table,
+      onNetwork: !!onNetwork, orderFrom, canOrder: !!onNetwork || orderFrom === 'anywhere' };
+  }
+  /** الإرسال والتعديل: من شبكة المقهى، إلا إذا صاحب المقهى فتح الطلب من أي مكان */
+  async function requireOrderNetwork(onNetwork) {
+    if (onNetwork) return;
+    if (orderFromOf(await getSettings(db)) !== 'anywhere') throw new AppError(403, 'QR_NOT_ON_NETWORK');
   }
 
   /** قائمة الزبون: الأصناف المعروضة للبيع بأسعارها وإضافاتها، والمتوفر فقط قابل للطلب */
@@ -57,7 +70,7 @@ export function createQr(ctx) {
   }
 
   /** طلب الزبون: يُسعَّر من القائمة على الخادم (لا يُوثق بسعر الجهاز) ويبقى معلّقاً حتى يقرر الكاشير */
-  async function submit(tableId, body = {}, { ipKey } = {}) {
+  async function submit(tableId, body = {}, { ipKey, offNetwork = false } = {}) {
     const { table } = await context(tableId);
     const clientId = checkId(body.clientId, 'clientId');
     const guestId = checkId(body.guestId, 'guestId');
@@ -81,7 +94,7 @@ export function createQr(ctx) {
     const doc = {
       _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
       guestName, guestPhone: guestPhone || null, ...(guestBirthday ? { guestBirthday } : {}), note: str(body.note, { field: 'note', max: 200, optional: true }),
-      lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null,
+      lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null, ...(offNetwork ? { offNetwork: true } : {}),
     };
     try { await C('qr_orders').insertOne(doc); } catch (e) {
       if (isDup(e)) return view(await C('qr_orders').findOne({ clientId }));
@@ -302,5 +315,5 @@ export function createQr(ctx) {
     }));
   }
 
-  return { info, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
+  return { info, requireOrderNetwork, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
 }

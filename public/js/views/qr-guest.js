@@ -70,13 +70,13 @@ export async function enterGuest(token) {
   timer = setInterval(() => { if (location.hash.startsWith('#/q/')) loadStatus().catch(() => {}); else clearInterval(timer); }, 5_000);
 }
 
-// أولاً «info» (تعمل من أي شبكة): اسم المقهى والطاولة والواي فاي، ثم القائمة إن كان على شبكة المقهى
+// «info» ثم القائمة — من أي شبكة (2026-12-07). الإرسال بس من واي فاي المقهى، إلا إذا صاحب المقهى فتحه من أي مكان (canOrder)
 async function loadMenu() {
   const g = G();
   try {
     g.info = await get('/api/qr/info', { t: g.token });
     if (!g.info.enabled) throw Object.assign(new Error(), { code: 'QR_DISABLED' });
-    if (!g.info.onNetwork) throw Object.assign(new Error(), { code: 'QR_NOT_ON_NETWORK' });
+    g.canOrder = g.info.canOrder ?? g.info.onNetwork;
     g.menu = await get('/api/qr/menu', { t: g.token });
     g.error = null;
     loadStatus().catch(() => {});
@@ -145,6 +145,18 @@ const waitingOrder = (g) => (g.orders ?? []).some((o) => o.status === 'pending' 
 const stateOf = (o) => (o.status === 'accepted' && o.prep?.status === 'served' && String(o.prep.updatedAt) === String(o.decidedAt) ? STATUS.accepted : null)
   || (o.status === 'accepted' && PREP[o.prep?.status]) || STATUS[o.status] || [o.status, '', 'clock'];
 
+/** خطوات الاتصال بواي فاي المقهى (داخل السلة لما الزبون يريد يرسل وهو برا الشبكة) */
+function wifiSteps(info) {
+  return `<div class="qg-netbox">
+    <b>${icon('wifi', 'sm')} حتى ترسل طلبك اتصل بواي فاي المقهى</b>
+    <ol class="qg-steps sm">
+      <li><span>1</span><div>افتح <b>الإعدادات ← Wi-Fi</b> بموبايلك</div></li>
+      <li><span>2</span><div>اختار شبكة ${info?.wifi ? `<b class="qg-ssid" dir="auto">${esc(info.wifi)}</b>` : '<b>المقهى</b> (اسألنا عن الاسم وكلمة السر)'}</div></li>
+      <li><span>3</span><div>إذا مشغّل <b>بيانات الموبايل</b>، طفّيها شوية</div></li></ol>
+    <button type="button" class="qg-btn" data-action="qg-netcheck">${icon('wifi', 'sm')} اتصلت، كمّل الطلب</button>
+    <p class="qg-alt">سلتك محفوظة. وتگدر تطلب من الكاشير مباشرة هم.</p></div>`;
+}
+
 /** شاشة «مو على شبكة المقهى» وباقي الأسباب: مرتبة، بالسبب والخطوات */
 function blockedView(g) {
   const info = g.info;
@@ -206,6 +218,7 @@ export function guestView() {
         <h1>${esc(m.shop.name)}</h1>
         <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<span class="qg-where">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}</span>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
         <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
+    ${g.canOrder === false ? `<div class="qg-netnote">${icon('wifi', 'sm')}<span>تتصفح المنيو من برا المقهى. حتى ترسل طلب اتصل بواي فاي ${g.info?.wifi ? `<b dir="auto">${esc(g.info.wifi)}</b>` : 'المقهى'}.</span></div>` : ''}
     ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
       <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
     ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
@@ -262,7 +275,7 @@ function reviewSheet(g) {
       <input name="phone" id="qg-phone" maxlength="20" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(me().phone)}" placeholder="${g.menu.loyalty ? 'رقم موبايلك: تجمع نقاط على طلباتك' : 'رقم موبايلك (اختياري)'}">
       ${birthdayPicker(me().birthday)}
       <input name="note" id="qg-onote" maxlength="200" placeholder="ملاحظة للطلب (اختياري)">
-      <button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>
+      ${g.canOrder === false ? wifiSteps(g.info) : `<button class="qg-btn" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب · ${money(cartTotal())}</button>`}
       <p class="muted small">${g.menu.table.takeaway ? 'يوصل طلبك للكاشير، ونناديك باسمك من يجهز. الدفع عند الاستلام.' : 'يوصل طلبك للكاشير، ومن يقبله يبدأ التحضير. الدفع عند الكاشير.'} تگدر تعدّله أو تلغيه خلال أول دقيقة.</p></form></section>`;
 }
 
@@ -321,6 +334,7 @@ function editFailed(e) {
   if (e.code === 'QR_EDIT_CLOSED') stopEditing('خلصت دقيقة التعديل — إذا تريد تغيّر شي كلّم الكاشير');
   else if (e.code === 'QR_ALREADY_DECIDED') stopEditing('الكاشير استلم طلبك قبل التعديل — إذا تريد تغيّر شي كلّمه');
   else if (e.code === 'QR_EXPIRED') stopEditing('انتهت مهلة هذا الطلب');
+  else if (e.code === 'QR_NOT_ON_NETWORK') { G().canOrder = false; toast('حتى تعدّل أو تلغي اتصل بواي فاي المقهى', 'bad'); }
   else throw e;
   render();
 }
@@ -408,6 +422,13 @@ on({
   }),
   'qg-notify': () => askNotify({ kind: 'qr', t: G().token, g: guestId() }, { okText: 'تمام، راح يوصلك إشعار لما يجهز وبعروض المقهى' }),
   'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
+  // «اتصلت»: نعيد فحص الشبكة بلا ما تضيع السلة
+  'qg-netcheck': () => busy(async () => {
+    const g = G();
+    try { g.info = await get('/api/qr/info', { t: g.token }); g.canOrder = g.info.canOrder ?? g.info.onNetwork; } catch { /* نبقى كما نحن */ }
+    toast(g.canOrder ? 'تمام، صرت على شبكة المقهى. أرسل طلبك' : 'بعدك مو على شبكة المقهى', g.canOrder ? 'ok' : 'bad');
+    render();
+  }),
   'qg-send': (_el, _e, d) => busy(async () => {
     unlockAudio();
     const g = G();
@@ -430,6 +451,8 @@ on({
         lines: linesOut(g.cart),
       });
     } catch (e) {
+      // طلع من شبكة المقهى (أو صاحب المقهى رجّع الطلب للواي فاي فقط): السلة تبقى وتطلع خطوات الاتصال
+      if (e.code === 'QR_NOT_ON_NETWORK') { g.canOrder = false; render(); return; }
       if (ERR[e.code]) { g.menu = null; g.error = e.code; render(); return; }
       throw e;
     }

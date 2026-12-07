@@ -595,7 +595,8 @@ const PAGES = {
           ${field('أنواع الطلب (مفصولة بفاصلة)', `<input name="dining" id="st-dining" value="${esc(st.diningOptions.map((d) => d.name).join('، '))}">`)}
           <label class="check"><input type="checkbox" name="kds" ${st.features.kds ? 'checked' : ''}> شاشة التحضير للباريستا</label>
           <label class="check"><input type="checkbox" name="openTickets" ${st.features.openTickets ? 'checked' : ''}> التذاكر المفتوحة (حفظ الطلبات للطاولات)</label>
-          <label class="check"><input type="checkbox" name="qr" ${st.features.qr ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> ${lockTag('qr')}الطلب من الطاولة (QR): الزبون يطلب من موبايله وهو على واي فاي المقهى، والكاشير يقبل أو يرفض</label>
+          <label class="check"><input type="checkbox" name="qr" ${st.features.qr ? 'checked' : ''} ${isBasic() ? 'disabled' : ''}> ${lockTag('qr')}الطلب من الطاولة (QR): الزبون يشوف المنيو وبطاقة ولائه من موبايله، ويطلب، والكاشير يقبل أو يرفض</label>
+          ${field('منين يگدر الزبون يرسل طلب؟', `<select name="qrOrderFrom" id="st-qr-from"><option value="network" ${st.qrOrderFrom !== 'anywhere' ? 'selected' : ''}>بس من واي فاي المقهى (أنصح بيه)</option><option value="anywhere" ${st.qrOrderFrom === 'anywhere' ? 'selected' : ''}>من أي مكان (عام)</option></select>`, 'المنيو و«بطاقتي» تنفتح من أي مكان دائماً. «عام» = أي أحد عنده الرمز يرسل طلب حتى من بيته؛ الكاشير يشوفه معلّم «من برا المقهى» ويقبل أو يرفض أو يحظر.')}
           ${field('اسم شبكة الواي فاي للزبائن', `<input name="qrWifi" id="st-qr-wifi" maxlength="40" dir="auto" value="${esc(st.qrWifi ?? '')}" placeholder="مثلاً: Zaytoon-Guests">`, 'يظهر للزبون إذا مسح الرمز وهو مو على شبكة المقهى، ويُطبع تحت الرمز')}</section>
         <div><button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ الإعدادات</button></div>
       </form>
@@ -1288,7 +1289,7 @@ on({
   'qr-print': () => {
     const m = state.modal;
     const shop = esc(state.settings?.name ?? '');
-    const wifi = state.settings?.qrWifi ? `واي فاي: <b dir="auto">${esc(state.settings.qrWifi)}</b>` : 'على واي فاي المقهى';
+    const wifi = state.settings?.qrOrderFrom === 'anywhere' ? '' : state.settings?.qrWifi ? `واي فاي: <b dir="auto">${esc(state.settings.qrWifi)}</b>` : 'على واي فاي المقهى';
     printHtml(m.list.map((l) => `<div class="qr-print"><div class="qr-shop">${shop}</div><div class="qr-table">${l.takeaway ? 'اطلب سفري' : esc(l.tableName)}</div>
       ${qrSvg(qrUrl(l.token), { px: 220 })}<div class="qr-hint">${l.takeaway ? 'امسح الرمز، اطلب، واستلم طلبك من الكاشير' : 'امسح الرمز واطلب من طاولتك'}<br>${wifi}</div></div>`).join(''), 'رموز الطاولات والسفري');
   },
@@ -1638,7 +1639,7 @@ on({
       cashVarianceAlert: num(d.cashVarianceAlert, 'تنبيه الفرق'),
       paymentTypes: st.paymentTypes.map((p, i) => ({ id: p.id, name: d[`pt_name_${i}`], kind: d[`pt_kind_${i}`], active: d[`pt_active_${i}`] })),
       diningOptions: names.map((n, i) => ({ id: st.diningOptions.find((x) => x.name === n)?.id ?? `d${i}${Date.now().toString(36)}`, name: n })),
-      features: { kds: d.kds, openTickets: d.openTickets, qr: d.qr }, qrWifi: d.qrWifi || null,
+      features: { kds: d.kds, openTickets: d.openTickets, qr: d.qr }, qrWifi: d.qrWifi || null, qrOrderFrom: d.qrOrderFrom === 'anywhere' ? 'anywhere' : 'network',
     };
     A().settings = await put('/api/admin/settings', body);
     state.settings = A().settings;

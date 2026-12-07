@@ -1959,3 +1959,11 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .msg-row .btn { margin-inline-start: auto; }
 @media (max-width: 960px) { .msg-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .msg-two { grid-template-columns: 1fr; } }
+
+/* منيو الطاولة من برا شبكة المقهى (2026-12-07): يتصفح ويشوف «بطاقتي»، والإرسال بعد الاتصال بالواي فاي */
+.qg-netnote { display: flex; gap: 8px; align-items: flex-start; margin: 12px 16px 0; padding: 10px 12px; border-radius: 14px; background: #fff7e3; border: 1px solid #f0dca6; color: #6b4e00; font-size: .88rem; line-height: 1.6; }
+.qg-netnote svg { flex: none; margin-top: 3px; }
+.qg-netbox { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: #f4f8f6; border: 1px solid #d6e5de; }
+.qg-netbox > b { display: flex; gap: 6px; align-items: center; color: #073c3c; }
+.qg-steps.sm { margin: 0; gap: 6px; font-size: .86rem; }
+.qg-netbox .qg-alt { margin: 0; text-align: center; font-size: .8rem; color: #6b7a73; }

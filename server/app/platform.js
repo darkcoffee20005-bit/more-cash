@@ -342,8 +342,8 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       // «اطلب من الطاولة»: الزبون بلا حساب ولا جهاز مرتبط؛ رمز الطاولة + شبكة المقهى نفسها
       if (req.path.startsWith('/api/qr/')) {
         const q = req.query ?? {};
-        // «info» بلا شرط الشبكة: حتى تعرض صفحة الزبون اسم المقهى والواي فاي إن لم يكن متصلاً بها
-        const link = await qrLinks.resolve(req.method === 'POST' ? req.body?.t : q.t, ip, { requireNetwork: key !== 'GET /api/qr/info' });
+        // المنيو و«بطاقتي» وحالة الطلبات من أي شبكة (2026-12-07)؛ الإرسال والتعديل من شبكة المقهى إلا إذا فتحه صاحب المقهى (qrOrderFrom)
+        const link = await qrLinks.resolve(req.method === 'POST' ? req.body?.t : q.t, ip, { requireNetwork: false });
         if (await isDisabled(link.tenantId)) throw new AppError(403, 'QR_DISABLED');
         // اشتراك المقهى (أو حساب المالك للفرع) لازم يكون فعّالاً حتى يستقبل طلبات الطاولات
         const owner = await db.collection('accounts').findOne({ $or: [{ tenantId: link.tenantId }, { branches: link.tenantId }] }, { projection: { email: 1, sub: 1 } });
@@ -352,8 +352,8 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (key === 'GET /api/qr/info') return { status: 200, body: await svc.info(link.tableId, link.onNetwork) };
         if (key === 'GET /api/qr/menu') return { status: 200, body: await svc.menu(link.tableId) };
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
-        if (key === 'POST /api/qr/order') return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key }) };
-        if (key === 'POST /api/qr/edit') return { status: 200, body: await svc.edit(link.tableId, req.body) };
+        if (key === 'POST /api/qr/order') { await svc.requireOrderNetwork(link.onNetwork); return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key, offNetwork: !link.onNetwork }) }; }
+        if (key === 'POST /api/qr/edit') { await svc.requireOrderNetwork(link.onNetwork); return { status: 200, body: await svc.edit(link.tableId, req.body) }; }
         if (key === 'GET /api/qr/status') return { status: 200, body: await svc.guestOrders(link.tableId, q.g) };
         if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g) } }; }
         return { status: 404, body: { error: 'NOT_FOUND' } };
