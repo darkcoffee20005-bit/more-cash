@@ -1993,3 +1993,11 @@ button.qg-where small { font-size: .72rem; font-weight: 700; opacity: .85; paddi
 .qg-for { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #f4f7f5; border: 1px solid #e1e8e4; font-size: .9rem; color: #24302b; }
 .qg-for span { flex: 1; }
 .qg-for button { border: 0; background: #073c3c; color: #fff; border-radius: 10px; padding: 6px 12px; font: 700 .82rem inherit; cursor: pointer; }
+
+/* طاولة عليها حساب مفتوح لغيره (2026-12-07): تأكيد وحساب منفصل */
+.qg-place.busy { border-style: dashed; }
+.qg-place small.busy { color: #9a6b00; }
+.qg-confirm { display: grid; gap: 10px; }
+.qg-confirm p { margin: 0; line-height: 1.7; color: #24302b; }
+.qg-btn.ghost { background: #eef5f2; color: #073c3c; border: 1px solid #cfe2d8; }
+.qg-link { border: 0; background: none; color: #55665f; text-decoration: underline; font: inherit; padding: 6px; cursor: pointer; }

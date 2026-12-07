@@ -71,6 +71,26 @@ export function createQr(ctx) {
     };
   }
 
+  /**
+   * حساب الطاولة لهذا الجهاز (2026-12-07، طلب المالك): own = تذكرته هو (طلب منه انقبل عليها، أو حسابه المنفصل لهذي الطاولة)،
+   * busy = على الطاولة تذكرة مفتوحة لغيره (من الكاشير أو زبون ثاني) → نسأله قبل الإرسال: حساب منفصل أو ويّاهم.
+   */
+  async function tableBill(tableId, guestId) {
+    if (tableId === 'takeaway' || !guestId) return { busy: false };
+    const sep = await C('tickets').findOne({ qrGuest: guestId, forTableId: tableId }, { projection: { _id: 1 } });
+    if (sep) return { busy: false, separate: true };
+    const t = await C('tickets').findOne({ tableId }, { projection: { _id: 1 } });
+    if (!t) return { busy: false };
+    const mine = await C('qr_orders').findOne({ guestId, ticketId: t._id }, { projection: { _id: 1 } });
+    return { busy: !mine };
+  }
+  async function busyTables(guestId) {
+    const ids = (await C('tickets').find({ tableId: { $ne: null } }).project({ tableId: 1 }).toArray()).map((t) => t.tableId).filter(Boolean);
+    const out = new Set();
+    for (const id of ids) if ((await tableBill(id, guestId)).busy) out.add(id);
+    return out;
+  }
+
   /** طلب الزبون: يُسعَّر من القائمة على الخادم (لا يُوثق بسعر الجهاز) ويبقى معلّقاً حتى يقرر الكاشير */
   async function submit(tableId, body = {}, { ipKey, offNetwork = false } = {}) {
     const { table } = await context(tableId);
@@ -81,6 +101,10 @@ export function createQr(ctx) {
     if (await C('qr_blocks').findOne({ guestId })) throw new AppError(403, 'QR_BLOCKED');
     if (await C('qr_orders').countDocuments({ guestId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_GUEST) throw new AppError(429, 'QR_TOO_MANY');
     if (await C('qr_orders').countDocuments({ tableId, status: 'pending', createdAt: { $gte: freshSince() } }) >= MAX_PENDING_PER_TABLE) throw new AppError(429, 'QR_TOO_MANY');
+    // الطاولة عليها حساب مفتوح لغيره: لازم الزبون يأكد (حساب منفصل، أو ويّاهم على نفس الحساب)
+    const bill = await tableBill(tableId, guestId);
+    const billMode = bill.separate ? 'separate' : bill.busy ? (body.bill === 'separate' || body.bill === 'join' ? body.bill : null) : null;
+    if (bill.busy && !billMode) throw new AppError(409, 'QR_TABLE_BUSY', table.name);
     const lines = await priceLines(body.lines);
     // السفري: الاسم مطلوب حتى ينادي الكاشير صاحب الطلب
     const guestName = str(body.name, { field: 'name', min: table.takeaway ? 2 : 0, max: 30, optional: !table.takeaway });
@@ -97,6 +121,7 @@ export function createQr(ctx) {
       _id: newId(), clientId, tableId, tableName: table.name, guestId, ...(table.takeaway ? { takeaway: true } : {}),
       guestName, guestPhone: guestPhone || null, ...(guestBirthday ? { guestBirthday } : {}), note: str(body.note, { field: 'note', max: 200, optional: true }),
       lines, total: lines.reduce((a, l) => a + l.total, 0), status: 'pending', rev: 1, createdAt: now(), ipKey: ipKey ?? null, ...(offNetwork ? { offNetwork: true } : {}),
+      ...(billMode === 'separate' ? { separate: true } : {}),
     };
     try { await C('qr_orders').insertOne(doc); } catch (e) {
       if (isDup(e)) return view(await C('qr_orders').findOne({ clientId }));
@@ -261,6 +286,19 @@ export function createQr(ctx) {
         diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
       return tid;
     }
+    // حساب منفصل على طاولة عليها حساب غيره: تذكرة بلا tableId (ما تتصادم ويّا تذكرة الطاولة) باسم «طاولة 2 · الاسم»، وطلباته الجاية تنضاف لها
+    if (o.separate) {
+      const own = await C('tickets').findOne({ qrGuest: o.guestId, forTableId: o.tableId });
+      if (own) {
+        await C('tickets').updateOne({ _id: own._id }, { $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total }, $set: { updatedAt: now(), updatedBy: actor.name } });
+        return own._id;
+      }
+      const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
+      const tid = newId();
+      await C('tickets').insertOne({ _id: tid, name: `${o.tableName} · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR حساب منفصل #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
+        qrGuest: o.guestId, forTableId: o.tableId, diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
+      return tid;
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
       const t = await C('tickets').findOne({ tableId: o.tableId });
       if (t) {
@@ -318,5 +356,5 @@ export function createQr(ctx) {
     }));
   }
 
-  return { info, requireOrderNetwork, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
+  return { info, requireOrderNetwork, busyTables, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
 }

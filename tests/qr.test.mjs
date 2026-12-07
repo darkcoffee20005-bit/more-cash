@@ -282,7 +282,8 @@ test('ميلاد الزبون من صفحة الطلب: اختياري، يُح�
   await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true }, loyalty: { enabled: true, rateBp: 1000 } });
   const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
   const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items.find((i) => i.name === 'ماء').variants[0];
-  const send = (guestId, extra = {}) => call('g', 'POST', '/api/qr/order', { t: t1, guestId, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], ...extra });
+  // كل الزبائن هنا جماعة وحدة على نفس الطاولة («ويّاهم»)
+  const send = (guestId, extra = {}) => call('g', 'POST', '/api/qr/order', { t: t1, guestId, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], bill: 'join', ...extra });
 
   for (const bad of ['13-01', '00-10', '04-32', '3-4']) assert.equal((await send('g-x', { birthday: bad })).body.error, 'INVALID_DATE', bad);
   assert.equal((await send('g-x', { birthday: '2026-03-14' })).status, 400, 'بالسنة مرفوض');
@@ -395,4 +396,47 @@ test('تطبيق المقهى على الشاشة الرئيسية: دليل ب�
   assert.ok((await call('g', 'GET', '/api/app/icon', null, { k: 'q', t: t1, f: 'svg' })).raw.body.includes('data:image/png;base64,'));
   // رموز غلط
   for (const q of [{ k: 'q', t: 'x'.repeat(36) }, { k: 'z', t: t1 }, { k: 'q', t: '../../x' }, { k: 'c', t: t1 }]) assert.equal((await call('g', 'GET', '/api/app/manifest', null, q)).status, 404, JSON.stringify(q));
+});
+
+test('طاولة عليها حساب مفتوح لغيره: الزبون يأكد، وطلبه حساب منفصل (أو ويّاهم)، وطلباته الجاية لنفس حسابه', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items.find((i) => i.name === 'ماء').variants[0];
+  const send = (g, extra = {}) => call(g, 'POST', '/api/qr/order', { t: t1, guestId: g, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], ...extra }, null, CAFE);
+  const accept = async (id) => ok('pos', 'POST', `/api/pos/qr/${id}/accept`);
+
+  // الزبون الأول يفتح حساب الطاولة
+  const a1 = (await send('g-first', { name: 'علي' })).body;
+  await accept(a1.id);
+  const tableTicket = await db.collection('tickets').findOne({ tableId: 't1' });
+  assert.ok(tableTicket);
+  // هو نفسه: طاولته مو «مشغولة» عليه، وطلبه الثاني ينضاف بلا سؤال
+  assert.equal((await call('g-first', 'GET', '/api/qr/places', null, { t: t1, g: 'g-first' })).body.find((p) => p.current).busy, undefined);
+  await accept((await send('g-first')).body.id);
+  assert.equal((await db.collection('tickets').findOne({ _id: tableTicket._id })).lines.length, 2);
+
+  // زبون ثاني: الطاولة مشغولة عليه، والإرسال بلا تأكيد يُرفض
+  assert.equal((await call('g2', 'GET', '/api/qr/places', null, { t: t1, g: 'g-second' })).body.find((p) => p.current).busy, true);
+  const no = await send('g-second', { name: 'زيد' });
+  assert.deepEqual([no.status, no.body.error, no.body.detail], [409, 'QR_TABLE_BUSY', 'طاولة 1']);
+  // أكّد: حساب منفصل
+  const s1 = (await send('g-second', { name: 'زيد', bill: 'separate' })).body;
+  const pend = await ok('pos', 'GET', '/api/pos/qr');
+  assert.equal((Array.isArray(pend) ? pend : pend.orders).find((x) => x.id === s1.id).separate, true, 'الكاشير يشوف «حساب منفصل»');
+  await accept(s1.id);
+  const sep = await db.collection('tickets').findOne({ qrGuest: 'g-second' });
+  assert.ok(sep && sep._id !== tableTicket._id);
+  assert.deepEqual([sep.name, sep.tableId ?? null, sep.lines.length], ['طاولة 1 · زيد', null, 1]);
+  assert.equal((await db.collection('tickets').findOne({ _id: tableTicket._id })).lines.length, 2, 'حساب الأول ما تغيّر');
+  // طلبه الثاني: لحسابه المنفصل بلا سؤال
+  await accept((await send('g-second')).body.id);
+  assert.equal((await db.collection('tickets').findOne({ _id: sep._id })).lines.length, 2);
+  assert.equal((await call('g2', 'GET', '/api/qr/places', null, { t: t1, g: 'g-second' })).body.find((p) => p.current).busy, undefined);
+
+  // زبون ثالث من نفس الجماعة: «ويّاهم» ينضاف لحساب الطاولة
+  const j = (await send('g-third', { bill: 'join' })).body;
+  await accept(j.id);
+  assert.equal((await db.collection('tickets').findOne({ _id: tableTicket._id })).lines.length, 3);
+  assert.equal((await send('g-fourth', { bill: 'weird' })).body.error, 'QR_TABLE_BUSY');
 });

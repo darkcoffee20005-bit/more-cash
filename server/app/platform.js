@@ -387,8 +387,12 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
           const tables = (st?.floor?.tables ?? []).filter((t) => t.kind === 'table');
           const links = new Map((await db.collection('qr_links').find({ tenantId: link.tenantId }).toArray()).map((l) => [l.tableId, l.token]));
           const places = [{ id: 'takeaway', name: 'سفري', takeaway: true }, ...tables.map((t) => ({ id: t.id, name: t.name }))]
-            .filter((p) => links.has(p.id)).map((p) => ({ token: links.get(p.id), name: p.name, takeaway: !!p.takeaway, current: p.id === link.tableId }));
-          return { status: 200, body: places };
+            .filter((p) => links.has(p.id));
+          // «مشغولة»: عليها حساب مفتوح لغير هذا الجهاز → الزبون يأكد قبل يختارها
+          const g = typeof q.g === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(q.g) ? q.g : null;
+          const busy = g ? await svc.busyTables(g) : new Set();
+          const placesOut = places.map((p) => ({ token: links.get(p.id), name: p.name, takeaway: !!p.takeaway, current: p.id === link.tableId, ...(busy.has(p.id) ? { busy: true } : {}) }));
+          return { status: 200, body: placesOut };
         }
         if (key === 'GET /api/qr/menu') return { status: 200, body: await svc.menu(link.tableId) };
         if (key === 'GET /api/qr/images') return { status: 200, body: await (await appFor(link.tenantId)).ctx.services.catalog.images() };
