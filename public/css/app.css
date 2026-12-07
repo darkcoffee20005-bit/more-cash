@@ -946,7 +946,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-bill .save { background: #f3e7c6; color: var(--st-gold); font-size: .76rem; padding: 2px 8px; border-radius: 999px; }
 .st-plans { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, 1.1fr); gap: 18px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
 .st-plan { position: relative; background: var(--st-card); border: 1px solid var(--st-line); border-radius: 26px; padding: 32px 30px; display: flex; flex-direction: column; gap: 10px; }
-.st-plan.main { background: #fff; border: 2px solid var(--st-brand); box-shadow: 0 30px 60px rgb(7 60 60 / 14%); }
+.st-plan.main { overflow: visible; background: #fff; border: 2px solid var(--st-brand); box-shadow: 0 30px 60px rgb(7 60 60 / 14%); }
 .st-plan h3 { font-size: 1.4rem; }
 .st-plan .muted { color: var(--st-soft); font-size: .92rem; }
 .st-badge { position: absolute; top: -14px; inset-inline-start: 28px; background: var(--st-lime); color: #0a2c27; font-weight: 700; font-size: .8rem; padding: 5px 14px; border-radius: 999px; }
