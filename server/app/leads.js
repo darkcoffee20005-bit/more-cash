@@ -1,4 +1,5 @@
 // طلبات «احجز عرضك المجاني» من الموقع التعريفي، ومحتوى الموقع الذي يتحكم به المزوّد (من يثق بمور كاش، وآراء العملاء).
+import { DEFAULT_PRICES } from '../../shared/plans.js';
 // الطلبات على مستوى المنصة (بلا مقهى): يقرأها المزوّد من لوحته ويتابعها (جديد ← تواصلنا ← اشترك/لم يكمل).
 import { AppError, bad, id as checkId, int, isDup, oneOf, str } from './core.js';
 
@@ -14,6 +15,12 @@ export function normPhone(v) {
   const d = latin(v).replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, '');
   if (!/^\d{8,15}$/.test(d)) throw bad('INVALID_PHONE', 'phone');
   return d;
+}
+
+/** أسعار الباقات للموقع: الكاملة وبلس (السعر القديم لإضافة المستشار ما يطلع؛ صار ضمن بلس) */
+function sitePlans(p = {}) {
+  const v = { ...DEFAULT_PRICES, ...(p ?? {}) };
+  return { month: v.month, year: v.year, plusMonth: v.plusMonth, plusYear: v.plusYear };
 }
 
 export function createLeads({ db, now, audit = async () => {} }) {
@@ -88,7 +95,7 @@ export function createLeads({ db, now, audit = async () => {} }) {
   /** محتوى الموقع العام: من يثق بنا، والآراء، والأسعار وواتساب من إعدادات المزوّد (نفس ما في صفحة الاشتراك) */
   async function site() {
     const [c, main] = await Promise.all([CONFIG().findOne({ _id: 'site' }), CONFIG().findOne({ _id: 'main' })]);
-    return { trusted: c?.trusted ?? [], testimonials: c?.testimonials ?? [], plans: { month: 50_000, year: 600_000, advisor: 30_000, ...(main?.plans ?? {}) }, whatsapp: main?.whatsapp || null };
+    return { trusted: c?.trusted ?? [], testimonials: c?.testimonials ?? [], plans: sitePlans(main?.plans), whatsapp: main?.whatsapp || null };
   }
 
   async function saveSite(admin, body = {}) {

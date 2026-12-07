@@ -4,6 +4,7 @@ import { connectDb } from '../server/db/connect.js';
 import { createPlatform } from '../server/app/platform.js';
 import { createAdvisorModel } from '../server/app/advisor-llm.js';
 import { createInvoiceReader, createMenuReader } from '../server/app/invoice.js';
+import * as webpush from '../server/app/webpush.js';
 import { handleApiRequest } from '../server/http.js';
 
 let ready = null;
@@ -41,7 +42,7 @@ async function init() {
   const readInvoice = process.env.ANTHROPIC_API_KEY ? createInvoiceReader({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
   const readMenu = process.env.ANTHROPIC_API_KEY ? createMenuReader({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
   const advisorModel = process.env.ANTHROPIC_API_KEY ? createAdvisorModel({ apiKey: process.env.ANTHROPIC_API_KEY, ...(process.env.ADVISOR_MODEL ? { model: process.env.ADVISOR_MODEL } : {}) }) : null;
-  return createPlatform({ db, newId: () => crypto.randomUUID(), pepper: process.env.PIN_PEPPER || null, readInvoice, readMenu, advisorModel,
+  return createPlatform({ db, newId: () => crypto.randomUUID(), pepper: process.env.PIN_PEPPER || null, readInvoice, readMenu, advisorModel, webpush,
     admins: (process.env.PLATFORM_ADMINS ?? '').split(','), support: process.env.SUPPORT_WHATSAPP || null, adminReset: process.env.PLATFORM_RESET_PASSWORD || null,
     approval: process.env.REQUIRE_APPROVAL !== 'false' });
 }

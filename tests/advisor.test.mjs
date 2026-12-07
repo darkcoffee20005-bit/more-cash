@@ -1,4 +1,4 @@
-// المستشار الذكي: إضافة يفعّلها المزوّد لكل حساب، للمالك فقط، بيانات مقهاه فقط، ذاكرة دائمة، وحد شهري.
+// المستشار الذكي: ضمن باقة «بلس» (والتجربة بحد صغير، والإضافة القديمة على «الكاملة» لحد ما تخلص)، للمالك فقط، بيانات مقهاه فقط، ذاكرة دائمة، وحد شهري.
 // النموذج هنا وهمي (بلا إنترنت): يستدعي كل الأدوات ويحفظ ما رآه حتى نفحص ما يصله.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ async function setup() {
   const db = new MemoryDb({ newId: () => crypto.randomUUID() });
   await ensureIndexes(db);
   const seen = [];
-  const p = createPlatform({ db, passwordIterations: 1000, admins: ['boss@morecash.iq'], advisorModel: fakeModel(seen), log: { error: console.error, warn() {}, info() {} } });
+  const p = createPlatform({ db, passwordIterations: 1000, admins: ['boss@morecash.iq'], advisorModel: fakeModel(seen), approval: true, log: { error: console.error, warn() {}, info() {} } });
   const jar = {};
   const call = async (dev, method, path, body, query) => {
     const c = (jar[dev] ??= {});
@@ -48,15 +48,24 @@ test('مقفل حتى يفعّله المزوّد، ثم يجاوب بأدوات
   await ok('b', 'POST', '/api/admin/items', { name: 'مادة_ب_السرية', forSale: false, unit: 'غ', variants: [{ name: '', price: 0, cost: '3', initialStock: 50 }] });
   await ok('a', 'POST', '/api/customers', { name: 'زبون أ', phone: '07701234567' });
 
-  const st = await ok('a', 'GET', '/api/advisor');
-  assert.equal(st.enabled, false);
-  assert.equal(st.reason, 'addon');
-  assert.equal((await call('a', 'POST', '/api/advisor/ask', ask('شلون المبيعات؟'))).body.error, 'ADDON_REQUIRED');
-
   const shops = (await ok('admin', 'GET', '/api/platform/shops')).rows;
   const A = shops.find((r) => r.name === 'مقهى الزيتون');
   const B = shops.find((r) => r.name === 'مقهى السرّي');
-  assert.equal(A.advisor.enabled, false);
+  // التجربة = بلس بحدود: المستشار مفتوح بـ 10 أسئلة
+  const tr = await ok('a', 'GET', '/api/advisor');
+  assert.equal(tr.enabled, true);
+  assert.equal(tr.trial, true);
+  assert.equal(tr.usage.limit, 10);
+  // اشتراك «الكاملة»: المستشار يحتاج بلس
+  for (const S of [A, B]) await ok('admin', 'POST', `/api/platform/shops/${S.id}/subscription`, { method: 'cash', months: 1, tier: 'full' });
+  const st = await ok('a', 'GET', '/api/advisor');
+  assert.equal(st.enabled, false);
+  assert.equal(st.reason, 'plus');
+  const up = (await call('a', 'POST', '/api/advisor/ask', ask('شلون المبيعات؟'))).body;
+  assert.deepEqual([up.error, up.detail], ['PLAN_UPGRADE', 'advisor']);
+  assert.deepEqual([A.advisor.enabled, A.advisor.viaPlan, A.advisor.trial, A.advisor.addon], [true, true, true, false], 'المزوّد يشوف: بالتجربة (بلس)');
+  const fullRow = (await ok('admin', 'GET', '/api/platform/shops')).rows.find((r) => r.id === A.id);
+  assert.deepEqual([fullRow.advisor.enabled, fullRow.subscription.tier], [false, 'full'], 'الكاملة بلا الإضافة');
   assert.equal((await call('x', 'POST', `/api/platform/shops/${A.id}/advisor`, { enabled: true })).status, 401, 'المزوّد فقط');
   await ok('admin', 'POST', `/api/platform/shops/${A.id}/advisor`, { enabled: true, months: 1, limit: 20 });
   const tot = (await ok('admin', 'GET', '/api/platform/shops')).totals;
@@ -81,10 +90,14 @@ test('مقفل حتى يفعّله المزوّد، ثم يجاوب بأدوات
   for (const t of ADVISOR_TOOLS) assert.ok(t.name in s.results, `الأداة ${t.name} اشتغلت`);
 
   // ب ما مفعّل له
-  assert.equal((await call('b', 'POST', '/api/advisor/ask', ask('هلو'))).body.error, 'ADDON_REQUIRED');
+  assert.equal((await call('b', 'POST', '/api/advisor/ask', ask('هلو'))).body.error, 'PLAN_UPGRADE');
   // الإيقاف من المزوّد يقفل فوراً
   await ok('admin', 'POST', `/api/platform/shops/${A.id}/advisor`, { enabled: false });
-  assert.equal((await call('a', 'POST', '/api/advisor/ask', ask('هلو'))).body.error, 'ADDON_REQUIRED');
+  assert.equal((await call('a', 'POST', '/api/advisor/ask', ask('هلو'))).body.error, 'PLAN_UPGRADE');
+  // ترقية ب لـ«بلس»: مفتوح بحد بلس الشهري
+  await ok('admin', 'POST', `/api/platform/shops/${B.id}/subscription`, { method: 'cash', months: 1, tier: 'plus' });
+  const pb = await ok('b', 'GET', '/api/advisor');
+  assert.deepEqual([pb.enabled, pb.trial, pb.usage.limit], [true, false, 150]);
   const row = (await ok('admin', 'GET', '/api/platform/shops')).rows.find((x) => x.id === A.id);
   assert.equal(row.advisor.questions, 1, 'المزوّد يشوف الاستهلاك');
   assert.ok(row.advisor.costUsd > 0);
@@ -94,8 +107,7 @@ test('مقفل حتى يفعّله المزوّد، ثم يجاوب بأدوات
 test('الذاكرة: يتذكر الملاحظات والمحادثة بين الأسئلة، وإعادة الإرسال ما تُحسب مرتين، والحد الشهري', async () => {
   const { seen, call, ok } = await setup();
   await ok('a', 'POST', '/api/account/signup', { shopName: 'مقهى الذاكرة', ownerName: 'نور', email: 'n@z.iq', password: 'qahwa-2026!', pin: '1357', seed: true });
-  const id = (await ok('admin', 'GET', '/api/platform/shops')).rows.find((r) => r.name === 'مقهى الذاكرة').id;
-  await ok('admin', 'POST', `/api/platform/shops/${id}/advisor`, { enabled: true, months: 0, limit: 10 });
+  // التجربة: 10 أسئلة بالشهر
 
   await ok('a', 'POST', '/api/advisor/notes', { text: 'نفتح فرع ثاني بالصيف' });
   const q1 = ask('نريد نرفع المبيعات 20%');

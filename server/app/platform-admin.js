@@ -63,7 +63,7 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
         lastLoginAt: acc?.lastLoginAt ?? null, lastSaleAt: last[0]?.createdAt ?? null, sales30, devices,
         disabled: !!t.disabled, disabledReason: t.disabledReason ?? null, branchOf: t.branchOf ?? null,
         subscription: subState, pendingRequest: pendingReq.has(t._id), sales7, items,
-        signals: acc?.signals ? { ...acc.signals } : null, advisor: advisorRow(acc, t._id, advUse.get(t._id)), referredBy: referrer ? (tenants.find((x) => x._id === referrer.tenantId)?.name ?? referrer.email) : null,
+        signals: acc?.signals ? { ...acc.signals } : null, advisor: advisorRow(acc, t._id, advUse.get(t._id), subState), referredBy: referrer ? (tenants.find((x) => x._id === referrer.tenantId)?.name ?? referrer.email) : null,
         lead: !t.branchOf ? leadScore({ sub: subState, sales7, items, signals: acc?.signals, pending: pendingReq.has(t._id) }) : null,
       });
     }
@@ -79,10 +79,13 @@ export function createPlatformAdmin({ db, now, newId = () => crypto.randomUUID()
   }
 
   /** حالة «المستشار الذكي» لحساب المقهى واستهلاك هذا الشهر (الفرع يعرض حساب مالكه) */
-  function advisorRow(acc, tenantId, use) {
+  /** المستشار: ضمن «بلس» (viaPlan)، أو الإضافة القديمة على «الكاملة» (addon) لحد ما تخلص */
+  function advisorRow(acc, tenantId, use, st = null) {
     const a = acc?.addons?.advisor;
+    const addon = !!a?.enabled && (!a.until || new Date(a.until) > now());
+    const viaPlan = st?.plan === 'plus' && !st.unlimited;
     return {
-      enabled: !!a?.enabled && (!a.until || new Date(a.until) > now()), until: a?.until ?? null, limit: a?.limit ?? null,
+      enabled: addon || viaPlan, addon, viaPlan, trial: viaPlan && !!st.auto, until: a?.until ?? null, limit: a?.limit ?? null,
       questions: use?.questions ?? 0, costUsd: use ? Math.round((use.costMicroUsd ?? 0) / 10_000) / 100 : 0,
     };
   }

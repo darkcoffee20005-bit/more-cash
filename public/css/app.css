@@ -715,7 +715,14 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .sub-sec-head h2 { margin: 0; font-size: 1.25rem; color: var(--heading); }
 .sub-period button small { font-size: .72rem; color: var(--gold-ink); font-weight: 700; margin-inline-start: 4px; }
 .sub-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-.sub-plans.one { grid-template-columns: minmax(0, 560px); }
+.sub-plans.one, .sub-plans.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sub-plans.three { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.sp-card.plus { border: 1.5px solid #0b5c5c; background: linear-gradient(180deg, #eef6f4 0%, var(--surface) 55%); }
+.sp-card.plus .sp-price b { color: #0b4f4f; }
+.sp-card.plus .sp-tag { background: #0b4f4f; color: #e8f3c4; }
+.sp-card.picked { outline: 3px solid rgb(185 201 85 / 55%); outline-offset: 2px; }
+.sp-card .muted-li { color: var(--muted); font-size: .82rem; }
+.sub-tier { margin-top: 8px; }
 .sp-card { position: relative; display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px 22px 20px; box-shadow: var(--shadow-1); }
 .sp-card.full { border: 1.5px solid #b9c955; background: linear-gradient(180deg, #f8fbec 0%, var(--surface) 55%); box-shadow: 0 14px 34px rgb(102 121 26 / 14%); }
 .sp-tag { position: absolute; inset-block-start: -12px; inset-inline-start: 20px; font-size: .74rem; font-weight: 700; color: #fff; background: var(--olive-grad); padding: 4px 12px; border-radius: 999px; }
@@ -753,7 +760,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .sub-assure { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--muted); font-size: .88rem; }
 .sub-assure li { display: flex; align-items: center; gap: 6px; } .sub-assure svg { color: var(--gold-ink); width: 15px; height: 15px; }
 @media (max-width: 760px) {
-  .sub-plans, .sub-steps { grid-template-columns: minmax(0, 1fr); }
+  .sub-plans, .sub-plans.two, .sub-plans.three, .sub-steps { grid-template-columns: minmax(0, 1fr); }
   .sub-plans .sp-card.full { order: -1; }
   .sub-hero-in { padding: 14px 16px 30px; }
   .sub-top .btn { padding-inline: 10px; font-size: .85rem; }
@@ -937,7 +944,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-seg button.on { background: var(--st-brand); color: #fff; }
 .st-bill button.on { background: var(--st-bg-2); color: var(--st-ink); }
 .st-bill .save { background: #f3e7c6; color: var(--st-gold); font-size: .76rem; padding: 2px 8px; border-radius: 999px; }
-.st-plans { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .9fr); gap: 18px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
+.st-plans { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, 1.1fr); gap: 18px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
 .st-plan { position: relative; background: var(--st-card); border: 1px solid var(--st-line); border-radius: 26px; padding: 32px 30px; display: flex; flex-direction: column; gap: 10px; }
 .st-plan.main { background: #fff; border: 2px solid var(--st-brand); box-shadow: 0 30px 60px rgb(7 60 60 / 14%); }
 .st-plan h3 { font-size: 1.4rem; }
@@ -1526,12 +1533,12 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .pill.tier-diamond { background: #0f3340; color: #8fd0e4; }
   .line .l-sent { background: #12301f; color: #5cc184; }
   /* بطاقات الولاء والاشتراك والمحفظة */
-  .loy-card, .plan-compare .full, .sp-card.full, .sub-ref, .coupon-on, .move-step, .pager-qr, .sub-drop.has, .sub-alert.ok { background: linear-gradient(100deg, #222c12, var(--surface) 75%); border-color: #4f5e1a; }
+  .loy-card, .plan-compare .full, .sp-card.full, .sp-card.plus, .sub-ref, .coupon-on, .move-step, .pager-qr, .sub-drop.has, .sub-alert.ok { background: linear-gradient(100deg, #222c12, var(--surface) 75%); border-color: #4f5e1a; }
   .loy-card.off { background: var(--surface); border-color: var(--line); }
   .cust-hint span, .sp-current { background: #283214; color: #cfdc79; }
   .sp-current.muted-cur { background: var(--surface-3); color: var(--muted); }
   .sub-ref .ref-code { background: var(--surface-2); border-color: #4f5e1a; color: #cfdc79; }
-  .sp-card.full .sp-price b, .sp-amt, .pager-qr b, .sub-alert.ok > svg { color: #cfdc79; }
+  .sp-card.full .sp-price b, .sp-card.plus .sp-price b, .sp-amt, .pager-qr b, .sub-alert.ok > svg { color: #cfdc79; }
   .sub-alert.bad { background: #3a1a17; border-color: #6b2e27; }
   .sub-drop:hover { background: #222c12; }
   .wallet-box { background: var(--surface-2); }
@@ -1562,6 +1569,13 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .lc-code { font-family: var(--font-display); font-weight: 800; letter-spacing: .08em; color: #4f5e10; background: #fff; border-radius: 10px; padding: 4px 10px; }
 .qg-card-wrap { padding: 0 16px 10px; }
 .cp-wrap { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
+/* إشعارات تلفون الزبون (Web Push، 2026-12-07): «وصلني عروض المقهى» وتلميح الآيفون */
+.push-box { width: 100%; background: #fff; border: 1px solid #e6e2d6; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; color: #24302b; }
+.push-box.on { flex-direction: row; align-items: center; gap: 10px; background: #f1f7ee; border-color: #cfe2c4; }
+.push-box.on p { flex: 1; margin: 0; font-size: .9rem; }
+.push-box .qg-btn { width: 100%; }
+.push-small { margin: 0; font-size: .78rem; color: #6b7a73; text-align: center; }
+.push-ios { margin: 6px 0 0; font-size: .82rem; line-height: 1.6; color: #55665f; background: #f6f3ea; border-radius: 12px; padding: 8px 10px; }
 
 /* ---------------------------------------------------------------- الطباعة: 58 مم، فاتورة A4، تذكرة المطبخ */
 .paper80.p58 { width: 48mm; font-size: 11px; }
@@ -1832,6 +1846,11 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 @media (max-width: 960px) { .adv { grid-template-columns: minmax(0, 1fr); } .adv-side { position: static; } .adv-msg { max-width: 100%; } }
 
 /* الموقع: إضافة «المستشار الذكي» تحت الباقات */
+.st-plan.plus { border-color: #0b5c5c; }
+.st-plan.plus .st-badge { background: #0b4f4f; color: #e8f3c4; display: inline-flex; align-items: center; gap: 4px; }
+.st-chains { max-width: 1120px; margin: 18px auto 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--st-card); border: 1px dashed var(--st-line, #d9d4c5); border-radius: 20px; padding: 16px 22px; }
+.st-chains p { flex: 1; min-width: 220px; margin: 0; color: var(--st-soft); }
+.st-chains p b { color: inherit; }
 .st-addon { max-width: 1120px; margin: 22px auto 0; background: var(--st-card); border: 1px dashed var(--st-brand); border-radius: 26px; padding: 26px 30px; display: grid; gap: 14px; }
 .st-addon-head { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .st-addon-head > div { flex: 1; min-width: 220px; }
@@ -1913,3 +1932,30 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .lc-stamps.free { --ink: #4f5e10; }
 .lc-stamps.free::before { border-color: #b9c955; border-style: solid; }
 @media (prefers-reduced-motion: reduce) { .st-dot.on, .st-dot.gift.on, .lc-hero::after { animation: none; } }
+
+/* ---- رسائل أبو الكوفي (باقة بلس، 2026-12-07) */
+.msg-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.msg-side { display: grid; gap: 16px; min-width: 0; }
+.msg-compose { display: grid; gap: 14px; }
+.msg-compose h2 { margin: 0; }
+.msg-compose textarea { resize: vertical; min-height: 84px; }
+.msg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.msg-aud { flex-wrap: wrap; }
+.msg-aud b { font-size: .78rem; opacity: .75; margin-inline-start: 4px; }
+.msg-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+.msg-ideas .chip { font-size: .8rem; text-align: start; white-space: normal; }
+.msg-preview { display: grid; gap: 6px; background: var(--surface-2); border: 1px dashed var(--line); border-radius: var(--r-md); padding: 12px; }
+.msg-notif { display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border-radius: 14px; padding: 10px 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 10%); }
+.msg-notif b { display: block; font-size: .9rem; color: var(--heading); }
+.msg-notif p { margin: 2px 0 0; font-size: .86rem; color: var(--ink-2); line-height: 1.6; white-space: pre-line; }
+.msg-app { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; background: var(--olive-grad); }
+.msg-how ol { margin: 6px 0 8px; padding-inline-start: 20px; line-height: 1.9; color: var(--ink-2); }
+.msg-how h3, .msg-side h3 { margin: 0 0 6px; }
+.msg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.msg-list li { border-top: 1px solid var(--line); padding-top: 10px; }
+.msg-list li:first-child { border-top: 0; padding-top: 0; }
+.msg-list p { margin: 6px 0 0; color: var(--ink-2); line-height: 1.7; }
+.msg-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.msg-row .btn { margin-inline-start: auto; }
+@media (max-width: 960px) { .msg-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .msg-two { grid-template-columns: 1fr; } }

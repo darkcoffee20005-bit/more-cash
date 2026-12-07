@@ -56,13 +56,27 @@ self.addEventListener('fetch', (event) => {
   })());
 });
 
-// إشعار «طلبك جاهز» (صفحة طلب الطاولة): اللمس يفتح الصفحة نفسها أو يرجع لها
+// إشعار من الخادم (Web Push، 2026-12-07): «طلبك جاهز» من البيجر، ورسائل أبو الكوفي. يوصل والمتصفح مسكّر.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data?.text?.() ?? '' }; }
+  const title = String(d.title || 'مور كاش').slice(0, 60);
+  const opts = {
+    body: String(d.body || '').slice(0, 300), icon: '/icon.svg', badge: '/icon.svg', tag: d.tag || undefined, renotify: !!d.tag,
+    data: { url: typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/' },
+    ...(d.ring ? { requireInteraction: true, vibrate: [500, 150, 500, 150, 500, 150, 500] } : { vibrate: [200, 100, 200] }),
+  };
+  event.waitUntil(self.registration.showNotification(title, opts));
+});
+
+// اللمس على الإشعار يفتح الصفحة نفسها أو يرجع لها
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url;
+  const raw = event.notification.data?.url;
+  const url = raw ? new URL(raw, self.location.origin).href : null;
   event.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const same = list.find((c) => url && c.url === url) ?? list[0];
+    const same = list.find((c) => url && c.url === url) ?? (url ? null : list[0]);
     if (same) return same.focus();
     if (url) return self.clients.openWindow(url);
     return undefined;

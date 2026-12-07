@@ -13,7 +13,9 @@ import { createBranches } from './branches.js';
 import { createSubscriptions } from './subscriptions.js';
 import { createLeads } from './leads.js';
 import { createQrLinks } from './qr-links.js';
+import { createPush } from './push.js';
 import { can } from '../../shared/perms.js';
+import { PLUS_LIMITS, TRIAL_LIMITS } from '../../shared/plans.js';
 
 const DEVICE_DAYS = 90;
 const MAX_FAILS = 5;
@@ -47,7 +49,14 @@ async function matchPassword(pass, hash) {
   return false;
 }
 
-export function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, advisorModel = null, admins = [], support = null, approval = false, freeTier = true, adminReset = null } = {}) {
+export function createPlatform({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, passwordIterations, readInvoice = null, readMenu = null, advisorModel = null, webpush = null, admins = [], support = null, approval = false, freeTier = true, adminReset = null } = {}) {
+  const push = createPush({ db, now, log, webpush });
+  /** ما تشوفه خدمات المقهى (رسائل أبو الكوفي): الإرسال لاشتراكات هذا المقهى فقط */
+  const dueChecked = new Map(); // آخر فحص للرسائل المجدولة لكل مقهى
+  const pushFor = (tenantId) => ({
+    ready: push.ready,
+    sendMany: (subs, payloadFor, opts) => push.sendMany(subs.filter((x) => String(x._id).startsWith(`${tenantId}:`)), payloadFor, opts),
+  });
   const adminSet = new Set(admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
   const subs = createSubscriptions({ db, now, newId, admins: adminSet, enabled: approval, freeTier });
   const leads = createLeads({ db, now, audit: subs.audit });
@@ -68,7 +77,7 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       apps.delete(tenantId); apps.set(tenantId, entry); // الأحدث استخداماً في النهاية
       return entry;
     }
-    const app = createApp({ db: scopeDb(db, tenantId), now, newId, pepper, log: appLog(tenantId), readInvoice, readMenu, advisorModel });
+    const app = createApp({ db: scopeDb(db, tenantId), now, newId, pepper, log: appLog(tenantId), readInvoice, readMenu, advisorModel, push: pushFor(tenantId) });
     entry = { app, ready: app.start().catch((e) => log.error?.(e)) };
     apps.set(tenantId, entry);
     if (apps.size > MAX_CACHED_APPS) apps.delete(apps.keys().next().value);
@@ -289,6 +298,31 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (!card) throw new AppError(404, 'CARD_NOT_FOUND');
         return { status: 200, body: card };
       }
+      // إشعارات تلفون الزبون: المفتاح العام، والاشتراك من صفحة الطلب / البيجر / «بطاقتي»، والإيقاف
+      if (key === 'GET /api/push/key') return { status: 200, body: { key: push.ready() ? (await push.keys()).publicKey : null } };
+      if (key === 'POST /api/push/unsubscribe') return { status: 200, body: await push.unsubscribe(req.body?.endpoint) };
+      if (key === 'POST /api/push/subscribe') {
+        checkIp(ip);
+        const b = req.body ?? {};
+        const t = typeof b.t === 'string' && push.TOKEN_RE.test(b.t) ? b.t : null;
+        if (!t) throw new AppError(404, 'NOT_FOUND');
+        let where = null;
+        if (b.kind === 'card') {
+          const link = await db.collection('card_links').findOne({ _id: t });
+          if (link) where = { tenantId: link.tenantId, customerId: link.customerId, openUrl: `/#/c/${t}` };
+        } else if (b.kind === 'pager') {
+          const link = await db.collection('pager_links').findOne({ _id: t });
+          const r = link && now() - new Date(link.createdAt) <= PAGER_TTL_MS ? await db.collection('receipts').findOne({ tenantId: link.tenantId, _id: link.receiptId }, { projection: { customerId: 1 } }) : null;
+          if (r) where = { tenantId: link.tenantId, receiptId: r._id, customerId: r.customerId ?? null, openUrl: `/#/p/${t}` };
+        } else if (b.kind === 'qr') {
+          const link = await qrLinks.resolve(t, ip, { requireNetwork: false });
+          const g = typeof b.g === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.g) ? b.g : null;
+          const c = g ? await db.collection('customers').findOne({ tenantId: link.tenantId, guestKey: g }, { projection: { _id: 1 } }) : null;
+          where = { tenantId: link.tenantId, guestKey: g, customerId: c?._id ?? null, openUrl: `/#/q/${t}` };
+        }
+        if (!where || await isDisabled(where.tenantId)) throw new AppError(404, 'NOT_FOUND');
+        return { status: 200, body: await push.subscribe(where, b.subscription) };
+      }
       if (key === 'GET /api/pager') {
         const link = typeof req.query?.t === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(req.query.t) ? await db.collection('pager_links').findOne({ _id: req.query.t }) : null;
         if (!link || now() - new Date(link.createdAt) > PAGER_TTL_MS) throw new AppError(404, 'PAGER_EXPIRED');
@@ -351,7 +385,9 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       // صفحة الاشتراك: تعمل دائماً على الجهاز المرتبط (كلمة مرور الحساب أُدخلت عند ربطه)
       if (key === 'GET /api/subscription') return { status: 200, body: await subs.clientInfo(device) };
       if (key === 'POST /api/subscription/request') return { status: 200, body: await subs.submitRequest(device, req.body, await shopInfo(device.tenantId)) };
-      const plan = key === 'POST /api/account/password' ? 'full' : (await subs.gate(device, req))?.plan ?? 'full';
+      const gateSt = key === 'POST /api/account/password' ? null : await subs.gate(device, req);
+      const plan = gateSt?.plan ?? 'plus';
+      const trial = !!gateSt?.auto; // التجربة التلقائية = بلس بحدود صغيرة (TRIAL_LIMITS)
 
       if (key === 'POST /api/account/password') {
         const actor = await app.ctx.services.auth.resolve(req.token);
@@ -418,13 +454,28 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         return { status: 200, body: await qrLinks.list(device.tenantId, tables) };
       }
       if (req.path === '/api/setup') return { status: 404, body: { error: 'NOT_FOUND' } };
-      // المستشار الذكي: إضافة على حساب المالك يفعّلها المزوّد (الفروع تتبع الحساب)
+      // المستشار الذكي: ضمن «بلس» (2026-12-07). الإضافة القديمة على «الكاملة» تبقى شغّالة لحد ما تخلص مدتها (الفروع تتبع الحساب)
       if (req.path === '/api/advisor' || req.path.startsWith('/api/advisor/')) {
         const cfg = req.method === 'GET' ? await subs.config() : null;
-        const advisor = { ...(await advisorAddon(device.accountId)), ...(cfg ? { price: cfg.plans?.advisor ?? null, whatsapp: cfg.whatsapp || support || null } : {}) };
-        return await app.handle({ ...req, plan, addons: { advisor } });
+        const legacy = plan === 'full' ? await advisorAddon(device.accountId) : { enabled: false };
+        const viaPlan = plan === 'plus' ? { enabled: true, until: gateSt?.until ?? null, limit: trial ? TRIAL_LIMITS.advisor : PLUS_LIMITS.advisor, trial } : null;
+        const advisor = { ...(viaPlan ?? legacy), ...(cfg ? { price: cfg.plans?.plusMonth ?? null, whatsapp: cfg.whatsapp || support || null } : {}) };
+        return await app.handle({ ...req, plan, trial, addons: { advisor } });
       }
-      return await app.handle({ ...req, plan });
+      // رسائل أبو الكوفي المجدولة: تُرسل مع أول طلب من أجهزة المقهى بعد موعدها (مرة بالدقيقة على الأكثر لكل مقهى)
+      if (plan === 'plus' && push.ready() && now().getTime() - (dueChecked.get(device.tenantId) ?? 0) > 60_000) {
+        dueChecked.set(device.tenantId, now().getTime());
+        app.ctx.plan = plan; app.ctx.trial = trial;
+        await app.ctx.services.messages.dispatchDue().catch((e) => log.warn?.('messages dispatch failed', e?.message));
+      }
+      const out = await app.handle({ ...req, plan, trial });
+      // البيجر: «جاهز» من شاشة التحضير → إشعار لتلفونات اشتركت من بيجر هذا الإيصال (يرن والصفحة مسكّرة)
+      const advM = req.method === 'POST' && /^\/api\/kds\/([A-Za-z0-9_-]{1,64})\/advance$/.exec(req.path);
+      if (advM && out.status === 200 && out.body?.advanced && out.body.status === 'ready' && push.ready()) {
+        const r = await db.collection('receipts').findOne({ tenantId: device.tenantId, _id: advM[1] }, { projection: { number: 1 } });
+        if (r) await push.pagerReady(device.tenantId, r, (await shopInfo(device.tenantId))?.name);
+      }
+      return out;
     } catch (e) {
       if (e instanceof AppError) return { status: e.status, body: { error: e.code, detail: e.detail } };
       log.error?.(e);

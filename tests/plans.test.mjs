@@ -39,7 +39,8 @@ test('أول 30 يوماً كاملة ثم الأساسي: البيع يعمل �
   const su = await ok('a', 'POST', '/api/account/signup', { ...SHOP, seed: false });
   assert.equal(su.shop.subscription.status, 'trial', 'بلا انتظار موافقة: تجربة كاملة فوراً');
   assert.equal(su.shop.subscription.daysLeft, 30);
-  assert.equal(su.shop.subscription.plan, 'full');
+  assert.equal(su.shop.subscription.plan, 'plus', 'التجربة = بلس بحدود صغيرة');
+  assert.equal(su.shop.subscription.auto, true);
   await ok('a', 'GET', '/api/admin/inventory');
   await ok('a', 'GET', '/api/hr/overview', null, { month: '2026-12' });
 

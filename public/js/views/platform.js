@@ -5,6 +5,7 @@ import { get, post, put } from '../api.js';
 import { icon } from '../icons.js';
 import { busy, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
+import { DEFAULT_PRICES } from '../../../shared/plans.js';
 
 const TZ = 180;
 const P = () => state.platform ?? (state.platform = { me: undefined, list: null, search: '', tab: 'overview', filter: 'all' });
@@ -22,7 +23,8 @@ const subPill = (s) => {
   if (!s) return '';
   if (s.unlimited) return '<span class="pill">حساب المزوّد</span>';
   const [label, cls] = s.auto ? ['تجربة أول 30 يوم', 'olive'] : SUB[s.status] ?? [s.status, ''];
-  return `<span class="pill ${cls}">${label}</span>${s.until ? `<div class="muted small">${s.status === 'expired' ? 'انتهى' : 'حتى'} ${day(s.until)}${s.daysLeft && s.daysLeft <= 7 ? ` · باقي ${s.daysLeft} يوم` : ''}</div>` : ''}`;
+  const tierTag = !s.auto && ['active', 'trial'].includes(s.status) ? ` <span class="pill ${s.tier === 'plus' ? 'ok' : ''}">${s.tier === 'plus' ? 'بلس' : 'الكاملة'}</span>` : '';
+  return `<span class="pill ${cls}">${label}</span>${tierTag}${s.until ? `<div class="muted small">${s.status === 'expired' ? 'انتهى' : 'حتى'} ${day(s.until)}${s.daysLeft && s.daysLeft <= 7 ? ` · باقي ${s.daysLeft} يوم` : ''}</div>` : ''}`;
 };
 const ACTIONS = {
   'request.approve': 'موافقة على طلب', 'request.reject': 'رفض طلب', 'subscription.extend': 'تفعيل/تمديد', 'subscription.stop': 'إيقاف الاشتراك', 'addon.advisor_on': 'تفعيل المستشار الذكي', 'addon.advisor_off': 'إيقاف المستشار الذكي',
@@ -49,7 +51,7 @@ function requestCard(r) {
   return `<div class="card pad stack" style="gap:8px">
     <div class="row wrap"><b style="font-size:1.05rem">${esc(r.shopName ?? '')}</b><span class="muted small">${esc(r.ownerName ?? '')} · <span dir="ltr">${esc(r.email ?? '')}</span></span>
       <span class="spacer"></span><span class="muted small">${dateTime(r.createdAt, TZ)}</span></div>
-    <div class="row wrap small" style="gap:14px"><span class="pill ${r.method === 'cash' ? 'warn' : 'olive'}">${METHOD[r.method] ?? r.method}</span>${r.period ? `<span class="pill">${r.period === 'year' ? 'سنوي' : 'شهري'}</span>` : ''}
+    <div class="row wrap small" style="gap:14px"><span class="pill ${r.method === 'cash' ? 'warn' : 'olive'}">${METHOD[r.method] ?? r.method}</span><span class="pill ${r.tier === 'plus' ? 'ok' : ''}">${r.tier === 'plus' ? 'بلس' : 'الكاملة'}</span>${r.period ? `<span class="pill">${r.period === 'year' ? 'سنوي' : 'شهري'}</span>` : ''}
       ${r.phone ? `<a href="https://wa.me/${esc(r.phone.replace(/^0/, '964'))}" target="_blank" rel="noopener" dir="ltr">${esc(r.phone)}</a>` : ''}
       ${r.reference ? `<span>رقم الحوالة: <b dir="ltr">${esc(r.reference)}</b></span>` : ''}
       ${r.hasImage ? `<button class="btn sm" data-action="pf-req-image" data-id="${r.id}">${icon('camera', 'sm')} صورة الوصل</button>` : ''}</div>
@@ -222,15 +224,16 @@ function siteForm(p) {
 
 // قراءة السعر كما يكتبه المزوّد: أرقام عربية أو لاتينية، مع فواصل أو بدونها
 const priceNum = (v) => Number(String(v ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x06f0).replace(/\D/g, ''));
-function planHint(plans) {
-  const m = priceNum(plans?.month ?? 50000);
-  const y = priceNum(plans?.year ?? 600000);
+function planHint(plans, [mk, yk, name] = ['month', 'year', 'الكاملة']) {
+  const m = priceNum(plans?.[mk] ?? DEFAULT_PRICES[mk]);
+  const y = priceNum(plans?.[yk] ?? DEFAULT_PRICES[yk]);
   if (!m || !y) return '<span style="color:var(--bad)">اكتب السعرين بالدينار</span>';
   // قرار المالك 2026-12-06: بلا خصم — السنوي = 12 شهر، والموقع ما يعرض أي «توفير»
-  return `${m.toLocaleString('en-US')} د.ع شهرياً · ${y.toLocaleString('en-US')} د.ع سنوياً · ${y === m * 12
+  return `«${name}»: ${m.toLocaleString('en-US')} د.ع شهرياً · ${y.toLocaleString('en-US')} د.ع سنوياً · ${y === m * 12
     ? 'بلا خصم (السنوي = 12 شهر)'
     : `<span style="color:var(--warn)">السنوي لازم يكون ${(m * 12).toLocaleString('en-US')} حتى يكون بلا خصم</span>`}`;
 }
+const PLUS_KEYS = ['plusMonth', 'plusYear', 'بلس'];
 
 function configForm(p) {
   const c = p.cfgDraft ?? (p.cfgDraft = structuredClone(p.config ?? { price: '', details: '', methods: [], whatsapp: '' }));
@@ -241,7 +244,10 @@ function configForm(p) {
         ${field('السعر الشهري (د.ع)', `<input id="cf-pm" value="${c.plans?.month ?? 50000}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="month">`)}
         ${field('السعر السنوي (د.ع)', `<input id="cf-py" value="${c.plans?.year ?? 600000}" inputmode="numeric" dir="ltr" maxlength="10" data-input="pf-cfg-plan" data-k="year">`)}</div>
       <p class="small" style="margin:0" id="cf-plan-hint">${planHint(c.plans)}</p>
-      ${field('إضافة «المستشار الذكي» شهرياً (د.ع)', `<input id="cf-pa" value="${c.plans?.advisor ?? 30000}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="advisor">`, 'فوق الاشتراك، يظهر بالموقع وبصفحة المستشار. 0 = يخفي السعر')}
+      <div class="grid-2">
+        ${field('«بلس» شهرياً (د.ع)', `<input id="cf-ppm" value="${c.plans?.plusMonth ?? DEFAULT_PRICES.plusMonth}" inputmode="numeric" dir="ltr" maxlength="9" data-input="pf-cfg-plan" data-k="plusMonth">`)}
+        ${field('«بلس» سنوياً (د.ع)', `<input id="cf-ppy" value="${c.plans?.plusYear ?? DEFAULT_PRICES.plusYear}" inputmode="numeric" dir="ltr" maxlength="10" data-input="pf-cfg-plan" data-k="plusYear">`)}</div>
+      <p class="small" style="margin:0" id="cf-plus-hint">${planHint(c.plans, PLUS_KEYS)}</p>
       <p class="muted small" style="margin:0">نفس السعر يظهر في الموقع (قسم الأسعار) وفي صفحة الاشتراك داخل البرنامج.</p>
       ${field('التفاصيل', `<textarea id="cf-details" rows="5" maxlength="1200" data-input="pf-cfg" data-k="details">${esc(c.details ?? '')}</textarea>`, 'ما يشمله الاشتراك، والمدة، وأي شرط')}
       ${field('واتساب للتواصل (الموقع وصفحة الاشتراك)', `<input id="cf-wa" value="${esc(c.whatsapp ?? '')}" inputmode="tel" dir="ltr" maxlength="20" placeholder="9647…" data-input="pf-cfg" data-k="whatsapp">`)}
@@ -260,6 +266,9 @@ const durationFields = (preset = 1) => `<div class="grid-2">
     ${field('أشهر', `<select name="months" id="pf-months">${[0, 1, 2, 3, 6, 12].map((n) => `<option value="${n}" ${n === preset ? 'selected' : ''}>${n ? `${n} ${n === 1 ? 'شهر' : n === 2 ? 'شهران' : 'أشهر'}` : 'بلا أشهر'}</option>`).join('')}</select>`)}
     ${field('أيام إضافية', '<input name="days" id="pf-days" inputmode="numeric" value="0" maxlength="3">', 'مثلاً 14 للتجربة')}</div>`;
 
+/** اختيار الباقة عند التفعيل: الكاملة أو بلس (2026-12-07) */
+const tierSeg = (cur) => `<div class="field"><span class="label">الباقة</span><div class="seg">${[['full', 'الكاملة'], ['plus', 'بلس']].map(([k, t]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-action="pf-tier" data-k="${k}">${t}</button>`).join('')}</div></div>`;
+
 export const modals = {
   'pf-lead'(s) {
     const l = (P().leads?.leads ?? []).find((x) => x.id === s.modal.id);
@@ -276,6 +285,7 @@ export const modals = {
     const r = (P().requests ?? []).find((x) => x.id === s.modal.id);
     return modalFrame({ title: `تفعيل ${r?.shopName ?? ''}`, sub: `${METHOD[r?.method] ?? ''}${r?.period ? ` · ${r.period === 'year' ? 'سنوي' : 'شهري'}` : ''}${r?.reference ? ` · ${esc(r.reference)}` : ''}`, body: `<form class="stack" data-form="pf-approve-submit">
       <p class="small" style="margin:0">يبدأ من نهاية الاشتراك الحالي إن لم ينتهِ، وإلا من اليوم.</p>
+      ${tierSeg(s.modal.tier ?? r?.tier ?? 'full')}
       ${durationFields(r?.period === 'year' ? 12 : 1)}
       <label class="check"><input type="checkbox" name="free" id="pf-free"> مجاني (تجريبي) بلا دفع</label>
       ${field('ملاحظة (اختياري)', '<input name="note" id="pf-note" maxlength="200" placeholder="مثلاً: وصل سليم">')}
@@ -290,6 +300,7 @@ export const modals = {
     const r = P().list?.rows.find((x) => x.id === s.modal.id);
     return modalFrame({ title: `تفعيل / تمديد ${r?.name ?? ''}`, sub: r?.subscription?.until ? `الاشتراك الحالي حتى ${day(r.subscription.until)}` : 'لا اشتراك بعد', body: `<form class="stack" data-form="pf-extend-submit">
       <div class="seg">${Object.entries(METHOD).map(([k, label]) => `<button type="button" class="${(s.modal.method ?? 'cash') === k ? 'on' : ''}" data-action="pf-extend-method" data-k="${k}">${label}</button>`).join('')}</div>
+      ${tierSeg(s.modal.tier ?? r?.subscription?.tier ?? 'full')}
       ${durationFields(s.modal.method === 'free' ? 0 : 1)}
       ${field('ملاحظة', '<input name="note" id="pf-enote" maxlength="200" placeholder="مثلاً: استلمت 25,000 نقداً">')}
       <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>${icon('check', 'sm')} تفعيل</button></form>` });
@@ -366,7 +377,8 @@ on({
   },
   'pf-approve': (el) => openModal({ type: 'pf-approve', id: el.dataset.id }),
   'pf-approve-submit': (_el, _e, d) => busy(async () => {
-    await post(`/api/platform/requests/${state.modal.id}/approve`, { ...duration(d), free: d.free === 'on', note: d.note || null });
+    const req = (P().requests ?? []).find((x) => x.id === state.modal.id);
+    await post(`/api/platform/requests/${state.modal.id}/approve`, { ...duration(d), free: d.free === 'on', note: d.note || null, tier: state.modal.tier ?? req?.tier ?? 'full' });
     state.modal = null;
     toast('فُعّل الاشتراك', 'ok');
     await enterPlatform();
@@ -385,8 +397,10 @@ on({
   }),
   'pf-extend': (el) => openModal({ type: 'pf-extend', id: el.dataset.id, method: 'cash' }),
   'pf-extend-method': (el) => { state.modal.method = el.dataset.k; render(); },
+  'pf-tier': (el) => { state.modal.tier = el.dataset.k === 'plus' ? 'plus' : 'full'; render(); },
   'pf-extend-submit': (_el, _e, d) => busy(async () => {
-    const r = await post(`/api/platform/shops/${state.modal.id}/subscription`, { ...duration(d), method: state.modal.method ?? 'cash', note: d.note || null });
+    const row = P().list?.rows.find((x) => x.id === state.modal.id);
+    const r = await post(`/api/platform/shops/${state.modal.id}/subscription`, { ...duration(d), method: state.modal.method ?? 'cash', note: d.note || null, tier: state.modal.tier ?? row?.subscription?.tier ?? 'full' });
     state.modal = null;
     toast(`فُعّل حتى ${day(r.until)}`, 'ok');
     await enterPlatform();
@@ -493,6 +507,8 @@ on({
     c.plans = { ...(c.plans ?? {}), [el.dataset.k]: el.value };
     const h = document.getElementById('cf-plan-hint');
     if (h) h.innerHTML = planHint(c.plans);
+    const hp = document.getElementById('cf-plus-hint');
+    if (hp) hp.innerHTML = planHint(c.plans, PLUS_KEYS);
   },
   'pf-cfg-m': (el) => { P().cfgDraft.methods[Number(el.dataset.i)][el.dataset.k] = el.value; },
   'pf-cfg-add': () => { P().cfgDraft.methods.push({ label: '', value: '', holder: '' }); render(); },
@@ -501,9 +517,10 @@ on({
     const c = P().cfgDraft;
     const methods = c.methods.filter((m) => m.label.trim() || m.value.trim());
     if (methods.some((m) => !m.label.trim() || !m.value.trim())) throw new Error('أكمل اسم الطريقة ورقمها، أو احذف السطر');
-    const plans = { month: priceNum(c.plans?.month ?? 50000), year: priceNum(c.plans?.year ?? 600000), advisor: priceNum(c.plans?.advisor ?? 30000) };
-    if (plans.month < 1000 || plans.year < 1000) throw new Error('اكتب السعر الشهري والسنوي بالدينار (1,000 على الأقل)');
-    if (plans.month > 100_000_000 || plans.year > 1_000_000_000) throw new Error('السعر كبير جداً: الشهري حتى 100 مليون، والسنوي حتى مليار دينار');
+    const pick = (k) => priceNum(c.plans?.[k] ?? DEFAULT_PRICES[k]);
+    const plans = { month: pick('month'), year: pick('year'), plusMonth: pick('plusMonth'), plusYear: pick('plusYear') };
+    if ([plans.month, plans.year, plans.plusMonth, plans.plusYear].some((v) => v < 1000)) throw new Error('اكتب الأسعار الشهرية والسنوية بالدينار (1,000 على الأقل)');
+    if (plans.month > 100_000_000 || plans.plusMonth > 100_000_000 || plans.year > 1_000_000_000 || plans.plusYear > 1_000_000_000) throw new Error('السعر كبير جداً: الشهري حتى 100 مليون، والسنوي حتى مليار دينار');
     P().config = await put('/api/platform/config', { price: c.price, details: c.details, whatsapp: c.whatsapp || null, methods, plans });
     P().site = await get('/api/platform/site').catch(() => P().site);
     P().cfgDraft = null;
@@ -544,9 +561,10 @@ function advisorBox(r) {
     <button class="btn sm primary" type="submit">${icon('check', 'sm')} حفظ</button></form>`;
 }
 
-/** زر سريع بجدول العملاء: «شغّل المستشار» أو «المستشار ✓» (يفتح الإعدادات) */
+/** زر سريع بجدول العملاء: المستشار ضمن «بلس» (لا زر)، أو الإضافة القديمة على «الكاملة» */
 function advQuick(r) {
   const a = r.advisor ?? {};
+  if (a.viaPlan || r.subscription?.unlimited || r.subscription?.plan === 'basic') return '';
   if (a.enabled) return `<button class="btn sm" data-action="pf-more" data-id="${r.id}" title="${a.questions} سؤال هذا الشهر">${icon('spark', 'sm')} المستشار مفعّل</button>`;
   return `<button class="btn sm" data-action="pf-adv-quick" data-on="1" data-id="${r.id}">${icon('spark', 'sm')} شغّل المستشار</button>`;
 }
@@ -563,7 +581,8 @@ function advisorView(p) {
   const on = all.filter((r) => r.advisor?.enabled);
   const qs = all.reduce((a, r) => a + (r.advisor?.questions ?? 0), 0);
   const cost = Math.round(all.reduce((a, r) => a + (r.advisor?.costUsd ?? 0), 0) * 100) / 100;
-  const price = p.config?.plans?.advisor ?? PRICE.advisor;
+  const price = p.config?.plans?.plusMonth ?? DEFAULT_PRICES.plusMonth;
+  const plusN = all.filter((r) => r.advisor?.viaPlan).length;
   const F = [['all', 'الكل'], ['on', 'مفعّل'], ['off', 'غير مفعّل']];
   return `${l.totals.advisorReady ? '' : `<div class="card pad" style="border-inline-start:4px solid var(--warn)"><b>${icon('alert', 'sm')} المستشار يحتاج مفتاح Claude على الخادم</b>
       <p class="muted small" style="margin:4px 0 0">أضف ANTHROPIC_API_KEY بمتغيرات Vercel ثم أعد النشر. تقدر تشغّله للعملاء الآن، بس يظهر لهم «قريباً» حتى يُضاف المفتاح.</p></div>`}
@@ -571,21 +590,21 @@ function advisorView(p) {
       <div class="kpi lead"><span class="label">مقاهٍ مفعّل لها</span><b>${on.length}</b><span class="small">من ${all.length} مقهى</span></div>
       <div class="kpi"><span class="label">أسئلة هذا الشهر</span><b>${qs}</b></div>
       <div class="kpi"><span class="label">كلفة Claude التقريبية</span><b dir="ltr">$${cost}</b><span class="muted small">هذا الشهر</span></div>
-      <div class="kpi"><span class="label">الدخل المتوقع</span><b>${(on.length * price).toLocaleString('en-US')}</b><span class="muted small">د.ع شهرياً بسعر ${price.toLocaleString('en-US')}</span></div></div>
+      <div class="kpi"><span class="label">مقاهٍ على «بلس»</span><b>${plusN}</b><span class="muted small">بسعر ${price.toLocaleString('en-US')} د.ع شهرياً</span></div></div>
     <div class="row wrap"><div class="search-box" style="flex:1">${icon('search', 'sm')}<input type="search" id="pf-adv-search" placeholder="ابحث باسم المقهى أو البريد" value="${esc(p.search)}" data-input="platform-search" autocomplete="off"></div>
       <div class="seg">${F.map(([k, label]) => `<button class="${f === k ? 'on' : ''}" data-action="pf-adv-filter" data-k="${k}">${label}</button>`).join('')}</div></div>
-    <p class="muted small" style="margin:0">«شغّل» = شهر واحد من اليوم. للمدة والحد الشهري اضغط «إعدادات». يعمل فقط مع الاشتراك الكامل أو التجربة.</p>
+    <p class="muted small" style="margin:0">المستشار صار ضمن باقة «بلس» (والتجربة بـ10 أسئلة). «شغّل شهر» هنا = الإضافة القديمة على «الكاملة»، للمقاهي اللي اتفقت وياهم قبل بلس.</p>
     <div class="table-wrap"><table><thead><tr><th>المقهى</th><th>الاشتراك</th><th>المستشار</th><th class="num">أسئلة الشهر</th><th class="num">الكلفة</th><th></th></tr></thead><tbody>
       ${rows.length ? rows.map((r) => {
         const a = r.advisor ?? {};
         const basic = r.subscription?.plan === 'basic';
         return `<tr><td><b>${esc(r.name)}</b><div class="muted small" dir="ltr">${esc(r.email ?? '')}</div></td>
           <td>${subPill(r.subscription)}</td>
-          <td>${a.enabled ? `<span class="pill ok">${icon('spark', 'sm')} مفعّل${a.until ? ` حتى ${day(a.until)}` : ''}</span>` : '<span class="pill">غير مفعّل</span>'}${a.enabled && basic ? ' <span class="pill warn" title="المستشار يحتاج الاشتراك الكامل">النسخة المجانية</span>' : ''}</td>
+          <td>${a.viaPlan ? `<span class="pill ok">${icon('spark', 'sm')} ${a.trial ? 'بالتجربة' : 'ضمن بلس'}</span>` : a.addon ? `<span class="pill ok">${icon('spark', 'sm')} إضافة${a.until ? ` حتى ${day(a.until)}` : ''}</span>` : '<span class="pill">غير مفعّل</span>'}${a.addon && basic ? ' <span class="pill warn" title="المستشار يحتاج اشتراكاً مدفوعاً">النسخة المجانية</span>' : ''}</td>
           <td class="num">${a.questions ?? 0} / ${a.limit ?? 150}</td><td class="num" dir="ltr">$${a.costUsd ?? 0}</td>
           <td><div class="row wrap" style="justify-content:flex-end;gap:6px">
-            ${a.enabled ? `<button class="btn sm" data-action="pf-adv-quick" data-on="0" data-id="${r.id}">إيقاف</button>`
-              : `<button class="btn sm primary" data-action="pf-adv-quick" data-on="1" data-id="${r.id}">${icon('spark', 'sm')} شغّل شهر</button>`}
+            ${a.viaPlan ? '' : a.addon ? `<button class="btn sm" data-action="pf-adv-quick" data-on="0" data-id="${r.id}">إيقاف</button>`
+              : `<button class="btn sm" data-action="pf-adv-quick" data-on="1" data-id="${r.id}">${icon('spark', 'sm')} شغّل شهر</button>`}
             <button class="btn sm" data-action="pf-more" data-id="${r.id}">إعدادات</button></div></td></tr>`;
       }).join('') : '<tr><td colspan="6" class="muted">لا نتائج</td></tr>'}</tbody></table></div>`;
 }

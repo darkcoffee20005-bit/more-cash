@@ -71,15 +71,16 @@ export function createAdvisor(ctx, { reports, catalog }) {
   async function status(actor) {
     owner(actor);
     const a = addon();
-    const reason = ctx.plan === 'basic' ? 'plan' : !a.enabled ? 'addon' : !ctx.advisorModel ? 'unavailable' : null;
+    // plan = النسخة المجانية، plus = يحتاج باقة بلس (الكاملة بلا الإضافة القديمة)
+    const reason = ctx.plan === 'basic' ? 'plan' : !a.enabled ? 'plus' : !ctx.advisorModel ? 'unavailable' : null;
     const thread = (await M().find({}).sort({ at: -1 }).limit(40).toArray()).reverse().map((m) => ({ id: m._id, role: m.role, text: m.text, at: m.at }));
-    return { enabled: !reason, reason, until: a.until ?? null, price: a.price ?? null, whatsapp: a.whatsapp ?? null, usage: await usage(), notes: await notes(), thread };
+    return { enabled: !reason, reason, trial: !!a.trial, until: a.until ?? null, price: a.price ?? null, whatsapp: a.whatsapp ?? null, usage: await usage(), notes: await notes(), thread };
   }
 
   function ready() {
     const a = addon();
     if (ctx.plan === 'basic') throw new AppError(402, 'PLAN_UPGRADE', 'advisor');
-    if (!a.enabled) throw new AppError(402, 'ADDON_REQUIRED', 'advisor');
+    if (!a.enabled) throw new AppError(402, 'PLAN_UPGRADE', 'advisor');
     if (!ctx.advisorModel) throw new AppError(503, 'ADVISOR_UNAVAILABLE');
   }
 

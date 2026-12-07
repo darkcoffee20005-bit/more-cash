@@ -5,7 +5,7 @@ import { get } from '../api.js';
 import { icon } from '../icons.js';
 import { mark, shopLogo } from '../brand.js';
 import { on, render, state } from '../ui.js';
-import { alertReady, askNotify, audioReady, canNotify, keepAwake, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
+import { alertReady, askNotify, audioReady, canNotify, iosInstallHint, keepAwake, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
 import { loyaltyCard } from '../card.js';
 
 const P = () => state.pager ?? (state.pager = { token: null, data: undefined, error: null, ready: false, armed: false });
@@ -68,7 +68,7 @@ export function pagerView() {
   const waiting = d.status === 'new' || d.status === 'preparing';
   // التنبيه: إشعار الهاتف إن أمكن، وإلا «شغّل الصوت» (آيفون من المتصفح لا يسمح بالإشعارات)
   const arm = waiting ? (canNotify() && Notification.permission === 'default'
-    ? `<button class="pg-arm" data-action="pg-arm">${icon('bell', 'sm')} نبهني على التلفون لما يجهز</button>`
+    ? `<button class="pg-arm" data-action="pg-arm">${icon('bell', 'sm')} نبهني على التلفون لما يجهز</button>${iosInstallHint()}`
     : canNotify() && Notification.permission === 'granted' ? `<p class="pg-note">${icon('check', 'sm')} راح يوصلك إشعار لما يجهز</p>`
       : p.armed ? `<p class="pg-note">${icon('check', 'sm')} الرنة شغّالة · خلي الصفحة مفتوحة والشاشة تبقى مضاءة</p>`
         : `<button class="pg-arm" data-action="pg-sound">${icon('bell', 'sm')} شغّل الرنة لما يجهز</button>`) : '';
@@ -86,7 +86,7 @@ export function pagerView() {
 }
 
 on({
-  'pg-arm': () => askNotify(),
+  'pg-arm': () => askNotify({ kind: 'pager', t: P().token }),
   'pg-sound': () => { unlockAudio(); keepAwake(true); P().armed = true; render(); },
   'pg-ok': () => { P().ready = false; restoreTitle(); keepAwake(false); render(); },
 });

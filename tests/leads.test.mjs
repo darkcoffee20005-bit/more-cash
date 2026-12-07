@@ -57,7 +57,7 @@ test('المزوّد يتابع الطلبات ويحرر محتوى الموق�
   assert.equal(u.body.status, 'contacted');
   assert.equal((await call('a', 'POST', '/api/platform/leads/lead-1', { status: 'maybe' })).body.error, 'INVALID_CHOICE');
 
-  assert.deepEqual((await call('v', 'GET', '/api/site')).body, { whatsapp: '9647700000000', trusted: [], testimonials: [], plans: { month: 50000, year: 600000, advisor: 30000 } });
+  assert.deepEqual((await call('v', 'GET', '/api/site')).body, { whatsapp: '9647700000000', trusted: [], testimonials: [], plans: { month: 50000, year: 600000, plusMonth: 89000, plusYear: 1068000 } });
   await call('a', 'PUT', '/api/platform/site', { trusted: [{ name: 'كوفي النخلة', city: 'البصرة' }], testimonials: [{ name: 'سارة', shop: 'كوفي النخلة', quote: 'الدرج صار يطابق كل يوم.' }] });
   const site = (await call('v', 'GET', '/api/site')).body;
   assert.equal(site.trusted[0].name, 'كوفي النخلة');
@@ -68,15 +68,15 @@ test('الأسعار وواتساب موحّدة بين الموقع وصفحة 
   const { call } = await setup();
   await call('a', 'POST', '/api/account/signup', { shopName: 'مقهى المزوّد', ownerName: 'يوسف', email: 'boss@cafe.iq', password: 'qahwa-2026!', pin: '1357' });
   await call('a', 'POST', '/api/platform/login', { email: 'boss@cafe.iq', password: 'qahwa-2026!' });
-  const cfg = (await call('a', 'PUT', '/api/platform/config', { price: '', details: 'كل شي مشمول', methods: [], whatsapp: '9647711111111', plans: { month: 60000, year: 600000, advisor: 40000 } })).body;
-  assert.deepEqual(cfg.plans, { month: 60000, year: 600000, advisor: 40000 });
+  const cfg = (await call('a', 'PUT', '/api/platform/config', { price: '', details: 'كل شي مشمول', methods: [], whatsapp: '9647711111111', plans: { month: 60000, year: 720000, plusMonth: 95000, plusYear: 1140000 } })).body;
+  assert.deepEqual(cfg.plans, { month: 60000, year: 720000, plusMonth: 95000, plusYear: 1140000 });
   const site = (await call('v', 'GET', '/api/site')).body;
-  assert.deepEqual(site.plans, { month: 60000, year: 600000, advisor: 40000 }, 'الموقع يقرأ سعر لوحة المزوّد');
+  assert.deepEqual(site.plans, { month: 60000, year: 720000, plusMonth: 95000, plusYear: 1140000 }, 'الموقع يقرأ سعر لوحة المزوّد');
   assert.equal(site.whatsapp, '9647711111111', 'واتساب اللوحة يتقدّم على متغير البيئة');
   assert.equal((await call('v', 'GET', '/api/support')).body.whatsapp, '9647711111111');
-  assert.equal((await call('a', 'PUT', '/api/platform/config', { methods: [], plans: { month: 5, year: 600000 } })).body.error, 'INVALID_NUMBER');
+  assert.equal((await call('a', 'PUT', '/api/platform/config', { methods: [], plans: { month: 5, year: 600000, plusMonth: 89000, plusYear: 1068000 } })).body.error, 'INVALID_NUMBER');
   // حفظ بلا أسعار يبقي الأسعار السابقة
-  assert.deepEqual((await call('a', 'PUT', '/api/platform/config', { methods: [], details: 'x' })).body.plans, { month: 60000, year: 600000, advisor: 40000 });
+  assert.deepEqual((await call('a', 'PUT', '/api/platform/config', { methods: [], details: 'x' })).body.plans, { month: 60000, year: 720000, plusMonth: 95000, plusYear: 1140000 });
 
   // عميل جديد من الموقع يشترك: نربط طلبه بمقهاه
   await call('v', 'POST', '/api/leads', { ...LEAD, clientId: 'lead-9' });

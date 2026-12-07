@@ -6,15 +6,16 @@
 import { AppError, bad, id as checkId, int, str } from './core.js';
 import { TRIAL_DAYS, basicGate } from './plans.js';
 
-export const DEFAULT_ADVISOR_PRICE = 30_000; // المستشار الذكي شهرياً فوق الاشتراك (يغيّره المزوّد)
+export const DEFAULT_ADVISOR_PRICE = 30_000; // قديم: المستشار كان إضافة فوق الكاملة؛ صار ضمن «بلس» (2026-12-07)
 
 const MAX_IMAGE = 600_000; // base64 لوصل التحويل (يصغّره المتصفح قبل الرفع)
+import { DEFAULT_PRICES } from '../../shared/plans.js';
 const DEFAULT_CONFIG = {
   price: '',
   details: 'اشتراك شهري في مور كاش: البيع، المخزون، الموظفون والرواتب، والتقارير، مع الدعم.',
   methods: [],
   whatsapp: null,
-  plans: { month: 50_000, year: 600_000, advisor: DEFAULT_ADVISOR_PRICE }, // الأسعار الموحّدة: الموقع التعريفي وصفحة الاشتراك (دينار)
+  plans: { ...DEFAULT_PRICES }, // الأسعار الموحّدة: الموقع التعريفي وصفحة الاشتراك (دينار)
 };
 
 /** إضافة أشهر تقويمية (31 كانون الثاني + شهر = آخر شباط) */
@@ -35,22 +36,24 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
 
   /**
    * حالة اشتراك الحساب: active | trial | basic (النسخة المجانية) | expired | pending (الأخيرتان بلا النسخة المجانية فقط).
-   * plan: full = كل الميزات، basic = النسخة الأساسية (plans.js)، none = مقفل.
+   * plan: plus = الكاملة + رسائل أبو الكوفي + المستشار، full = الكاملة، basic = النسخة الأساسية (plans.js)، none = مقفل.
+   * tier = الباقة المدفوعة المسجّلة (sub.tier، القديم بلا tier = full). التجربة التلقائية = plus بحدود (auto:true، TRIAL_LIMITS).
    * مع النسخة المجانية: الحساب بلا اشتراك قط = أول 30 يوماً من التسجيل بكل الميزات (auto)، وبعدها basic، وكذلك بعد انتهاء أي اشتراك.
    */
   function stateOf(acc) {
-    if (!enabled || !acc || admins.has(acc.email)) return { status: 'active', until: null, free: false, daysLeft: null, unlimited: true, plan: 'full' };
+    if (!enabled || !acc || admins.has(acc.email)) return { status: 'active', until: null, free: false, daysLeft: null, unlimited: true, plan: 'plus', tier: 'plus' };
     const s = acc.sub ?? {};
     const until = s.until ? new Date(s.until) : null;
     const t = now().getTime();
     const left = (d) => Math.ceil((d.getTime() - t) / 86400_000);
-    if (until && until.getTime() > t) return { status: s.free ? 'trial' : 'active', until, free: !!s.free, daysLeft: left(until), plan: 'full' };
+    const tier = s.tier === 'plus' ? 'plus' : 'full';
+    if (until && until.getTime() > t) return { status: s.free ? 'trial' : 'active', until, free: !!s.free, daysLeft: left(until), plan: tier, tier };
     if (freeTier) {
       if (!until && acc.createdAt) {
         const end = new Date(new Date(acc.createdAt).getTime() + TRIAL_DAYS * 86400_000);
-        if (end.getTime() > t) return { status: 'trial', auto: true, until: end, free: true, daysLeft: left(end), plan: 'full' };
+        if (end.getTime() > t) return { status: 'trial', auto: true, until: end, free: true, daysLeft: left(end), plan: 'plus', tier: 'plus' };
       }
-      return { status: 'basic', until, free: false, daysLeft: null, plan: 'basic' };
+      return { status: 'basic', until, free: false, daysLeft: null, plan: 'basic', tier };
     }
     if (!until) return { status: 'pending', until: null, free: false, daysLeft: null, plan: 'none' };
     return { status: 'expired', until, free: !!s.free, daysLeft: 0, plan: 'none' };
@@ -76,7 +79,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
    * النسخة المجانية: الأساسي = حدود plans.js. بدونها: بانتظار الموافقة = صفحة الاشتراك فقط، ومنتهٍ = قراءة ودخول الموظف.
    */
   async function gate(device, req) {
-    if (!enabled) return { plan: 'full' };
+    if (!enabled) return { plan: 'plus' };
     const st = await stateForAccount(device.accountId);
     if (isOpen(st)) return st;
     const key = `${req.method} ${req.path}`;
@@ -103,7 +106,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     return { ...DEFAULT_CONFIG, ...(c ?? {}), plans: { ...DEFAULT_CONFIG.plans, ...(c?.plans ?? {}) }, _id: undefined };
   }
 
-  const publicRequest = (r) => ({ id: r._id, method: r.method, period: r.period ?? null, reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
+  const publicRequest = (r) => ({ id: r._id, method: r.method, period: r.period ?? null, tier: r.tier ?? 'full', reference: r.reference ?? null, note: r.note ?? null, phone: r.phone ?? null, hasImage: !!r.image,
     status: r.status, createdAt: r.createdAt, decidedAt: r.decidedAt ?? null, decisionNote: r.decisionNote ?? null, months: r.months ?? null, days: r.days ?? null, free: !!r.free, manual: !!r.manual });
 
   // ---------------------------------------------------------------- جهة العميل
@@ -125,6 +128,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const reference = str(body.reference, { field: 'reference', max: 60, optional: true });
     const note = str(body.note, { field: 'note', max: 300, optional: true });
     const period = body.period === 'year' ? 'year' : 'month'; // الباقة التي اختارها العميل (المزوّد يقرر المدة عند الموافقة)
+    const tier = body.tier === 'plus' ? 'plus' : 'full'; // الكاملة أو بلس
     let image = null;
     let mediaType = null;
     if (body.image) {
@@ -135,7 +139,7 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     if (method === 'transfer' && !reference && !image) throw bad('REQUIRED', 'reference');
     const doc = {
       accountId: acc._id, tenantId: acc.tenantId, email: acc.email, ownerName: acc.name, shopName: shop?.name ?? null,
-      method, period, phone: phone.replace(/[\s-]/g, ''), reference, note, image, mediaType, status: 'pending', createdAt: now(),
+      method, period, tier, phone: phone.replace(/[\s-]/g, ''), reference, note, image, mediaType, status: 'pending', createdAt: now(),
     };
     // طلب معلّق واحد لكل حساب: الإرسال من جديد يحدّثه بدل تكرار الطلبات عند المزوّد
     const prev = await REQ().findOne({ accountId: acc._id, status: 'pending' });
@@ -150,14 +154,16 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
   }
 
   /** تفعيل أو تمديد اشتراك حساب: من نهاية الاشتراك الحالي إن لم ينتهِ، وإلا من اليوم */
-  async function extend(acc, { months = 0, days = 0, free = false }) {
+  async function extend(acc, { months = 0, days = 0, free = false, tier }) {
     const m = Number.isSafeInteger(months) ? months : 0;
     const d = Number.isSafeInteger(days) ? days : 0;
     if (m < 0 || m > 24 || d < 0 || d > 366 || (!m && !d)) throw bad('INVALID_RANGE', 'duration');
     const current = acc.sub?.until ? new Date(acc.sub.until) : null;
     const base = current && current > now() ? current : now();
     const until = new Date(addMonths(base, m).getTime() + d * 86400_000);
-    await db.collection('accounts').updateOne({ _id: acc._id }, { $set: { sub: { until, free: !!free, since: acc.sub?.since ?? now(), updatedAt: now() } } });
+    // الباقة: المطلوبة صراحةً، وإلا تبقى المسجّلة (تمديد مكافأة الدعوة لا يغيّرها)
+    const t = tier === 'plus' || tier === 'full' ? tier : acc.sub?.tier === 'plus' ? 'plus' : 'full';
+    await db.collection('accounts').updateOne({ _id: acc._id }, { $set: { sub: { until, free: !!free, tier: t, since: acc.sub?.since ?? now(), updatedAt: now() } } });
     forget(acc._id);
     return until;
   }
@@ -227,14 +233,15 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const acc = await db.collection('accounts').findOne({ _id: r.accountId });
     if (!acc) throw new AppError(404, 'NOT_FOUND');
     let until = null;
-    if (approve) until = await extend(acc, { months: body.months, days: body.days, free: body.free === true });
+    const tier = body.tier === 'plus' || body.tier === 'full' ? body.tier : r.tier === 'plus' ? 'plus' : 'full';
+    if (approve) until = await extend(acc, { months: body.months, days: body.days, free: body.free === true, tier });
     else if (!decisionNote) throw bad('REQUIRED', 'note');
     if (approve && body.free !== true) await rewardReferrer(admin, acc);
     await REQ().updateOne({ _id: r._id, status: 'pending' }, { $set: {
       status: approve ? 'approved' : 'rejected', decidedAt: now(), decidedBy: admin.email, decisionNote,
-      ...(approve ? { months: body.months ?? 0, days: body.days ?? 0, free: body.free === true, until } : {}),
+      ...(approve ? { months: body.months ?? 0, days: body.days ?? 0, free: body.free === true, until, tier } : {}),
     } });
-    await audit(admin, approve ? 'request.approve' : 'request.reject', { tenantId: r.tenantId, shopName: r.shopName, method: r.method, until, note: decisionNote });
+    await audit(admin, approve ? 'request.approve' : 'request.reject', { tenantId: r.tenantId, shopName: r.shopName, method: r.method, until, note: decisionNote, ...(approve ? { tier } : {}) });
     return { ok: true, until };
   }
 
@@ -250,13 +257,14 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
       return { ok: true, until: now() };
     }
     const method = ['cash', 'transfer', 'free'].includes(body.method) ? body.method : 'free';
-    const until = await extend(acc, { months: body.months, days: body.days, free: method === 'free' });
+    const tier = body.tier === 'plus' ? 'plus' : body.tier === 'full' ? 'full' : undefined;
+    const until = await extend(acc, { months: body.months, days: body.days, free: method === 'free', tier });
     if (method !== 'free') await rewardReferrer(admin, acc);
     const shop = await db.collection('tenants').findOne({ _id: acc.tenantId });
     await REQ().insertOne({ _id: newId(), accountId: acc._id, tenantId: acc.tenantId, email: acc.email, ownerName: acc.name, shopName: shop?.name ?? null,
       method, phone: null, reference: null, note, status: 'approved', manual: true, createdAt: now(), decidedAt: now(), decidedBy: admin.email,
-      months: body.months ?? 0, days: body.days ?? 0, free: method === 'free', until });
-    await audit(admin, 'subscription.extend', { tenantId: acc.tenantId, shopName: shop?.name ?? null, method, months: body.months ?? 0, days: body.days ?? 0, until, note });
+      months: body.months ?? 0, days: body.days ?? 0, free: method === 'free', until, tier: tier ?? (acc.sub?.tier === 'plus' ? 'plus' : 'full') });
+    await audit(admin, 'subscription.extend', { tenantId: acc.tenantId, shopName: shop?.name ?? null, method, months: body.months ?? 0, days: body.days ?? 0, until, note, tier: tier ?? null });
     return { ok: true, until };
   }
 
@@ -270,7 +278,8 @@ export function createSubscriptions({ db, now, newId, admins = new Set(), enable
     const plans = body.plans === undefined ? cur.plans : {
       month: int(body.plans?.month, { field: 'plans.month', min: 1000, max: 100_000_000 }),
       year: int(body.plans?.year, { field: 'plans.year', min: 1000, max: 1_000_000_000 }),
-      advisor: body.plans?.advisor === undefined || body.plans?.advisor === '' || body.plans?.advisor === null ? (cur.plans?.advisor ?? DEFAULT_ADVISOR_PRICE) : int(body.plans.advisor, { field: 'plans.advisor', min: 0, max: 100_000_000 }),
+      plusMonth: int(body.plans?.plusMonth ?? cur.plans.plusMonth, { field: 'plans.plusMonth', min: 1000, max: 100_000_000 }),
+      plusYear: int(body.plans?.plusYear ?? cur.plans.plusYear, { field: 'plans.plusYear', min: 1000, max: 1_000_000_000 }),
     };
     const c = { plans, price: str(body.price, { field: 'price', max: 80, optional: true }) ?? '', details: str(body.details, { field: 'details', max: 1200, optional: true }) ?? '', methods, whatsapp, updatedAt: now(), updatedBy: admin.email };
     await CONFIG().updateOne({ _id: 'main' }, { $set: c }, { upsert: true });

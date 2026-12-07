@@ -25,6 +25,13 @@ export async function ensureIndexes(db) {
     ix('pager_links', { tenantId: 1, receiptId: 1 }, { unique: true, name: 'uniq_receipt' }),
     ix('card_links', { tenantId: 1, customerId: 1 }, { unique: true, name: 'uniq_customer' }),
     ix('pager_links', { createdAt: 1 }, { expireAfterSeconds: 2 * 86400, name: 'ttl' }),
+    // إشعارات تلفون الزبون (push.js) ورسائل أبو الكوفي (messages.js)
+    ix('push_subs', { tenantId: 1, customerId: 1 }, { name: 'by_customer' }),
+    ix('push_subs', { tenantId: 1, guestKey: 1 }, { name: 'by_guest' }),
+    ix('push_subs', { tenantId: 1, receiptId: 1 }, { name: 'by_receipt' }),
+    ix('push_subs', { endpoint: 1 }, { name: 'by_endpoint' }),
+    ix('campaigns', { tenantId: 1, status: 1, sendAt: 1 }, { name: 'due' }),
+    ix('campaigns', { tenantId: 1, clientId: 1 }, { unique: true, name: 'uniq_client_id' }),
     // ---- بيانات كل مقهى
     ix('receipts', t({ number: 1 }), { unique: true, name: 'uniq_number' }),
     ix('receipts', t({ clientId: 1 }), { unique: true, name: 'uniq_client_id' }),

@@ -1,5 +1,5 @@
 // «المستشار الذكي» في الإدارة (للمالك): محادثة تحلل أرقام المقهى وتقترح خطة، مع ذاكرة دائمة وتصوير فاتورة.
-// إضافة مدفوعة يفعّلها المزوّد؛ بدونها تعرض الصفحة شرح الإضافة وسعرها وطلبها بواتساب.
+// ضمن باقة «بلس» (2026-12-07، والتجربة بحد صغير)؛ بدونها تعرض الصفحة شرحه وسعر بلس والترقية.
 import { esc, money } from '../../../shared/format.js';
 import { del, get, post, uid } from '../api.js';
 import { icon } from '../icons.js';
@@ -38,14 +38,14 @@ export function advisorHtml(text) {
 }
 
 const REASONS = {
-  plan: ['ضمن الاشتراك الكامل', 'المستشار يحتاج الاشتراك الكامل (المخزون والمصاريف والتقارير اللي يحللها) + الإضافة.'],
-  addon: ['إضافة مدفوعة', 'نفعّلها لحسابك بعد الاشتراك بالإضافة.'],
+  plan: ['ضمن باقة بلس', 'المستشار ضمن باقة «بلس»: كل ميزات الكاملة + رسائل أبو الكوفي + المستشار الذكي.'],
+  plus: ['ضمن باقة بلس', 'رقّي اشتراكك لـ«بلس» وينفتح المستشار ورسائل أبو الكوفي، وكل ميزات الكاملة باقية.'],
   unavailable: ['قريباً', 'الخدمة مو مفعّلة على الخادم بعد. تواصل ويا الدعم.'],
 };
 
 function offer(x) {
-  const [tag, why] = REASONS[x.reason] ?? REASONS.addon;
-  const wa = x.whatsapp ? `https://wa.me/${x.whatsapp}?text=${encodeURIComponent('هلو، أريد أفعّل «المستشار الذكي» لمقهاي بمور كاش')}` : null;
+  const [tag, why] = REASONS[x.reason] ?? REASONS.plus;
+  const wa = x.whatsapp ? `https://wa.me/${x.whatsapp}?text=${encodeURIComponent('هلو، أريد أرقّي اشتراكي لباقة «بلس» بمور كاش')}` : null;
   return `<div class="page-head"><h1>${icon('spark')} المستشار الذكي</h1><span class="pill olive">${tag}</span></div>
     <section class="card adv-offer">
       <h2>مستشار أعمال لمقهاك، يقرأ أرقامك الحقيقية ويحچي وياك</h2>
@@ -58,9 +58,9 @@ function offer(x) {
         <li>${icon('bean', 'sm')} <b>يتذكر:</b> أهدافك وقراراتك، فكل مرة يكمل من وين وقفتوا.</li>
         <li>${icon('shield', 'sm')} <b>آمن:</b> يقرأ بيانات مقهاك فقط، ما يغيّر شي بالبرنامج، وما يشوف هواتف الزبائن ولا رموز الدخول.</li>
       </ul>
-      ${x.price ? `<p class="adv-price"><b>${money(x.price)}</b> <span class="muted">شهرياً فوق الاشتراك</span></p>` : ''}
-      ${wa && x.reason !== 'unavailable' ? `<a class="btn primary lg" href="${wa}" target="_blank" rel="noopener">${icon('chat', 'sm')} اطلب التفعيل بواتساب</a>` : ''}
-      ${x.reason === 'plan' ? `<a class="btn" href="#/subscription">${icon('star', 'sm')} الاشتراك الكامل</a>` : ''}
+      ${x.price && x.reason !== 'unavailable' ? `<p class="adv-price"><b>${money(x.price)}</b> <span class="muted">شهرياً لباقة بلس كاملة</span></p>` : ''}
+      ${x.reason !== 'unavailable' ? `<button class="btn primary lg" data-action="sub-open" data-tier="plus">${icon('star', 'sm')} رقّي لـ«بلس»</button>` : ''}
+      ${wa && x.reason !== 'unavailable' ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">${icon('chat', 'sm')} اسأل بواتساب</a>` : ''}
     </section>`;
 }
 
@@ -73,7 +73,7 @@ export function advisorPage(s) {
   const thread = [...x.thread, ...(pending ? [{ id: 'p', role: 'user', text: pending }] : [])];
   const left = Math.max(0, x.usage.limit - x.usage.questions);
   const bubbles = thread.map((m) => `<div class="adv-msg ${m.role === 'user' ? 'me' : 'ai'}">${m.role === 'user' ? `<p>${esc(m.text)}</p>` : advisorHtml(m.text)}</div>`).join('');
-  return `<div class="page-head"><h1>${icon('spark')} المستشار الذكي</h1><span class="muted small">${left} سؤال باقي هذا الشهر من ${x.usage.limit}</span>
+  return `<div class="page-head"><h1>${icon('spark')} المستشار الذكي</h1><span class="muted small">${left} سؤال باقي ${x.trial ? 'بالتجربة' : 'هذا الشهر'} من ${x.usage.limit}</span>
       <span class="spacer"></span>
       <label class="btn"><input type="file" accept="image/*" capture="environment" hidden data-change="rcv-scan" id="adv-file">${icon('camera', 'sm')} صوّر فاتورة</label>
       ${x.thread.length ? `<button class="btn ghost sm" data-action="adv-clear">${icon('trash', 'sm')} محادثة جديدة</button>` : ''}</div>

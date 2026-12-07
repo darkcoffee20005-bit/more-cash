@@ -4,6 +4,7 @@
 // أثناء الانتظار نطلب إبقاء الشاشة مضاءة (Wake Lock) حتى لا ينام التلفون وتفوته الرنة.
 // إشعار النظام عبر عامل الخدمة (أندرويد يمنع new Notification من الصفحة)، واللمس يرجع للصفحة (sw.js notificationclick).
 import { esc } from '../../shared/format.js';
+import { get, post } from './api.js';
 import { icon } from './icons.js';
 import { render, toast } from './ui.js';
 
@@ -110,14 +111,75 @@ export function restoreTitle() {
   if (savedTitle !== null) { document.title = savedTitle; savedTitle = null; }
 }
 
-/** زر «نبهني على التلفون»: طلب الإذن من لمسة الزبون نفسها */
-export async function askNotify() {
+/**
+ * زر «نبهني على التلفون»: طلب الإذن من لمسة الزبون نفسها، ثم الاشتراك بإشعارات المقهى (Web Push، 2026-12-07)
+ * حتى يوصله «طلبك جاهز» وعروض المقهى والمتصفح مسكّر. where = { kind: 'qr'|'pager'|'card', t, g? }
+ */
+export async function askNotify(where = null, { okText = 'تمام، راح يوصلك إشعار لما يجهز' } = {}) {
   unlockAudio();
   try { await Notification.requestPermission(); } catch { /* رفض أو غير مدعوم */ }
   const ok = Notification.permission === 'granted';
-  toast(ok ? 'تمام، راح يوصلك إشعار لما يجهز' : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', ok ? 'ok' : 'bad');
+  if (ok && where) await subscribePush(where).catch(() => false);
+  toast(ok ? okText : 'ما انسمح بالإشعارات — خلي الصفحة مفتوحة وننبهك بصوت', ok ? 'ok' : 'bad');
   render();
 }
+
+// ---------------------------------------------------------------- Web Push: إشعار حقيقي والمتصفح مسكّر
+/** المتصفح يدعم الإشعارات من الخادم؟ (آيفون: بس بعد «أضف للشاشة الرئيسية») */
+export const pushSupported = () => canNotify() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window;
+/** آيفون/آيباد من Safari (مو من الشاشة الرئيسية): الإشعارات تحتاج «أضف للشاشة الرئيسية» */
+export const iosNeedsInstall = () => {
+  try {
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+  } catch { return false; }
+};
+const b64ToBytes = (s) => {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+};
+async function swReg() {
+  let reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) reg = await navigator.serviceWorker.register('/sw.js'); // صفحات الزبون: عامل الخدمة لازم للإشعارات حتى بلا تخزين
+  const wait = new Promise((r) => setTimeout(r, 5000, null));
+  return (await Promise.race([navigator.serviceWorker.ready, wait])) ?? reg;
+}
+const PUSH_KEY = (w) => `mc_push_${w.kind}_${w.t}`;
+export function pushOn(where) { try { return !!where && localStorage.getItem(PUSH_KEY(where)) === '1' && Notification.permission === 'granted'; } catch { return false; } }
+
+/** يشترك بإشعارات هذا المقهى (يُستدعى بعد إذن الإشعارات). يرجع true إن نجح */
+export async function subscribePush(where) {
+  if (!pushSupported() || Notification.permission !== 'granted') return false;
+  const { key } = await get('/api/push/key');
+  if (!key) return false;
+  const reg = await swReg();
+  const appKey = b64ToBytes(key);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    // مفتاح الخادم تغيّر؟ اشتراك جديد
+    const cur = sub.options?.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+    if (cur && (cur.length !== appKey.length || cur.some((b, i) => b !== appKey[i]))) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+  await post('/api/push/subscribe', { ...where, subscription: sub.toJSON() });
+  try { localStorage.setItem(PUSH_KEY(where), '1'); } catch { /* لا شيء */ }
+  return true;
+}
+
+/** «أوقف الإشعارات»: يمسح الاشتراك من كل المقاهي ومن المتصفح */
+export async function unsubscribePush(where) {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) { await post('/api/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+  } finally {
+    try { if (where) localStorage.removeItem(PUSH_KEY(where)); } catch { /* لا شيء */ }
+  }
+}
+
+/** سطر «آيفون: أضف للشاشة الرئيسية» حتى توصله الإشعارات والمتصفح مسكّر */
+export const iosInstallHint = () => (iosNeedsInstall()
+  ? `<p class="push-ios">${icon('alert', 'sm')} على الآيفون: اضغط زر المشاركة <b>⎋</b> ثم «إضافة إلى الشاشة الرئيسية»، وافتحها من هناك وفعّل الإشعارات — حتى توصلك والمتصفح مسكّر.</p>` : '');
 
 /** شاشة «طلبك جاهز»: ترن وتومض حتى يضغط الزبون «وصلني» */
 export function readyOverlay(number, sub, action) {

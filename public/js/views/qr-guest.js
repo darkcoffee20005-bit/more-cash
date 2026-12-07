@@ -211,7 +211,7 @@ export function guestView() {
     ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}${o.rev > 1 && o.status === 'pending' ? ' · معدّل' : ''}</span>
       ${editable(o) ? `<div class="qg-edit-row"><button data-action="qg-edit" data-id="${o.id}">${icon('edit', 'sm')} عدّل الطلب</button><button class="ghost" data-action="qg-cancel" data-id="${o.id}">${g.confirmCancel === o.id ? 'اضغط مرة ثانية للإلغاء' : 'إلغاء'}</button><span class="qg-left" data-until="${o.until}">${leftText(o.until)}</span></div>` : ''}</div></div>`; }).join('')}
-      ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button>`
+      ${waitingOrder(g) && canNotify() && Notification.permission === 'default' ? `<button class="qg-notify" data-action="qg-notify">${icon('alert', 'sm')} نبهني على التلفون لما يجهز</button><p class="push-small">وراح توصلك عروض المقهى؛ تقدر توقفها بأي وقت من إعدادات الإشعارات بتلفونك.</p>`
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
     ${g.ready ? readyOverlay(`Q${g.ready.number}`, g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه', 'qg-ready-ok') : ''}
     ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
@@ -406,7 +406,7 @@ on({
     } catch (e) { editFailed(e); }
     await loadStatus();
   }),
-  'qg-notify': () => askNotify(),
+  'qg-notify': () => askNotify({ kind: 'qr', t: G().token, g: guestId() }, { okText: 'تمام، راح يوصلك إشعار لما يجهز وبعروض المقهى' }),
   'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
   'qg-send': (_el, _e, d) => busy(async () => {
     unlockAudio();

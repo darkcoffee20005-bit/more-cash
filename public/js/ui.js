@@ -1,6 +1,6 @@
 // الحالة العامة، الرسم، تفويض الأحداث، الرسائل، والنوافذ.
 import { esc } from '../../shared/format.js';
-import { PAID } from '../../shared/plans.js';
+import { PAID, PLUS } from '../../shared/plans.js';
 import { icon } from './icons.js';
 
 export const state = {
@@ -142,6 +142,10 @@ const ERRORS = {
   RECIPE_SELF: 'لا يمكن أن يكون الصنف مكوّناً في وصفته نفسها.',
   RECIPE_NESTED: 'المكوّن لا يكون صنفاً له وصفة.',
   ADDON_REQUIRED: 'هذي إضافة مدفوعة («المستشار الذكي»). اطلب تفعيلها من الدعم.',
+  PUSH_UNAVAILABLE: 'إشعارات التلفون مو متاحة هسه. حاول بعدين.',
+  INVALID_SUBSCRIPTION: 'ما كدرنا نفعّل الإشعارات على هذا المتصفح.',
+  MESSAGES_LIMIT: 'خلصت رسائلك لهذي الفترة.',
+  MESSAGE_NOT_SCHEDULED: 'هذي الرسالة مو مجدولة (انرسلت أو انلغت).',
   ADVISOR_UNAVAILABLE: 'المستشار الذكي مو مفعّل على الخادم بعد.',
   ADVISOR_LIMIT: 'خلصت أسئلة المستشار لهذا الشهر. تتجدد أول الشهر، أو اطلب زيادة الحد من الدعم.',
   ADVISOR_BUSY: 'المستشار دا يجاوب سؤال ثاني لمقهاك. انتظر ثواني وارجع اسأل.',
@@ -255,7 +259,9 @@ const ERRORS = {
 
 export function errorText(e) {
   if (!e) return '';
+  if (e.code === 'PLAN_UPGRADE' && PLUS[e.detail]) return `«${PLUS[e.detail]}» ضمن باقة «بلس». رقّي اشتراكك لفتحها.`;
   if (e.code === 'PLAN_UPGRADE') return `«${PAID[e.detail] ?? 'هذه الميزة'}» ضمن الاشتراك الكامل. اشترك لفتحها.`;
+  if (e.code === 'MESSAGES_LIMIT') return `خلصت رسائلك (${e.detail ?? ''}) لهذي الفترة. الرسائل ترجع أول الشهر.`;
   if (e.code === 'PLAN_LIMIT_ITEMS') return `النسخة المجانية حتى ${e.detail ?? 30} صنفاً للبيع. اشترك لإضافة المزيد.`;
   if (e.code === 'PLAN_HISTORY') return `النسخة المجانية تعرض آخر ${e.detail ?? 30} يوماً. اشترك لعرض السجل كاملاً (بياناتك محفوظة).`;
   if (e.code === 'OUT_OF_STOCK' && e.detail) return `«${e.detail}» غير متوفر حالياً — نفد من المخزون.`;

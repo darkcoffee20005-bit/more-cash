@@ -15,6 +15,7 @@ import { itemArt } from '../item-art.js';
 import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { advisorPage, loadAdvisor } from './advisor.js';
+import { loadMessages, messagesPage } from './messages.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
 import { hidden, hideBtn, isBasic, lockTag, lockedView, locked } from '../plan.js';
@@ -24,6 +25,7 @@ const MAT_UNITS = ['غ', 'كغم', 'مل', 'لتر', 'قطعة', 'كوب', 'عل
 const SECTIONS = [
   ['dashboard', 'المتابعة', 'chart', 'admin.reports'],
   ['daily', 'تقرير اليوم', 'receipt', 'admin.reports'],
+  ['messages', 'رسائل الزبائن', 'bell', 'admin.catalog'],
   ['advisor', 'المستشار الذكي', 'spark', 'admin.settings'],
   ['reports', 'التقارير', 'list', 'admin.reports'],
   ['shifts', 'الورديات', 'clock', 'admin.reports'],
@@ -40,11 +42,11 @@ const SECTIONS = [
   ['branches', 'الفروع', 'layers', 'admin.settings'],
   ['audit', 'سجل العمليات', 'list', 'admin.settings'],
 ];
-// ترتيب الإدارة (طلب المالك 2026-12-06): 17 قسماً في 7 مجاميع بالقائمة (والمستشار الذكي 2026-12-06)، وأقسام المجموعة تبويبات أعلى الصفحة.
+// ترتيب الإدارة (طلب المالك 2026-12-06): 18 قسماً في 7 مجاميع بالقائمة؛ مجموعة «بلس» (2026-12-07) = رسائل الزبائن + المستشار الذكي، وأقسام المجموعة تبويبات أعلى الصفحة.
 // الروابط #/admin/<قسم> كما هي، فلا يتغير أي رابط قديم.
 const GROUPS = [
   ['overview', 'نظرة عامة', 'chart', ['dashboard', 'daily']],
-  ['advisor', 'المستشار الذكي', 'spark', ['advisor']],
+  ['plus', 'بلس', 'spark', ['messages', 'advisor']],
   ['numbers', 'الأرقام', 'list', ['reports', 'shifts', 'expenses']],
   ['menu', 'المنيو', 'cup', ['items', 'categories', 'modifiers', 'discounts', 'floor']],
   ['stock', 'المخزون', 'box', ['inventory']],
@@ -58,7 +60,7 @@ const groupOf = (k) => GROUPS.find(([, , , subs]) => subs.includes(k));
 const groupFirst = (subs) => subs.find((k) => allowed(k) && !locked(SECTION_FEATURE[k])) ?? subs.find(allowed);
 
 // أقسام ضمن الاشتراك الكامل (مقفلة في النسخة المجانية)
-const SECTION_FEATURE = { expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr' };
+const SECTION_FEATURE = { expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr', messages: 'messages' };
 const firstSection = () => SECTIONS.find(([k, , , p]) => can(p) && !locked(SECTION_FEATURE[k]))?.[0] ?? SECTIONS.find(([, , , p]) => can(p))?.[0];
 
 const tz = () => state.settings?.tzOffsetMin ?? 180;
@@ -280,6 +282,7 @@ function delta(now, before) {
 // ---------------------------------------------------------------- الصفحات
 const PAGES = {
   advisor: (s) => advisorPage(s),
+  messages: () => messagesPage(),
   floor(s, a) {
     const ed = a.floor;
     const head = `<div class="page-head"><h1>خريطة الطاولات</h1><span class="spacer"></span>
@@ -550,7 +553,8 @@ const PAGES = {
     const st = a.settings;
     if (!st) return '<p class="muted">جارٍ التحميل…</p>';
     const sub = s.shop?.subscription;
-    const SUBL = { active: 'مشترك', trial: sub?.auto ? 'التجربة الكاملة (أول 30 يوم)' : 'تجريبي مجاني', basic: 'النسخة المجانية', expired: 'منتهي', pending: 'بانتظار الموافقة' };
+    const tierName = sub?.tier === 'plus' ? '«بلس»' : '«الكاملة»';
+    const SUBL = { active: `مشترك بـ${tierName}`, trial: sub?.auto ? 'التجربة (أول 30 يوم): كل ميزات «بلس» بحدود صغيرة' : `تجريبي مجاني بـ${tierName}`, basic: 'النسخة المجانية', expired: 'منتهي', pending: 'بانتظار الموافقة' };
     const subCard = sub && !sub.unlimited && s.employee?.role === 'owner' ? `<section class="card pad row wrap" id="st-sub"><div style="flex:1;min-width:200px"><h2 style="margin:0">الاشتراك</h2>
         <p class="muted" style="margin:4px 0 0">${SUBL[sub.status] ?? sub.status}${sub.until && sub.status !== 'basic' ? ` · حتى ${localDate(sub.until, tz())}` : ''}${sub.daysLeft ? ` · باقي ${sub.daysLeft} يوم` : ''}</p></div>
         <button type="button" class="btn ${sub.status === 'active' ? '' : 'primary'}" data-action="sub-open">${sub.status === 'active' ? 'تفاصيل الاشتراك' : 'اشترك الآن'}</button></section>` : '';
@@ -1168,6 +1172,7 @@ async function loadSection(sub) {
     inventory: async () => { a.inventory = await get('/api/admin/inventory'); a.lowCount = a.inventory.lowCount; a.stockItems = null; },
     employees: async () => { a.employees = await get('/api/admin/employees'); },
     advisor: loadAdvisor,
+    messages: loadMessages,
     settings: async () => { [a.settings, a.account] = await Promise.all([get('/api/admin/settings'), loadAccount()]); },
   };
   await loaders[sub]?.();

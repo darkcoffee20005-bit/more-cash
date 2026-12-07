@@ -16,6 +16,7 @@ import { connectDb } from './db/connect.js';
 import { createPlatform } from './app/platform.js';
 import { createAdvisorModel } from './app/advisor-llm.js';
 import { createInvoiceReader, createMenuReader } from './app/invoice.js';
+import * as webpush from './app/webpush.js';
 import { createHttpServer } from './http.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,7 +43,7 @@ async function main() {
   const readInvoice = env.ANTHROPIC_API_KEY ? createInvoiceReader({ apiKey: env.ANTHROPIC_API_KEY }) : null;
   const readMenu = env.ANTHROPIC_API_KEY ? createMenuReader({ apiKey: env.ANTHROPIC_API_KEY }) : null;
   const advisorModel = env.ANTHROPIC_API_KEY ? createAdvisorModel({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ADVISOR_MODEL ? { model: env.ADVISOR_MODEL } : {}) }) : null;
-  const app = createPlatform({ db, newId: randomUUID, pepper: env.PIN_PEPPER || null, readInvoice, readMenu, advisorModel, admins: (env.PLATFORM_ADMINS ?? '').split(','), support: env.SUPPORT_WHATSAPP || null, adminReset: env.PLATFORM_RESET_PASSWORD || null,
+  const app = createPlatform({ db, newId: randomUUID, pepper: env.PIN_PEPPER || null, readInvoice, readMenu, advisorModel, webpush, admins: (env.PLATFORM_ADMINS ?? '').split(','), support: env.SUPPORT_WHATSAPP || null, adminReset: env.PLATFORM_RESET_PASSWORD || null,
     // كل حساب جديد ينتظر موافقتك: مفعّل افتراضياً مع MongoDB (الإنتاج)، ومعطّل للتطوير المحلي بالملف؛ REQUIRE_APPROVAL يفرض أحدهما
     approval: env.REQUIRE_APPROVAL ? env.REQUIRE_APPROVAL === 'true' : Boolean(env.MONGODB_URI) });
 

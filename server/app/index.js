@@ -15,9 +15,10 @@ import { createShifts } from './shifts.js';
 import { createQr } from './qr.js';
 import { createWallet } from './wallet.js';
 import { createAdvisor } from './advisor.js';
+import { createMessages } from './messages.js';
 
-export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null, advisorModel = null }) {
-  const ctx = { db, now, newId, pepper, log, readInvoice, readMenu, advisorModel };
+export function createApp({ db, now = () => new Date(), newId = () => crypto.randomUUID(), pepper = null, log = console, readInvoice = null, readMenu = null, advisorModel = null, push = null }) {
+  const ctx = { db, now, newId, pepper, log, readInvoice, readMenu, advisorModel, push };
   ctx.inventory = createInventory(ctx);
   ctx.shifts = createShifts(ctx);
   ctx.expenses = createExpenses(ctx);
@@ -31,7 +32,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   // يرث ctx حياً (ctx.plan يتغير مع كل طلب) ويضيف الكتالوج والمبيعات
   const qr = createQr({ ...ctx, catalog, sales, get plan() { return ctx.plan; } });
   const advisor = createAdvisor(ctx, { reports, catalog });
-  ctx.services = { auth, settings, catalog, sales, reports, qr, advisor };
+  const messages = createMessages(ctx);
+  ctx.services = { auth, settings, catalog, sales, reports, qr, advisor, messages };
   // النسخة الأساسية: شاشة البيع لا تعرض النقاط ولا طلبات الطاولات
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
 
@@ -82,6 +84,10 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['DELETE', '/api/pos/qr-blocks/:id', (actor, req, p) => qr.unblock(actor, p.id)],
     ['POST', '/api/kds/:id/advance', (actor, req, p) => sales.kdsAdvance(actor, p.id, req.body)],
     ['POST', '/api/kds/:id/urgent', (actor, req, p) => sales.kdsUrgent(actor, p.id, req.body)],
+    // رسائل أبو الكوفي (بلس): إشعارات لتلفونات الزبائن
+    ['GET', '/api/admin/messages', (actor) => messages.overview(actor)],
+    ['POST', '/api/admin/messages', (actor, req) => messages.create(actor, req.body)],
+    ['POST', '/api/admin/messages/:id/cancel', (actor, req, p) => messages.cancel(actor, p.id)],
 
     ['GET', '/api/tickets', (actor) => sales.listTickets(actor)],
     ['POST', '/api/tickets', (actor, req) => sales.saveTicket(actor, req.body)],
@@ -196,7 +202,8 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
    */
   async function handle(req) {
     // خطة المقهى (من طبقة المنصة): full أو basic — نفس القيمة لكل طلبات هذا المقهى
-    ctx.plan = req.plan ?? 'full';
+    ctx.plan = req.plan ?? 'plus';
+    ctx.trial = !!req.trial; // التجربة التلقائية: بلس بحدود صغيرة
     ctx.addons = req.addons ?? {};
     const route = routes.find((r) => r.method === req.method && r.re.test(req.path));
     if (!route) return { status: 404, body: { error: 'NOT_FOUND' } };
