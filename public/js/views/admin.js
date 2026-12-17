@@ -615,13 +615,13 @@ const EXPENSE_NAMES = { ...EXPENSE_CATS, advances: 'سحوبات من الروا
 const AUDIT_LABELS = {
   'receipt.refund': 'استرجاع', 'receipt.cancel': 'إلغاء طلب', 'inventory.receive_fix': 'تصحيح استلام', 'inventory.threshold': 'تعديل حد التنبيه', 'inventory.shortfall': 'بيع بنقص مخزون',
   'hr.bonus': 'حافز', 'hr.fine': 'غرامة', 'hr.adjustment_delete': 'حذف حافز/غرامة', 'hr.attendance_fix': 'تصحيح حضور', 'hr.leave_approved': 'موافقة إجازة', 'hr.leave_rejected': 'رفض إجازة', 'hr.award': 'موظف الشهر', 'hr.policy': 'إعدادات الموارد البشرية', 'hr.profile': 'ملف موظف', 'hr.advance': 'سحب من الراتب', 'hr.advance_cancel': 'إلغاء سحب من الراتب', 'hr.payroll_pay': 'صرف راتب', 'hr.payroll_cancel': 'إلغاء صرف راتب', 'discount.restricted': 'خصم مقيد على بيع', 'discount.update': 'تعديل خصم', 'coupon.create': 'كوبون جديد', 'coupon.update': 'تعديل كوبون', 'wallet.topup': 'شحن محفظة زبون', 'discounts.archive': 'أرشفة خصم',
-  'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون', 'inventory.delete': 'حذف مادة نهائياً',
+  'inventory.receive': 'استلام مخزون', 'inventory.loss': 'هدر/تالف', 'inventory.count': 'جرد', 'inventory.adjust': 'تعديل مخزون', 'inventory.reconcile': 'مطابقة المخزون', 'inventory.delete': 'حذف مادة نهائياً', 'inventory.cost': 'تغيير كلفة يدوي',
   'item.create': 'صنف جديد', 'item.update': 'تعديل صنف/سعر', 'items.archive': 'أرشفة صنف', 'categories.archive': 'أرشفة تصنيف', 'modifiers.archive': 'أرشفة إضافة',
   'shift.open': 'فتح وردية', 'shift.close': 'إغلاق وردية', 'shift.pay_in': 'إدخال نقد للدرج', 'shift.pay_out': 'سحب نقد من الدرج',
   'ticket.delete': 'حذف تذكرة محفوظة', 'ticket.move': 'نقل طاولة', 'employee.create': 'موظف جديد', 'employee.update': 'تعديل موظف', 'settings.update': 'تعديل الإعدادات',
   'expense.create': 'مصروف', 'expense.delete': 'حذف مصروف',
 };
-const AUDIT_WARN = new Set(['inventory.delete', 'receipt.refund', 'receipt.cancel', 'inventory.receive_fix', 'hr.adjustment_delete', 'hr.attendance_fix', 'discount.restricted', 'inventory.loss', 'inventory.adjust', 'shift.pay_out', 'ticket.delete', 'item.update', 'expense.delete']);
+const AUDIT_WARN = new Set(['inventory.delete', 'inventory.cost', 'receipt.refund', 'receipt.cancel', 'inventory.receive_fix', 'hr.adjustment_delete', 'hr.attendance_fix', 'discount.restricted', 'inventory.loss', 'inventory.adjust', 'shift.pay_out', 'ticket.delete', 'item.update', 'expense.delete']);
 
 function auditDetails(x) {
   const d = x.data ?? {};
@@ -636,6 +636,7 @@ function auditDetails(x) {
   if (d.name) parts.push(esc(d.name));
   for (const c of d.priceChanges ?? []) parts.push(`${esc(c.variant || 'السعر')}: ${money(c.from)} ← ${money(c.to)}`);
   if (d.removedSizes) parts.push(`حُذف ${d.removedSizes} حجم`);
+  for (const c of d.costChanges ?? []) parts.push(`${esc(c.variant || 'الكلفة')}: ${formatMilli(c.from)} ← ${formatMilli(c.to)} د.ع للوحدة`);
   if (Number.isSafeInteger(d.delta)) parts.push(`الكمية ${d.delta > 0 ? '+' : ''}${d.delta.toLocaleString('en-US')}`);
   if (Number.isSafeInteger(d.amount)) parts.push(money(d.amount));
   if (Number.isSafeInteger(d.difference)) parts.push(`الفرق ${money(d.difference, { sign: true })}`);
@@ -1362,7 +1363,7 @@ on({
   },
   'item-edit': (el) => {
     const i = A().items.find((x) => x.id === el.dataset.id);
-    openModal({ type: 'item-form', item: { ...structuredClone(i), variants: i.variants.map((v) => ({ ...v, price: String(v.price), cost: formatMilli(v.costMilli), lowStock: String(v.lowStock ?? ''), sku: v.sku ?? '', recipe: v.recipe ?? [] })) } });
+    openModal({ type: 'item-form', item: { ...structuredClone(i), variants: i.variants.map((v) => ({ ...v, price: String(v.price), cost: formatMilli(v.costMilli), costOrig: formatMilli(v.costMilli), lowStock: String(v.lowStock ?? ''), sku: v.sku ?? '', recipe: v.recipe ?? [] })) } });
   },
   'item-kind': (el) => { const it = state.modal.item; it.forSale = el.dataset.v === 'sale'; it.unit = it.forSale ? null : it.unit || 'غ'; it.variants = it.variants.slice(0, it.forSale ? 8 : 1); render(); },
   'it-field': (el) => { state.modal.item[el.dataset.k] = el.value; if (el.tagName === 'SELECT') render(); },
@@ -1422,7 +1423,8 @@ on({
       id: it.id, name: it.name, categoryId: it.forSale ? it.categoryId || null : null, color: it.color, emoji: it.forSale && mediaMode(it) === 'emoji' ? it.emoji : null, forSale: it.forSale, unit: it.forSale ? null : it.unit,
       modifierIds: it.modifierIds,
       variants: it.variants.map((v) => ({
-        id: v.id, name: v.name ?? '', price: it.forSale ? num(v.price, 'السعر') : 0, cost: v.recipe?.length ? '0' : String(v.cost || '0'),
+        id: v.id, name: v.name ?? '', price: it.forSale ? num(v.price, 'السعر') : 0, // كلفة الحجم الموجود تُرسل بس إذا انغيّرت (وإلا الخادم يبقي متوسط الاستلام، حتى لو النموذج قديم)
+        ...(v.recipe?.length ? { cost: '0' } : v.id && String(v.cost ?? '') === v.costOrig ? {} : { cost: String(v.cost || '0') }),
         sku: v.sku || null, trackStock: !it.forSale || (v.trackStock && !v.recipe?.length), lowStock: num(v.lowStock, 'حد التنبيه'),
         initialStock: v.id ? undefined : num(v.initialStock, 'الرصيد'),
         recipe: it.forSale && !v.trackStock ? (v.recipe ?? []).map((r) => ({ variantId: r.variantId, qty: num(r.qty, 'كمية المكون') })) : [],

@@ -94,9 +94,14 @@ export function createReports(ctx) {
       if (m.reason === 'receive') {
         // المبلغ المدفوع فعلاً إن حُفظ (استلام بقائمة)، وإلا الكمية × سعر الوحدة
         const paid = Number.isSafeInteger(m.value) ? m.value : m.unitCostMilli === undefined || m.unitCostMilli === null ? null : costOf(m.delta, m.unitCostMilli);
-        if (paid === null) noCost += 1; else { purchases += paid; if (m.fromDrawer) purchasesFromDrawer += paid; }
+        // استلام بلا سعر صُحّح بسعر لاحقاً: مبلغه يدخل مع حركة التصحيح، فلا يُعدّ «بلا سعر»
+        if (paid === null) { if (m.fixedUnitCostMilli === undefined) noCost += 1; } else { purchases += paid; if (m.fromDrawer) purchasesFromDrawer += paid; }
       }
-      else if (m.fixOf) purchases += costOf(m.fixOf.qty + m.delta, m.unitCostMilli) - costOf(m.fixOf.qty, m.fixOf.unitCostMilli ?? m.unitCostMilli);
+      // التصحيح يضيف الفرق فقط: (الكمية والسعر الصحيحان) − (المسجّل قبله). استلام كان بلا سعر = ما انحسب قبل، فيضاف كاملاً
+      else if (m.fixOf && m.unitCostMilli !== null && m.unitCostMilli !== undefined) {
+        const before = m.fixOf.unitCostMilli === null ? 0 : costOf(m.fixOf.qty, m.fixOf.unitCostMilli);
+        purchases += costOf(m.fixOf.qty + m.delta, m.unitCostMilli) - before;
+      }
     }
     const adj = await db.collection('hr_adjustments').find({ day: { $gte: from, $lte: to } }).toArray();
     // السحب من الراتب جزء من الرواتب (يُخصم عند الصرف)؛ advances للعرض فقط ومشمول في salaries

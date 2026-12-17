@@ -131,7 +131,10 @@ export const pointsEarned = (net, rateBp) => (rateBp > 0 ? percentOf(net, checkB
 
 /** "2.5" → 2500 ، "30" → 30000. يرفض أكثر من 3 منازل عشرية */
 export function parseMilli(text) {
-  const s = String(text ?? '').trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[,٬]/g, '').replace('٫', '.');
+  let s = String(text ?? '').trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  // «2,5» = اثنين ونص (فاصلة عشرية)؛ «1,500» = ألف وخمسمية (فاصل آلاف): بعد الفاصلة رقم أو رقمين بس = عشري
+  s = /^\d+[,،٬]\d{1,2}$/.test(s) ? s.replace(/[,،٬]/, '.') : s.replace(/[,٬]/g, '');
+  s = s.replace('٫', '.');
   if (s === '') return 0;
   const m = /^(\d+)(?:\.(\d{1,3}))?$/.exec(s);
   if (!m) throw new MoneyError('INVALID_COST', String(text));

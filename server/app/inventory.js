@@ -268,11 +268,15 @@ export function createInventory(ctx) {
     const v = await variants().findOne({ _id: m.variantId });
     if (!v) throw notFound();
     const oldQty = m.fixedQty ?? m.delta;
-    const oldUnit = m.fixedUnitCostMilli ?? m.unitCostMilli ?? v.costMilli;
+    // سعر الاستلام المسجّل (null = استُلم بلا سعر). لحساب المتوسط نعامل غير المسعّر بمتوسط التكلفة الحالي
+    const recorded = m.fixedUnitCostMilli ?? m.unitCostMilli ?? null;
+    const oldUnit = recorded ?? v.costMilli ?? 0;
     const newQty = int(input.qty, { field: 'qty', min: 0, max: 10_000_000 });
-    const newUnit = input.cost === undefined || input.cost === '' || input.cost === null ? oldUnit : parseMilli(input.cost);
+    const priced = !(input.cost === undefined || input.cost === '' || input.cost === null);
+    const newRecorded = priced ? parseMilli(input.cost) : recorded;
+    const newUnit = newRecorded ?? oldUnit;
     const delta = newQty - oldQty;
-    if (delta === 0 && newUnit === oldUnit) throw bad('NO_CHANGE');
+    if (delta === 0 && newRecorded === recorded) throw bad('NO_CHANGE');
     // ما صُرف من الاستلام لا يُستعاد: لا ينزل الرصيد تحت الصفر
     if (v.stock + delta < 0) throw bad('INSUFFICIENT_STOCK', String(v.stock));
     // متوسط التكلفة: نُخرج قيمة الاستلام القديمة وندخل الصحيحة
@@ -280,14 +284,14 @@ export function createInventory(ctx) {
     const value = BigInt(Math.max(0, v.stock)) * BigInt(v.costMilli) - BigInt(oldQty) * BigInt(oldUnit) + BigInt(newQty) * BigInt(newUnit);
     const costMilli = newStock > 0 && value > 0n ? Number((value * 2n + BigInt(newStock)) / (2n * BigInt(newStock))) : newUnit;
     try {
-      await moves().insertOne({ _id: ctx.newId(), key: `rcvfix:${clientId}`, variantId: v._id, delta, reason: 'receive_fix', refId: m._id, note, by: actor.id, byName: actor.name, at: now(), costMilli, unitCostMilli: newUnit, fixOf: { qty: oldQty, unitCostMilli: oldUnit } });
+      await moves().insertOne({ _id: ctx.newId(), key: `rcvfix:${clientId}`, variantId: v._id, delta, reason: 'receive_fix', refId: m._id, note, by: actor.id, byName: actor.name, at: now(), costMilli, unitCostMilli: newRecorded, fixOf: { qty: oldQty, unitCostMilli: recorded } });
     } catch (e) {
       if (isDup(e)) return { applied: false };
       throw e;
     }
     await variants().updateOne({ _id: v._id }, { ...(delta ? { $inc: { stock: delta } } : {}), $set: { costMilli } });
-    const fix = { at: now(), byName: actor.name, note, from: { qty: oldQty, unitCostMilli: oldUnit }, to: { qty: newQty, unitCostMilli: newUnit } };
-    await moves().updateOne({ _id: m._id }, { $set: { fixedQty: newQty, fixedUnitCostMilli: newUnit }, $push: { fixes: fix } });
+    const fix = { at: now(), byName: actor.name, note, from: { qty: oldQty, unitCostMilli: recorded }, to: { qty: newQty, unitCostMilli: newRecorded } };
+    await moves().updateOne({ _id: m._id }, { $set: { fixedQty: newQty, ...(newRecorded !== null ? { fixedUnitCostMilli: newRecorded } : {}) }, $push: { fixes: fix } });
     await audit({ ...ctx, actor }, 'inventory.receive_fix', { variantId: v._id, delta, note, from: oldQty, to: newQty });
     const after = await variants().findOne({ _id: v._id });
     return { applied: true, delta, stock: after.stock, costMilli: after.costMilli };

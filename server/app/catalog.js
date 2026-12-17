@@ -1,6 +1,6 @@
 // الكتالوج: التصنيفات، الأصناف وأحجامها (variants)، الإضافات، الخصومات.
 // الحذف منطقي (active:false) حتى تبقى الإيصالات القديمة والتقارير سليمة.
-import { parseMilli } from '../../shared/calc.js';
+import { costOf, parseMilli } from '../../shared/calc.js';
 import { MAX_MENU_ROWS, groupMenu } from '../../shared/menu-import.js';
 import { AppError, COLORS, audit, bad, conflict, id as checkId, int, isDup, notFound, oneOf, out, requirePerm, str } from './core.js';
 
@@ -179,7 +179,9 @@ export function createCatalog(ctx) {
     const variants = [];
     for (const [i, v] of input.variants.entries()) {
       const recipe = forSale ? await validateRecipe(v.recipe, keepIds) : [];
-      const costMilli = v.cost !== undefined ? parseMilli(v.cost) : int(v.costMilli ?? 0, { field: 'costMilli' });
+      // حجم موجود بلا كلفة مرسلة = تبقى كلفته كما هي (متوسط الاستلام)؛ نموذج قديم مفتوح لا يرجّعها لقيمة سابقة
+      const prev = v.id ? existingVariants.find((e) => e._id === v.id) : null;
+      const costMilli = v.cost !== undefined ? parseMilli(v.cost) : v.costMilli !== undefined ? int(v.costMilli, { field: 'costMilli' }) : (prev?.costMilli ?? 0);
       variants.push({
         _id: v.id ?? newId(),
         itemId,
@@ -218,6 +220,20 @@ export function createCatalog(ctx) {
       // الأحجام المحذوفة تُعطَّل ولا تُحذف
       const removed = existingVariants.filter((e) => !variants.some((v) => v._id === e._id)).map((e) => e._id);
       if (removed.length) await C('variants').updateMany({ _id: { $in: removed } }, { $set: { active: false } });
+      // رصيد يطلع من المخزون بلا رجعة (حجم محذوف، أو صنف انشال عنه تتبع المخزون): يُسجَّل هدراً بتكلفته حتى ما تختفي قيمته بلا أثر
+      for (const e of existingVariants) {
+        const now2 = variants.find((v) => v._id === e._id);
+        const gone = !now2 ? 'حذف الحجم' : e.trackStock && !now2.trackStock ? 'إيقاف تتبع المخزون' : null;
+        if (gone && e.trackStock && e.stock > 0) {
+          await ctx.inventory.applyMove({ key: `untrack:${e._id}:${e.stock}:${now().getTime()}`, variantId: e._id, delta: -e.stock, reason: 'loss', by: actor, note: gone, value: -costOf(e.stock, e.costMilli ?? 0) });
+        }
+      }
+      // تغيير كلفة مادة/صنف متتبع يدوياً يغيّر قيمة المخزون: يُسجَّل
+      const costChanges = variants.map((v) => {
+        const old = existingVariants.find((e) => e._id === v._id);
+        return old && old.trackStock && (old.costMilli ?? 0) !== v.costMilli ? { variant: v.name, from: old.costMilli ?? 0, to: v.costMilli } : null;
+      }).filter(Boolean);
+      if (costChanges.length) await audit({ ...ctx, actor }, 'inventory.cost', { name: item.name, costChanges });
       // سجل العمليات: الأصناف الجديدة وتغييرات الأسعار (أكثر ما يهم المالك مراقبته)
       const priceChanges = variants.map((v) => {
         const old = existingVariants.find((e) => e._id === v._id);
