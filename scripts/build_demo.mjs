@@ -66,7 +66,7 @@ const art = Object.fromEntries(readdirSync(ART_DIR).filter((f) => f.endsWith('.w
   .map((f) => [f.replace('.webp', ''), `data:image/webp;base64,${readFileSync(join(ART_DIR, f)).toString('base64')}`]));
 const jsAll = `globalThis.MORECASH_ITEM_ART = ${JSON.stringify(art)};\n${js}`;
 const css = readFileSync(join(ROOT, 'public', 'css', 'app.css'), 'utf8');
-const fonts = 'https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap';
+const fonts = 'https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=Aref+Ruqaa&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap';
 const icon = `data:image/svg+xml;base64,${Buffer.from(readFileSync(join(ROOT, 'public', 'icon.svg'))).toString('base64')}`;
 
 let html;
@@ -87,7 +87,7 @@ ${jsAll}
 </script>`;
 } else {
   html = `<!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مور كاش — نسخة تجريبية</title><link rel="icon" href="${icon}"><link rel="stylesheet" href="${fonts}"><style>
 ${css}
 </style></head><body><div id="app"></div><div id="print-area" aria-hidden="true"></div><script type="module">
