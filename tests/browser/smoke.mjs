@@ -45,7 +45,7 @@ try {
   const shot = async (name) => { lastStep = name; await page.waitForTimeout(260); await page.screenshot({ path: join(shots, `${name}.png`) }); };
 
   await page.goto(`http://127.0.0.1:${PORT}/`);
-  await page.waitForSelector('.st-hero');
+  await page.waitForSelector('#site-host .hero');
   await page.waitForTimeout(600);
   await shot('00-landing');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -53,7 +53,7 @@ try {
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) errors.push('landing overflow at 390px');
   await page.setViewportSize({ width: 1280, height: 800 });
   // احجز عرضك المجاني: الطلب يصل للخادم وتظهر رسالة الشكر
-  await page.click('.st-hero a[href="#/book"]');
+  await page.click('#site-host .hero a[href="#/book"]');
   await page.waitForSelector('form[data-form="st-lead"]');
   await page.fill('#ld-name', 'علي حسن');
   await page.fill('#ld-phone', '07701234567');
@@ -62,8 +62,8 @@ try {
   await page.waitForSelector('.st-done');
   await shot('00-book-sent');
   await page.goto(`http://127.0.0.1:${PORT}/#/`);
-  await page.waitForSelector('.st-hero');
-  await page.click('.st-foot-row a[href="#/signup"]');
+  await page.waitForSelector('#site-host .hero');
+  await page.click('#site-host .foot a[href="#/signup"]');
   await page.waitForSelector('form[data-form="signup"]');
   await shot('01-signup');
   await page.fill('#su-shop', 'مقهى الزيتون');
@@ -442,7 +442,7 @@ try {
     const sp = await pc.newPage();
     await sp.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
     await sp.goto(`http://127.0.0.1:${PORT}/#/site`);
-    await sp.waitForSelector('.st-plan.main .st-price:has-text("25,000")');
+    await sp.waitForSelector('#site-host .plan.hot .amt:has-text("25,000")');
     await sp.close();
     // عميل جديد: يعمل فوراً بالتجربة الكاملة، يفتح صفحة الاشتراك، يرى السعر ورقم التحويل، ويرسل طلباً
     const cc = await browser.newContext({ viewport: { width: 1180, height: 820 } });

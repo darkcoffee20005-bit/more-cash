@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>مور كاش — نسخة تجريبية</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCIgcng9IjExMiIgZmlsbD0iIzBiNGE0YSIvPjxwYXRoIGZpbGw9IiNiNGM4M2QiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyMCA4MEgyODBWMjQwSDE2MFYzMjBINDBWMjgwSDEyMFogTTE2MCAxMjBIMjQwVjIwMEgxNjBaIi8+PHJlY3QgeD0iMzIwIiB5PSIyODAiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo="><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap"><style>
+<title>مور كاش — نسخة تجريبية</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCIgcng9IjExMiIgZmlsbD0iIzBiNGE0YSIvPjxwYXRoIGZpbGw9IiNiNGM4M2QiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyMCA4MEgyODBWMjQwSDE2MFYzMjBINDBWMjgwSDEyMFogTTE2MCAxMjBIMjQwVjIwMEgxNjBaIi8+PHJlY3QgeD0iMzIwIiB5PSIyODAiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo="><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=Aref+Ruqaa&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap"><style>
 /* مور كاش — الهوية: «الإيصال هو العلامة»
    الشعار حبة بن شقّها حافة إيصال ممزقة. أخضر القهوة للهيكل، أخضر الورقة للفعل، نحاسي للتمييز،
    وأبيض الإيصال الحراري. خط Reem Kufi (كوفي مثل الشعار) للعلامة والعناوين الكبيرة فقط.
@@ -13245,53 +13245,138 @@ on({
 return { routes, shiftReportText, modals, enter };
 })();
 
-// ---- public/js/views/site.js
-const __m_public_js_views_site_js = await (async () => {
-const { esc } = __m_shared_format_js;
-const { DEFAULT_PRICES, FREE_LIST, PLUS_LIMITS, TRIAL_DAYS, TRIAL_LIMITS } = __m_shared_plans_js;
-const { get, post } = __m_public_js_api_js;
-const { icon } = __m_public_js_icons_js;
-const { mark } = __m_public_js_brand_js;
-const { busy, field, on, render, state } = __m_public_js_ui_js;
-// الموقع التعريفي لمور كاش (الصفحة الرئيسية لمن لم يربط جهازه بمقهى) وصفحة «احجز عرضك المجاني».
-// المحتوى حقيقي من البرنامج: اللقطات من النسخة التجريبية، والميزات الموجودة فعلاً فقط.
-// «يثقون بمور كاش» وآراء العملاء يحررها المزوّد من لوحته (GET /api/site)، وتظهر مستطيلات فارغة حتى يضيفها.
+// ---- public/js/site/css.js
+const __m_public_js_site_css_js = await (async () => {
+
+// أنماط الموقع التعريفي. معزولة داخل Shadow DOM فلا تمس شاشات البرنامج ولا تتأثر بها.
+const siteCss = (img) => `/* مور كاش — الموقع الجديد. الألوان من هوية البرنامج (app.css): بترولي، زيتوني ليموني، وذهبي للأرقام */
+:host{display:block;position:relative;overflow-x:clip;background:var(--night);color:var(--ink);font:17px/1.75 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;text-align:start;color-scheme:dark;--night:#081312;--deep:#0c2322;--petrol:#0b4a4a;--lime:#b4c83d;--pale:#dbe79a;--gold:#e0b65e;--ink:#f0f4ea;--soft:#b6c6c0;--line:#25403d;--k:"Readex Pro","IBM Plex Sans Arabic",sans-serif;--mark:"Reem Kufi","Readex Pro",sans-serif}
+*{box-sizing:border-box;min-width:0}
+section[id]{scroll-margin-top:72px}[hidden]{display:none!important}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}img{display:block;max-width:100%;height:auto}
+h2{font:700 clamp(27px,3.5vw,44px)/1.4 var(--k);text-wrap:balance}h3{font:600 21px/1.45 var(--k)}
+a{color:inherit;cursor:pointer}button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.wrap{width:min(1240px,100% - 40px);margin-inline:auto}.lead{font-size:clamp(17px,1.5vw,20px);color:#d5dfd7;max-width:60ch}.fine{font-size:14.5px;color:var(--soft)}.fine strong{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:12px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,6vw,90px);align-items:center}
+.top2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px clamp(28px,6vw,90px);align-items:end;margin-bottom:clamp(30px,4vw,54px)}
+.sub{color:var(--pale);font-size:18px;margin-top:6px}.sub b{font:700 27px/1 var(--k);color:var(--gold);margin-inline-end:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:6px 22px;border-radius:10px;border:1.5px solid var(--lime);background:var(--lime);color:#14200a;font-weight:700;text-decoration:none;transition:background .2s,color .2s}.btn:hover{background:var(--pale)}
+.btn.big{min-height:54px;padding-inline:28px}.btn.line{background:transparent;color:var(--ink);border-color:#4d6b66}.btn.line:hover{border-color:var(--lime);background:#12302d}
+.hint{font-size:14px;color:var(--soft);text-align:center}
+
+/* حافة مقوسة بين الأقسام */
+main>section{position:relative}
+.facts::before,.cost::before,.plat::before,.screens::before,.loyal::before,.aud::before,.price::before,.faq::before,.final::before{content:"";position:absolute;inset:-1px 0 auto;height:34px;background:var(--up,var(--night));clip-path:ellipse(46% 100% at 50% 0);z-index:1;pointer-events:none}
+.only-menu{display:none}
+.nav{position:sticky;top:0;padding-top:env(safe-area-inset-top,0px);z-index:20;background:var(--night);border-bottom:1px solid var(--line)}.nav .wrap{display:flex;align-items:center;gap:22px;min-height:72px}
+.logo{display:flex;align-items:center;gap:11px;text-decoration:none;font:700 25px/1 var(--mark)}.logo svg{width:40px}
+.nav nav{display:flex;gap:22px;margin-inline:auto}.nav nav a,.enter{text-decoration:none;font-weight:500;font-size:16px;padding:10px 0;color:#d5dfd7}.nav nav a:hover,.enter:hover{color:var(--lime)}
+.burger{display:none;width:46px;height:46px;border:1px solid var(--line);border-radius:10px;background:none;place-content:center;gap:7px}.burger i{display:block;width:20px;height:2px;background:currentColor;transition:transform .25s}.burger[aria-expanded=true] i:first-child{transform:translateY(4.5px) rotate(45deg)}.burger[aria-expanded=true] i:last-child{transform:translateY(-4.5px) rotate(-45deg)}
+
+/* البداية */
+.hero{overflow:hidden;background:radial-gradient(70% 90% at 22% 55%,#0e3836 0,transparent 70%),var(--night)}
+.hero::after{content:"";position:absolute;width:760px;aspect-ratio:1;inset:-120px auto auto -150px;opacity:.1;pointer-events:none;background:no-repeat center/100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%23b4c83d' stroke-width='1.2'%3E%3Cpath d='M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z M108 68H292V252H172V332H28V268H108Z M132 92H268V228H148V308H52V292H132Z M320 280h40v40h-40z'/%3E%3C/svg%3E")}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:30px;align-items:center;min-height:min(800px,calc(100vh - 73px));padding-block:34px 44px;position:relative;z-index:1}
+.what{font-size:16px;color:var(--pale);margin-bottom:14px}
+h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{display:block;font-size:1.62em;font-weight:700;line-height:1.35;white-space:nowrap}
+.say .lead{margin:14px 0 22px;max-width:48ch}.namer{max-width:470px;margin-bottom:22px}.namer label{font-size:15px;color:var(--soft)}
+.namer div{display:flex;align-items:center;gap:10px;border-bottom:2px solid #55736d}.namer div:focus-within{border-color:var(--lime)}
+.namer input{flex:1;background:none;border:0;outline:0;font:600 25px/1.4 var(--k);padding:10px 0}.namer input::placeholder{color:#6f8a84}
+.namer button{flex:none;width:50px;height:50px;border-radius:50%;border:0;background:var(--lime);display:grid;place-items:center;margin-bottom:6px}.namer svg,.step svg{width:23px;fill:none;stroke:#14200a;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.say .fine{margin-top:14px}
+.show{display:flex;flex-direction:column;gap:8px}.show canvas{width:100%;height:clamp(330px,40vw,500px);display:block;touch-action:pan-y;cursor:grab;margin-block:-6px}#c-hero:not([data-ready]){background:url(${img('hero3d')}) center/auto 100% no-repeat}canvas:active{cursor:grabbing}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.chips button{position:relative;text-align:start;display:block;border:1px solid var(--line);background:#0c211f;border-radius:12px;padding:12px 14px;line-height:1.5;transition:border-color .2s,background .2s}
+.chips b{display:flex;gap:8px;align-items:center;font:600 16px/1.5 var(--k)}.chips small{font-size:13.5px;color:var(--soft);display:block}.chips .i{width:19px;flex:none;color:var(--lime)}.i{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.chips button:hover{border-color:#58746f}.chips [aria-pressed=true]{border-color:var(--lime);background:#14302b}
+
+.facts{--up:var(--deep);background:linear-gradient(90deg,#0d2b29,#122a1f);padding:78px 0 40px}
+#facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}.fact{border-top:1px solid #35544f;padding-top:20px}.fact div{display:flex;align-items:center;gap:13px;font:700 clamp(23px,2.5vw,33px)/1.2 var(--k)}
+.fact svg.ringy{width:54px;height:54px;flex:none;transform:rotate(-90deg)}.ringy circle{fill:none;stroke-width:4.5;stroke:#2a4844}.ringy circle+circle{stroke:var(--lime);stroke-linecap:round;stroke-dasharray:132;stroke-dashoffset:132;transition:stroke-dashoffset 1.3s .15s}.fact:last-child .ringy circle+circle{stroke:var(--gold)}.seen .ringy circle+circle{stroke-dashoffset:var(--o)}
+.fact h3{font-size:19px;margin-top:12px}.fact p{font-size:16px;color:var(--soft)}
+.trust{margin-top:42px;padding-top:20px;border-top:1px solid #35544f;color:var(--soft);font-size:16px}.trust b{color:var(--ink);font-size:20px;letter-spacing:.02em;margin-inline:22px 6px}
+
+.pains{padding:clamp(70px,9vw,120px) 0}.pains h3{margin:30px 0 8px;color:var(--pale)}.pains h2+.lead{margin-top:14px}
+.book{transform:rotate(-2deg);background:repeating-linear-gradient(#0000 0 55px,#a9bfcf 55px 56px),#f6f2e3;color:#26374c;border-radius:4px 14px 14px 4px;padding:56px 74px 40px 30px;box-shadow:0 26px 50px #0007;position:relative}
+.book::before{content:"";position:absolute;inset-block:0;right:54px;width:1.5px;background:#d58a84}.book::after{content:"";position:absolute;inset-block:22px;right:17px;width:15px;background:radial-gradient(circle at 50% 50%,var(--night) 6.5px,#0000 7px) 0 0/15px 44px}
+.book li{font:400 clamp(19px,2vw,24px)/56px "Aref Ruqaa",serif;white-space:nowrap;overflow:visible}
+.book li span{background:linear-gradient(#b4382c,#b4382c) no-repeat right 82%/0 2px;transition:background-size .7s}.book.seen li span{background-size:100% 2px}.book li:nth-child(2) span{transition-delay:.35s}.book li:nth-child(3) span{transition-delay:.7s}.book li:nth-child(4) span{transition-delay:1.05s}.book li:nth-child(5) span{transition-delay:1.4s}
+
+/* الكوب المفكك */
+.cost{height:430vh;background:linear-gradient(#0b3836,#0a2a29 60%,var(--deep))}.pin{position:sticky;top:72px;height:calc(100vh - 72px);overflow:hidden}.pin .wrap{height:100%;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;align-items:center}
+.cupbox{height:100%}.cupbox canvas{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#cost-say{min-height:3.5em;margin:10px 0 18px;max-width:44ch}.bill .fine{margin-top:20px}
+.receipt{background:#fbfaf3;color:#1c2a29;max-width:400px;padding:20px 24px 26px;font-size:17px;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),95% 100%,90% calc(100% - 9px),85% 100%,80% calc(100% - 9px),75% 100%,70% calc(100% - 9px),65% 100%,60% calc(100% - 9px),55% 100%,50% calc(100% - 9px),45% 100%,40% calc(100% - 9px),35% 100%,30% calc(100% - 9px),25% 100%,20% calc(100% - 9px),15% 100%,10% calc(100% - 9px),5% 100%,0 calc(100% - 9px))}
+.receipt div{display:flex;justify-content:space-between;gap:14px;padding:7px 8px;border-bottom:1px dashed #b9c4bd;opacity:.28;transition:opacity .35s,background .35s}.receipt div.on{opacity:1}.receipt div.now{background:#e7efb8}.receipt b{font-variant-numeric:tabular-nums}.receipt small{color:#566a66;font-size:14px;margin-inline-start:6px}
+.receipt .left{border:0;margin-top:6px;font:700 22px/1.6 var(--k)}.receipt .left.on{background:var(--petrol);color:#fff}
+
+.quotes{padding:clamp(70px,8vw,110px) 0}.quotes .wrap>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:36px;margin-top:30px}.quotes blockquote{margin:0;font-size:20px;border-top:2px solid var(--lime);padding-top:16px}.quotes figure{margin:0}.quotes figcaption{color:var(--soft);margin-top:10px}
+.wa{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:15;width:56px;height:56px;border-radius:50%;background:#2fb45a;color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px #0008}.wa .i{width:26px}
+/* تشريح شاشة البيع */
+.anat{padding:clamp(80px,9vw,130px) 0;background:var(--deep)}.anat-grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(26px,4vw,56px);align-items:center}
+.tilt{perspective:1700px}.pad{position:relative;border-radius:22px;padding:13px;background:linear-gradient(140deg,#53625f,#16201f 22%,#0d1514 70%,#3b4947);box-shadow:0 2px 0 #6d7d79 inset,0 50px 70px -20px #000a;transform:rotateY(var(--ry,-9deg)) rotateX(var(--rx,5deg));transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}.pad img{border-radius:11px;width:100%}
+.pin-n{position:absolute;width:36px;height:36px;margin:-18px;border-radius:50%;border:2px solid var(--lime);background:#0a1a18;font:700 17px/1 var(--k);display:grid;place-items:center;padding:0;transform:translateZ(34px);transition:background .2s,color .2s}.pin-n::after{content:"";position:absolute;inset:-7px}.pin-n:hover,.pin-n[aria-pressed=true]{background:var(--lime);color:#14200a}.pin-n[aria-pressed=true]{box-shadow:0 0 0 7px rgb(180 200 61/.3)}
+.bars{display:flex;gap:6px;margin-bottom:20px}.bars i{flex:1;height:4px;border-radius:2px;background:#2c4844;overflow:hidden}.bars i::after{content:"";display:block;height:100%;background:var(--lime);transform:scaleX(0);transform-origin:right}.bars i.done::after{transform:none}.bars i.run::after{animation:fill 5s linear forwards}@keyframes fill{to{transform:none}}
+.zoom{height:190px;border-radius:12px;border:1px solid #3a5b56;background:url(${img('pos')}) no-repeat;background-size:330%;transition:background-position .8s cubic-bezier(.3,.7,.2,1)}.stop h3{margin:18px 0 4px}.stop p{color:#d5dfd7;min-height:5.3em}
+
+.plat{--up:var(--deep);background:var(--night);padding:clamp(90px,10vw,140px) 0 clamp(70px,8vw,110px)}.pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3.5vw,52px);align-items:start}
+.pillar>h3{font-size:28px;padding-bottom:12px;border-bottom:2px solid var(--lime)}.pillar details{border-bottom:1px solid var(--line)}.pillar summary{display:grid;grid-template-columns:30px minmax(0,1fr) 20px;gap:2px 12px;padding:15px 0;cursor:pointer;list-style:none;align-items:start}.pillar summary::-webkit-details-marker{display:none}
+.pillar .i{width:27px;color:var(--lime);margin-top:2px}.pillar summary b{font:600 20px/1.5 var(--k);display:block}.pillar summary small{font-size:15px;color:var(--soft)}.pillar summary>i{width:15px;height:15px;margin-top:9px;background:linear-gradient(var(--soft),var(--soft)) center/100% 2px no-repeat,linear-gradient(var(--soft),var(--soft)) center/2px 100% no-repeat;transition:transform .25s}.pillar [open] summary>i{transform:rotate(45deg)}.pillar summary:hover b{color:var(--pale)}
+.pillar li{position:relative;padding:0 18px 9px 0;margin-inline-start:24px;font-size:16px;line-height:1.65;color:#d5dfd7}.pillar li::before{content:"";position:absolute;right:0;top:10px;width:7px;height:7px;background:var(--lime)}.pillar ul{padding-bottom:10px}
+
+.screens{background:#0d2e2d;padding:clamp(90px,10vw,140px) 0 clamp(80px,9vw,120px)}
+.film{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding:36px max(20px,calc((100vw - 1240px)/2));background:linear-gradient(#071615,#071615) 0 0/100% 100%;scrollbar-color:var(--lime) #0a1f1d;scrollbar-width:thin;border-block:1px solid #24514d;position:relative}
+.film button{flex:0 0 clamp(170px,19vw,240px);scroll-snap-align:center;border:2px solid transparent;background:#0c211f;border-radius:10px;padding:6px 6px 8px;text-align:start;opacity:.72;transition:opacity .2s,border-color .2s,transform .25s}.film img{border-radius:6px}.film span{display:block;padding:8px 8px 0;font:600 17px/1.5 var(--k)}.film button:hover{opacity:1;transform:translateY(-4px)}.film [aria-pressed=true]{opacity:1;border-color:var(--lime)}
+.viewer{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(26px,4vw,60px);align-items:center;margin-top:56px}.viewer .pad{--ry:9deg}.viewer .pad.turn{animation:turn .7s cubic-bezier(.4,0,.2,1)}@keyframes turn{50%{transform:rotateY(90deg) scale(.92)}50.01%{transform:rotateY(-90deg) scale(.92)}}
+.view-say h3{font-size:30px}.view-say p{color:#d5dfd7;margin:8px 0 22px;min-height:5.3em}.step{width:52px;height:52px;border-radius:50%;border:0;background:var(--lime);display:grid;place-items:center}.step:hover{background:var(--pale)}
+
+.loyal{--up:#0d2e2d;background:var(--night);padding:clamp(96px,11vw,150px) 0}.cardstage{perspective:1300px;display:grid;gap:26px;justify-items:center}
+.cardbox{width:min(440px,100%);aspect-ratio:1.586;position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,8deg)) rotateY(calc(var(--ry,-16deg) + var(--flip,0deg)));transition:transform .8s cubic-bezier(.25,.8,.25,1);cursor:pointer}.cardbox:focus-visible{outline-offset:14px}
+.face{position:absolute;inset:0;border-radius:20px;padding:6% 7%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 40px 60px -18px #000b;overflow:hidden;color:#fff}
+.front{background:radial-gradient(120% 150% at var(--gx,20%) 0,rgb(255 255 255/.42),transparent 46%),linear-gradient(125deg,var(--m1),var(--m2) 60%,var(--m1));transition:--m1 .4s}.front svg{width:46px}.front .r{display:flex;justify-content:space-between;align-items:center;font:600 19px/1.4 var(--k)}.front .pts{font:700 clamp(38px,5vw,54px)/1 var(--k)}.front .pts small{font-size:17px;font-weight:500;margin-inline-start:8px}
+.rear{transform:rotateY(180deg);background:#f7efdc;color:#3a2a1a}.rear p{font:600 20px/1.4 var(--k)}.stamps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 14px;justify-items:center}.stamps i{width:min(62px,100%);aspect-ratio:1;border-radius:50%;border:2px dashed #b59c74;display:grid;place-items:center;font:700 16px/1 var(--k);font-style:normal;color:#8a7350}.stamps i.in{border:3px solid var(--petrol);color:var(--petrol);transform:rotate(var(--t))}.stamps i.in svg{width:56%}.stamps i.free{border:0;background:var(--lime);color:#14200a}
+.tiers,.seg{display:flex;flex-wrap:wrap;gap:4px;padding:5px;border:1px solid var(--line);border-radius:12px;background:#0a1d1b}.tiers button,.seg button{border:0;background:none;border-radius:8px;min-height:44px;padding:4px 18px;font-weight:600;font-size:16px}.tiers [aria-pressed=true],.seg [aria-pressed=true]{background:var(--lime);color:#14200a}
+.perks{margin-top:26px}.perks div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:14px;padding:13px 0;border-top:1px solid var(--line)}dt{font:600 19px/1.5 var(--k);color:var(--pale)}dd{color:#d5dfd7;font-size:16.5px}
+
+.aud{--up:var(--night);background:var(--deep);padding:clamp(96px,10vw,140px) 0 clamp(70px,8vw,110px)}.auds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:38px}.auds img{width:100%;aspect-ratio:1.25;object-fit:cover;border-radius:14px}.auds h3{margin:16px 0 8px;font-size:21px}.auds li{font-size:16px;color:#d5dfd7;padding:7px 0;border-top:1px solid #23413e;line-height:1.6}
+.why-h{margin-top:clamp(70px,8vw,110px)}.why{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:30px 36px;margin-top:32px}.why div{grid-column:span 2;border-top:2px solid var(--lime);padding-top:14px}.why div:nth-child(n+4){grid-column:span 3}.why dt{font-size:23px;color:var(--ink)}
+
+.price{--up:var(--deep);background:var(--night);padding:clamp(96px,10vw,140px) 0 clamp(70px,8vw,110px)}.switches{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}.plan{padding:34px 30px;border:1px solid var(--line);display:flex;flex-direction:column;background:#0b1d1b}.plan:first-child{border-radius:0 18px 18px 0;border-inline-end:0}.plan:last-child{border-radius:18px 0 0 18px;border-inline-start:0}.plan.hot{background:var(--petrol);border-color:var(--lime);border-width:2px;margin-block:-18px;padding-block:50px;border-radius:18px}
+.plan h3{font-size:26px}.plan .for{color:var(--soft)}.hot .for,.hot .per{color:#cfe0d8}.amt{font:700 clamp(40px,4.4vw,58px)/1.2 var(--k);color:var(--gold);margin-top:14px}.hot .amt{color:#fff}.per{color:var(--soft);font-size:16px}.plan ul{margin:22px 0 26px;flex:1}.plan li{padding:9px 24px 9px 0;position:relative;font-size:16.5px;line-height:1.6}.plan li::before{content:"";position:absolute;right:0;top:15px;width:11px;height:6px;border:solid var(--lime);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}.plan .fine{margin-top:10px;text-align:center}
+.chain{margin-top:48px;max-width:75ch}.chain a{color:var(--lime);font-weight:700}
+
+.faq{--up:var(--night);background:var(--deep);padding:clamp(96px,10vw,140px) 0 clamp(90px,10vw,140px)}.ask label{font-size:15px;color:var(--soft)}.ask input{width:100%;min-height:54px;background:#081716;border:1.5px solid #42605b;border-radius:10px;padding:8px 16px;font-size:18px}
+.qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(26px,5vw,70px);align-items:start}#qs button{width:100%;text-align:start;background:none;border:0;border-bottom:1px solid #23413e;padding:14px 14px 14px 0;font-weight:500;font-size:18px;transition:color .2s}#qs button:hover{color:var(--pale)}#qs [aria-expanded=true]{color:var(--lime);font-weight:700}
+.ans{position:sticky;top:110px;border:2px solid var(--lime);border-radius:16px;padding:34px;background:#0a1d1b}.ans h3{font-size:27px;margin-bottom:12px}.ans p{font-size:19px;line-height:1.9}
+
+.final{--up:var(--deep);background:linear-gradient(#c3d64c,#a3b733);color:#14200a;min-height:640px;overflow:hidden}.final canvas{position:absolute;inset:0;width:100%;height:100%}.final .wrap{position:relative;padding-top:110px;pointer-events:none;align-items:start}.final a{pointer-events:auto}.final h2{font-size:clamp(40px,6vw,76px)}.final .lead{color:#1c2a0d;margin-bottom:22px;font-weight:500}.final :focus-visible{outline-color:#14200a}
+.btn.dark{background:#0a1d1b;border-color:#0a1d1b;color:#fff}.btn.dark:hover{background:var(--petrol)}.btn.ink{background:transparent;border-color:#14200a;color:#14200a}.btn.ink:hover{background:#d4e36f}
+.foot{background:#061010;padding:34px 0 calc(34px + env(safe-area-inset-bottom,0px));color:var(--soft);font-size:16px}.foot .wrap{padding-left:74px;display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}.fname{font:700 23px/1.4 var(--mark);color:var(--ink)}.foot a{text-decoration:none;padding:8px 0}.foot a:hover{color:var(--lime)}.foot span:nth-child(2){margin-inline-end:auto}
+
+@media(max-width:1020px){.nav nav{position:absolute;inset:72px 0 auto;background:#0a1d1b;flex-direction:column;gap:0;padding:8px 20px 20px;border-bottom:1px solid var(--line);display:none}.nav.open nav{display:flex}.nav nav a{font-size:19px;padding:13px 0;border-bottom:1px solid var(--line)}.only-menu{display:block}.burger{display:grid}.nav .logo{margin-inline-end:auto}.enter{display:none}
+.chips{grid-template-columns:repeat(2,minmax(0,1fr))}.why div,.why div:nth-child(n+4){grid-column:span 3}.auds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){:host{font-size:16.5px}.two,.top2,.anat-grid,.viewer,.qa,.pillars,.plans{grid-template-columns:minmax(0,1fr)}.nav .wrap{gap:10px;min-height:64px}.nav nav{inset-block-start:64px}.nav .btn{padding-inline:15px}
+.hero .wrap{grid-template-columns:minmax(0,1fr);padding-top:26px;gap:22px}h1{font-size:29px}.say .row .btn{flex:1 1 150px;padding-inline:12px}.hero .wrap{display:flex;flex-direction:column;align-items:stretch;gap:0}.say{display:contents}.show{order:1;margin:0 -6px 26px}.show canvas{order:-1;height:min(88vw,420px)}#c-hero:not([data-ready]){background-size:113.5% auto}.show .hint{order:-1;margin:-10px 0 8px}.namer{order:2;max-width:none;width:100%}.hero .row{order:3}.say .fine{order:4}.say .lead{margin:10px 0 0}
+#facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}.fact div{gap:9px}.fact svg.ringy{width:42px;height:42px}.trust b{margin-inline:0 6px}.trust{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.book{padding:56px 62px 40px 12px}.book::before{right:46px}.book::after{right:13px}.book li{font-size:clamp(14.5px,4.35vw,21px)}
+.cost{height:400vh}.pin{top:64px;height:calc(100svh - 64px)}.pin .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0;padding-top:40px}.cupbox{order:2}.bill .lead{font-size:16px;margin:4px 0 8px;min-height:3.5em}.bill h2{font-size:27px}.receipt{padding:8px 12px 14px;font-size:15px;max-width:none}.receipt div{padding:3px 6px}.receipt .left{font-size:18px}.bill .fine{margin-top:6px;font-size:13px;line-height:1.5}
+.pin-n{width:28px;height:28px;margin:-14px;font-size:14px}.pad{padding:8px;border-radius:15px;--ry:0deg!important}.zoom{height:170px}.stop p,.view-say p{min-height:0;margin-bottom:16px}.viewer{margin-top:34px}.perks div{grid-template-columns:minmax(0,1fr);gap:2px}
+.plans{gap:16px}.plan,.plan:first-child,.plan:last-child,.plan.hot{border-radius:16px;border-inline:1px solid var(--line);margin:0;padding:28px 22px}.plan.hot{border:2px solid var(--lime)}.switches{justify-content:flex-start}.seg button{padding-inline:13px}
+.ans{position:static;padding:20px;margin:8px 0 16px}.ans h3{display:none}.ans p{font-size:17px}.final{min-height:720px}.final .wrap{padding-top:80px;gap:14px}}
+@media(max-width:480px){.auds{grid-template-columns:minmax(0,1fr)}.why div,.why div:nth-child(n+4){grid-column:1/-1}.nav .logo span{font-size:21px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+`;
+
+return { siteCss };
+})();
+
+// ---- public/js/site/data.js
+const __m_public_js_site_data_js = await (async () => {
+const { TRIAL_DAYS } = __m_shared_plans_js;
+// محتوى الموقع: ميزات موجودة فعلاً فقط، ولقطات حقيقية من النسخة التجريبية.
 
 
-
-
-
-
-
-const LIVE_URL = 'https://more-cashpro.vercel.app';
-const DEMO_PAGE = () => !!globalThis.MORECASH_DEMO_PAGE;
-const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWith('vercel.app');
-// المحاكي (صفحة واحدة خارج الموقع) يضبط مكان الصور بنفسه
-const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
-const img = (name) => `${BASE()}/img/site/${name}.webp`;
-const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
-const PRICE = { ...DEFAULT_PRICES };
-const num = (n) => n.toLocaleString('en-US');
-// السعر من إعدادات المزوّد (نفس صفحة الاشتراك)، والقيم الثابتة احتياط قبل التحميل
-const plans = () => ({ ...PRICE, ...(S().info?.plans ?? {}) });
-
-const S = () => state.site ?? (state.site = { info: undefined, shot: 'pos', bill: 'month', kind: 'cafe', menu: false, sent: false, clientId: null });
-
-async function loadSite() {
-  const s = S();
-  if (s.info !== undefined || s.loading) return;
-  s.loading = true;
-  try { s.info = await get('/api/site'); } catch { s.info = null; }
-  s.loading = false;
-  render();
-}
-const wa = (text) => {
-  const n = S().info?.whatsapp ?? globalThis.MORECASH_SUPPORT;
-  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
-};
-const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.';
-
-// ---------------------------------------------------------------- المحتوى
 const MODULES = [
   ['sale', 'نقاط البيع', 'كاشير سريع على الآيباد', ['صور جاهزة لأشهر الأصناف تطلع وحدها حسب الاسم، أو صورك انت', 'وضع ليلي مريح للعين، ونهاري بلمسة', 'الحجم والإضافات بلمسة، والسعر يُحسب وحده', 'دفع نقد أو كي أو الاثنين بنفس الطلب', 'منيوك الحالي ينربط من إكسل أو نص أو صورة']],
   ['table', 'الطاولات', 'خريطة صالتك كما هي', ['ترسم الطاولات وأماكنها بالسحب', 'المشغولة تبين بمبلغها، والفارغة تنختار بلمسة', 'تذكرة مفتوحة لكل طاولة لحد الدفع']],
@@ -13380,9 +13465,348 @@ const FAQ = [
   ['شلون الدعم الفني؟', 'دعم بالعربي على واتساب، وتحديثات مستمرة بدون كلفة إضافية.'],
 ];
 
+return { MODULES, AUDIENCE, SHOTS, PAINS, WHY, KINDS, PLAN_FEATURES, FAQ };
+})();
+
+// ---- public/js/site/landing.js
+const __m_public_js_site_landing_js = await (async () => {
+const { esc } = __m_shared_format_js;
+const { FREE_LIST, PLUS_LIMITS, TRIAL_DAYS } = __m_shared_plans_js;
+const { icon } = __m_public_js_icons_js;
+const { siteCss } = __m_public_js_site_css_js;
+const { AUDIENCE, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, SHOTS, WHY } = __m_public_js_site_data_js;
+// الموقع التعريفي (2026-12-17): صفحة واحدة بمشاهد ثلاثية الأبعاد. تُبنى مرة واحدة داخل Shadow DOM وتبقى حيّة
+// (site.js يعيد ربطها بعد كل رسم)، والـ3D (scene.js + vendor/three) يُحمَّل ديناميكياً لزائر الموقع فقط.
+
+
+
+
+
+
+const SCENE = () => '/js/site/scene.js';
+const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.';
+const num = (n) => n.toLocaleString('en-US');
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const FACTS = [['بلمستين', 'من الصنف للطلب', 'أصناف بصورها، والحجم والإضافات بلمسة.', 1], ['0', 'فروقات بالحساب', 'الدرج والمخزون والتقارير تطابق بعضها.', 1], ['بلا إنترنت', 'البيع ما يوقف', 'تنحفظ على الجهاز وتنرسل وحدها لما يرجع الاتصال.', 1], [`${TRIAL_DAYS} يوم`, 'بكل الميزات', 'وبعدها البيع والإيصالات تبقى مجانية دائماً.', 1]];
+const GROUPS = [['البيع والصالة', ['sale', 'table', 'list', 'bolt', 'cup', 'wifi']], ['المخزون والفلوس', ['box', 'cash', 'chart', 'print', 'layers', 'branch']], ['الفريق والزبائن', ['clock', 'wallet', 'shield', 'star', 'card', 'spark']]];
+const PLUS = ['كل ما في «مور كاش الكامل»', 'رسائل أبو الكوفي: عرضك يوصل إشعار لتلفون الزبون بكوبون، هسه أو بوقت تحدده', 'المستشار الذكي: تسأله بالعراقي عن مبيعاتك وربحك ومخزونك، ويقترح خطة', `حتى ${PLUS_LIMITS.messages} رسالة و${PLUS_LIMITS.advisor} سؤال بالشهر`];
+const plan = (c, n, f, amt, per, list, btn, link) => `<article class="plan ${c}"><h3>${n}</h3><p class="for">${f}</p><p class="amt">${amt}</p><p class="per">${per}</p><ul>${list.map((l) => `<li>${l}</li>`).join('')}</ul><a class="btn ${c ? '' : 'line'}" href="${link}">${btn}</a></article>`;
+const KK = Object.keys(KINDS);
+function plansHtml({ prices, href }, kind, bill) {
+  const PRICE = prices(), y = bill === 'year', per = y ? 'د.ع سنوياً، بلا عقود' : 'د.ع شهرياً، بلا عقود';
+  return plan('', 'مور كاش المجاني', 'لمقهى يبدأ', '0', 'د.ع، دائماً', FREE_LIST, 'جرّب مجاناً', href('signup'))
+      + plan('hot', 'مور كاش الكامل', `${KINDS[kind]}، لكل فرع`, num(y ? PRICE.year : PRICE.month), per, PLAN_FEATURES[kind], 'احجز عرضك المجاني', href('book'))
+      + plan('', 'مور كاش بلس', 'للي يريد يرجّع زبائنه', num(y ? PRICE.plusYear : PRICE.plusMonth), per, PLUS, 'احجز عرضك المجاني', href('book'));
+}
+
+/** الصفحة كنص HTML (تُرسم أيضاً بلا متصفح في tests/ui.test.mjs) */
+const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div class="wrap">
+  <a class="logo" href="#top" aria-label="مور كاش، الرئيسية"><svg viewBox="0 0 400 400" aria-hidden="true"><rect width="400" height="400" rx="112" fill="#b4c83d"/><path fill="#0b4a4a" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg><span>مور كاش</span></a>
+  <nav id="menu" aria-label="أقسام الموقع"><a href="#cup">حساب الكوب</a><a href="#platform">المنصة</a><a href="#screens">الشاشات</a><a href="#pricing">الأسعار</a><a href="#faq">الأسئلة</a><a class="only-menu" href="${href('login')}">تسجيل الدخول</a></nav>
+  <a class="enter" href="${href('login')}">تسجيل الدخول</a>
+  <a class="btn" href="${href('signup')}">ابدأ مجاناً</a>
+  <button class="burger" id="burger" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="wrap">
+  <div class="say">
+    <p class="what">نظام كاشير وإدارة للمقاهي والمطاعم في العراق</p>
+    <h1><span>تبيع كل يوم،</span> <b>وربحك الصافي</b> <span>يبين كل ليلة.</span></h1>
+    <p class="lead">مو بس مبيعاتك: شكد بقى إلك بعد الكلفة والمصاريف والرواتب. يبيع حتى لو انقطع النت، بالعربي وبالدينار.</p>
+    <form class="namer" id="namer">
+      <label for="shop">اكتب اسم مقهاك وشوفه على الكوب</label>
+      <div><input id="shop" name="shop" maxlength="18" autocomplete="off" placeholder="مثلاً: قهوة الدواسة"><button type="submit" aria-label="لفّ الكوب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5"/></svg></button></div>
+    </form>
+    <div class="row"><a class="btn big" href="${href('signup')}">ابدأ مجاناً</a>${demo ? '<button class="btn line big" type="button" id="demo">ادخل المقهى التجريبي</button>' : `<a class="btn line big" href="${href('book')}">احجز عرضك المجاني</a>`}</div>
+    <p class="fine">البيع والإيصالات مجانية دائماً. أول ${TRIAL_DAYS} يوم بكل الميزات، <strong>بلا بطاقة.</strong></p>
+  </div>
+  <div class="show">
+    <div class="chips" id="chips" role="group" aria-label="اختار شاشة الآيباد"></div>
+    <canvas id="c-hero" role="img" aria-label="مجسم ثلاثي الأبعاد: آيباد عليه شاشة مور كاش، وقدامه كوب لاتيه"></canvas>
+    <p class="hint">اسحب المجسم ولفّه</p>
+  </div>
+</div></section>
+
+
+
+<section class="cost" id="cup"><div class="pin"><div class="wrap">
+  <div class="bill">
+    <h2>كوب لاتيه واحد، مفكّك</h2>
+    <p class="lead" id="cost-say" aria-live="polite"></p>
+    <div class="receipt" id="receipt"></div>
+    <p class="fine">مثال: أسعار المواد والبيع من المقهى التجريبي، وكميات الوصفة تقريبية.</p>
+  </div>
+  <div class="cupbox"><canvas id="c-cost" role="img" aria-label="مجسم ثلاثي الأبعاد لكوب لاتيه ينفك إلى كوب وبن وحليب"></canvas></div>
+</div></div></section>
+<section class="facts"><div class="wrap" id="facts">${FACTS.map(([n, h, p, v]) => `<div class="fact"><div><svg class="ringy" viewBox="0 0 50 50" aria-hidden="true" style="--o:${132 * (1 - v)}"><circle cx="25" cy="25" r="21"/><circle cx="25" cy="25" r="21"/></svg>${n}</div><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+  <p class="wrap trust" id="trust" hidden></p>
+</section>
+<section class="pains"><div class="wrap two">
+  <div><h2>دفتر وذاكرة، والفلوس تضيع بالنص</h2>
+    <p class="lead">المقهى يشتغل كل يوم، بس الحسابات مبعثرة بين الدرج والدفتر وراس صاحب المحل.</p>
+    <h3>الحل نظام واحد يربط كل شي</h3>
+    <p>البيع يخصم المخزون، والرواتب تدخل المصروفات، والزبون يرجع بنقاطه وكوبونه ورصيده، وكل دينار يطلع بصافي الربح. بلا إدخال مرتين.</p></div>
+  <div class="book"><ul id="pains">${PAINS.map((p) => `<li><span>${p}</span></li>`).join('')}</ul></div>
+</div></section>
+
+<section class="anat"><div class="wrap">
+  <div class="top2"><div><h2>شاشة البيع، قطعة قطعة</h2><p class="sub"><b>ثمان</b> محطات من أول صنف لحد الدفع</p></div>
+  <p class="lead">دوس على أي رقم وشوف شنو يسوي. اللقطة من البرنامج نفسه على الآيباد.</p></div>
+  <div class="anat-grid"><div class="tilt"><div class="pad" id="anat-pad"><img src="${img('pos')}" width="1600" height="1199" alt="شاشة البيع في مور كاش" loading="lazy"></div></div>
+  <div class="stop"><div class="bars" id="bars"></div><div class="zoom" id="zoom" aria-hidden="true"></div><h3 id="stop-t"></h3><p id="stop-d"></p><button class="btn line" id="tour" type="button">وقّف الجولة</button></div></div>
+</div></section>
+
+<section class="plat" id="platform"><div class="wrap">
+  <div class="top2"><div><h2>كل شي متصل بنظام واحد</h2><p class="sub"><b>${MODULES.length}</b> وحدة تشتغل سوا</p></div>
+  <p class="lead">من أول طلب لحد صرف الرواتب. البيع مجاني دائماً، والباقي بالاشتراك. افتح أي وحدة وشوف تفاصيلها.</p></div>
+  <div class="pillars" id="pillars">${GROUPS.map(([t, ks]) => `<div class="pillar"><h3>${t}</h3>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
+</div></section>
+
+<section class="screens" id="screens"><div class="wrap top2"><div><h2>شاشات حقيقية، مو تصاميم</h2><p class="sub"><b>${SHOTS.length}</b> لقطة من مور كاش نفسه</p></div>
+  <p class="lead">اسحب الشريط واختار الشاشة، تنفتح لك على الآيباد.</p></div>
+  <div class="film" id="film" tabindex="0" role="group" aria-label="شريط الشاشات"></div>
+  <div class="wrap viewer"><div class="tilt"><div class="pad" id="view-pad"><img id="view-img" src="${img('pos')}" width="1600" height="1199" alt="" loading="lazy"></div></div>
+  <div class="view-say"><h3 id="view-t"></h3><p id="view-d"></p><div class="row"><button class="step" id="prev" type="button" aria-label="الشاشة السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button class="step" id="next" type="button" aria-label="الشاشة التالية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div></div></div>
+</section>
+
+<section class="loyal" id="loyalty"><div class="wrap two">
+  <div class="cardstage"><div class="cardbox" id="card" tabindex="0" role="button" aria-label="كارت الزبون، دوس حتى تقلبه"></div>
+    <div class="tiers" id="tiers" role="group" aria-label="مستوى الكارت"></div><p class="hint">دوس الكارت حتى تنقلب وتشوف الأختام</p></div>
+  <div><h2>منو گال لازم تختار بين النقاط والخصم والرصيد؟</h2><p class="lead">ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.</p><dl class="perks" id="perks"></dl></div>
+</div></section>
+
+<section class="aud"><div class="wrap"><h2>مصمم لكل أنواع المحلات</h2><div class="auds" id="auds"></div>
+  <h2 class="why-h">ليش مور كاش؟</h2><dl class="why" id="why"></dl></div></section>
+
+<section class="quotes" id="quotes" hidden><div class="wrap"><h2>اللي يشتغلون بمور كاش</h2><div></div></div></section>
+
+<section class="price" id="pricing"><div class="wrap">
+  <div class="top2"><div><h2>ابدأ مجاناً، واشترك لما تحتاج أكثر</h2><p class="sub"><b>${TRIAL_DAYS}</b> يوم أولى بكل الميزات</p></div>
+  <div class="switches"><div class="seg" id="kind" role="group" aria-label="نوع المحل">${KK.map((k) => `<button type="button">${KINDS[k]}</button>`).join('')}</div><div class="seg" id="bill" role="group" aria-label="مدة الاشتراك"><button type="button">شهري</button><button type="button">سنوي</button></div></div></div>
+  <div class="plans" id="plans">${plansHtml({ prices, href }, 'cafe', 'month')}</div>
+  <p class="chain">عندك أكثر من 3 فروع؟ سعر خاص حسب عدد الفروع، مع تقرير مجمّع ومساعدة بالإعداد ونقل القائمة. <a data-wa="مرحباً، عندي أكثر من فرع وأريد سعر مور كاش للسلسلة.">تواصل واتساب</a></p>
+</div></section>
+
+<section class="faq" id="faq"><div class="wrap">
+  <div class="top2"><div><h2>كل اللي تحتاج تعرفه قبل ما تبدي</h2><p class="sub"><b>${FAQ.length}</b> سؤال بجواب واضح</p></div>
+  <div class="ask"><label for="q">دوّر على سؤالك</label><input id="q" type="search" placeholder="مثلاً: إنترنت، فروع، طابعة"></div></div>
+  <div class="qa"><ul id="qs">${FAQ.map(([q]) => `<li><button type="button" aria-expanded="false">${q}</button></li>`).join('')}</ul><div class="ans" id="ans" aria-live="polite"></div></div>
+</div></section>
+
+<section class="final" id="start"><canvas id="c-beans" aria-hidden="true"></canvas><div class="wrap two">
+  <h2>جاهز تفتح الدرج؟</h2>
+  <div><p class="lead">ابدأ مجاناً اليوم، أو احجز عرضك ونوريك مور كاش على مقهاك.</p><div class="row"><a class="btn dark big" href="${href('signup')}">ابدأ مجاناً</a><a class="btn ink big" href="${href('book')}">احجز عرضك المجاني</a></div></div>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap"><span class="fname">مور كاش</span><span>كاشير وإدارة للمقاهي والمطاعم</span><a href="${href('login')}">تسجيل الدخول</a><a href="${href('signup')}">إنشاء حساب</a><a href="${href('book')}">احجز عرضك</a><a data-wa="مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.">واتساب</a><span>© ${new Date().getFullYear()} مور كاش</span></div></footer>
+<a class="wa" data-wa="${WA_HELLO}" aria-label="تواصل واتساب">${icon('chat')}</a>`;
+
+/** يبني الصفحة داخل host. ctx: {img, art, href, wa, prices, demo?} */
+function mountLanding(host, ctx) {
+  const { img, art, wa, demo } = ctx;
+  const app = document.getElementById('app');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${siteCss(img)}</style>${page(ctx)}`;
+  const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
+  const press = (box, i) => [...box.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+  const seen = (el, f, o = {}) => new IntersectionObserver((es, ob) => es.forEach((e) => { if (e.isIntersecting) { f(e.target); ob.disconnect(); } }), { root: app, threshold: 0.35, ...o }).observe(el);
+
+  const links = () => {
+    $$('[data-wa]').forEach((a) => { const l = wa(a.dataset.wa); a.hidden = !l; if (l) { a.href = l; a.target = '_blank'; a.rel = 'noopener'; } });
+  };
+
+  // ---- القائمة
+  const nav = $('.nav'), burger = $('#burger');
+  const menu = (v) => { nav.classList.toggle('open', v); burger.setAttribute('aria-expanded', v); };
+  burger.onclick = () => menu(!nav.classList.contains('open'));
+  $('#menu').onclick = () => menu(false);
+
+  // ---- بطاقات المشهد الأول
+  const CHIPS = [['pos', 'sale', 'البيع', 'الطلب بلمستين'], ['pager', 'bolt', 'البيجر', 'تلفون الزبون يرن'], ['profit', 'chart', 'الربح الصافي', 'بعد الكلفة والمصاريف'], ['inventory', 'box', 'المخزون', 'ينبهك قبل النفاد']];
+  $('#chips').innerHTML = CHIPS.map(([, ic, t, d], i) => `<button type="button" aria-pressed="${!i}"><b>${icon(ic)}${t}</b><small>${d}</small></button>`).join('');
+
+  // ---- الأرقام
+  seen($('#facts'), (e) => e.classList.add('seen'));
+  seen($('.book'), (e) => e.classList.add('seen'));
+
+  // ---- حساب الكوب: الأرقام تنحسب هنا من سعر المادة × الكمية
+  const SELL = 5000, BEAN = Math.round(18 * 29.626), MILK = Math.round(240 * 2.591), CUP = 200, LEFT = SELL - BEAN - MILK - CUP;
+  const ROWS = [['سعر اللاتيه', '', SELL], ['الكوب والغطاء', '', -CUP], ['البن', '18 غ', -BEAN], ['الحليب', '240 مل', -MILK], ['بقى من الكوب', '', LEFT]];
+  const SAY = ['هذا الكوب انباع. الكاشير سجّل السعر، بس شكد منه ربح؟ انزل وشوف.', 'أول شي الكوب نفسه. ينخصم من المخزون مع كل بيعة، وحده.', 'البن محسوب بالغرام من وصفة الصنف، وبسعر شرائك الحقيقي.', 'والحليب بالمليلتر. إذا غلى سعره عليك، كلفة الكوب تتغير وياه.', 'هذا ربح الكوب. وآخر اليوم تنطرح المصاريف والرواتب والنقص، ويطلع ربحك الصافي.'];
+  $('#receipt').innerHTML = ROWS.map(([t, q, v], i) => `<div class="${i === 4 ? 'left' : ''}"><span>${t}${q ? ` <small>${q}</small>` : ''}</span><b dir="ltr">${v < 0 ? '−' : ''}${num(Math.abs(v))}</b></div>`).join('');
+  const cost = $('.cost'); let stepNow = -1;
+  const costP = () => { const r = cost.getBoundingClientRect(); return Math.min(1, Math.max(0, (72 - r.top) / (r.height - innerHeight + 72))); };
+  const onScroll = () => {
+    const p = costP(), s = p < 0.14 ? 0 : p < 0.36 ? 1 : p < 0.57 ? 2 : p < 0.8 ? 3 : 4;
+    if (s === stepNow) return; stepNow = s; $('#cost-say').textContent = SAY[s];
+    [...$('#receipt').children].forEach((d, i) => { d.classList.toggle('on', i <= s); d.classList.toggle('now', i === s && i < 4); });
+  };
+  app.addEventListener('scroll', () => { if (root.host.isConnected) onScroll(); }, { passive: true });
+
+  // ---- تشريح شاشة البيع (الإحداثيات نسبة من اللقطة)
+  const STOPS = [[22.3, 33.5, 'الأصناف بصورها', 'أشهر الأصناف تطلع بصور جاهزة حسب الاسم، أو ترفع صورك. لمسة وحدة تختار الصنف.'], [33, 11.8, 'الأقسام والبحث', 'قهوة ساخنة، باردة، شاي، حلويات. أو اكتب أول حرفين من الاسم.'], [8, 61.5, 'تنبيه «قليل»', 'الصنف يحذرك قبل ما يخلص، والخلصان يطلع «نفد» وما ينباع.'], [64, 31, 'أسطر الطلب', 'زيد ونقّص بلمسة، والحجم ونوع الحليب يبينون تحت كل صنف.'], [71, 18.2, 'الزبون على الطلب', 'اكتب رقم موبايله: نقاطه ورصيده وطلبه المعتاد قدامك.'], [58, 91, 'حفظ على طاولة', 'الطلب ينحفظ على طاولته، وتبقى التذكرة مفتوحة لحد الدفع.'], [73, 94.4, 'الدفع', 'نقد أو كي أو الاثنين بنفس الطلب، والباقي محسوب.'], [36.2, 5.6, 'حالة الاتصال', 'انقطع النت؟ البيع يستمر، وكل شي يتزامن وحده لما يرجع.']];
+  const pad = $('#anat-pad'); let stop = 0, timer = 0, touring = !still;
+  pad.insertAdjacentHTML('beforeend', STOPS.map(([x, y, t], i) => `<button type="button" class="pin-n" style="left:${x}%;top:${y}%" aria-label="${t}">${i + 1}</button>`).join(''));
+  $('#bars').innerHTML = STOPS.map(() => '<i></i>').join('');
+  const goStop = (i) => {
+    stop = (i + STOPS.length) % STOPS.length; const [x, y, t, d] = STOPS[stop];
+    press(pad, stop); $('#stop-t').textContent = t; $('#stop-d').textContent = d;
+    const k = (v, z) => Math.min(100, Math.max(0, ((v * z - 50) / (z * 100 - 100)) * 100)), el = $('#zoom'), z = 3.3, vz = (el.clientWidth * z * 0.75) / (el.clientHeight || 190);
+    el.style.backgroundPosition = `${k(x, z)}% ${k(y, vz)}%`;
+    [...$('#bars').children].forEach((b, j) => { b.className = j < stop || (j === stop && !touring) ? 'done' : ''; if (j === stop && touring) { void b.offsetWidth; b.className = 'run'; } });
+    clearTimeout(timer); if (touring) timer = setTimeout(() => { if (root.host.isConnected) goStop(stop + 1); }, 5000);
+  };
+  const tour = (v) => { touring = v; $('#tour').textContent = v ? 'وقّف الجولة' : 'شغّل الجولة'; goStop(stop); };
+  pad.onclick = (e) => { const b = e.target.closest('.pin-n'); if (b) { stop = [...pad.querySelectorAll('.pin-n')].indexOf(b); tour(false); } };
+  $('#tour').onclick = () => tour(!touring);
+  goStop(0); if (still) tour(false); seen(pad, () => goStop(0));
+
+  // ---- ميلان الأجهزة والكارت ويا الماوس
+  const tilt = (el, ry, rx, k) => {
+    const host = el.parentElement;
+    host.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || still) return; const r = host.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; el.style.setProperty('--ry', `${ry * 0.3 + x * k}deg`); el.style.setProperty('--rx', `${rx * 0.3 - y * k}deg`); el.style.setProperty('--gx', `${50 + x * 90}%`); });
+    host.addEventListener('pointerleave', () => { for (const p of ['--ry', '--rx', '--gx']) el.style.removeProperty(p); });
+  };
+  tilt(pad, -9, 5, 14); tilt($('#view-pad'), 9, 5, 14); tilt($('#card'), -16, 8, 34);
+
+  // ---- المنصة: 18 وحدة بثلاث مجاميع
+
+
+  // ---- شريط الشاشات
+  const film = $('#film'), vp = $('#view-pad'); let shot = 0;
+  film.innerHTML = SHOTS.map(([k, t], i) => `<button type="button" aria-pressed="${!i}"><img src="${img(k)}" width="1600" height="1199" alt="" loading="lazy"><span>${t}</span></button>`).join('');
+  const view = (i, move = true) => {
+    shot = (i + SHOTS.length) % SHOTS.length; const [k, , t, d] = SHOTS[shot]; press(film, shot);
+    $('#view-t').textContent = t; $('#view-d').textContent = d;
+    const im = $('#view-img'), set = () => { im.src = img(k); im.alt = t; };
+    if (move && !still) { vp.classList.remove('turn'); void vp.offsetWidth; vp.classList.add('turn'); setTimeout(set, 340); } else set();
+    if (move) { const b = film.children[shot], r = b.getBoundingClientRect(); film.scrollBy({ left: r.left + r.width / 2 - innerWidth / 2, behavior: still ? 'auto' : 'smooth' }); }
+  };
+  film.onclick = (e) => { const b = e.target.closest('button'); if (b) view([...film.children].indexOf(b)); };
+  film.onkeydown = (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); view(shot + (e.key === 'ArrowLeft' ? 1 : -1)); } };
+  $('#prev').onclick = () => view(shot - 1); $('#next').onclick = () => view(shot + 1); view(0, false);
+
+  // ---- كارت الزبون
+  const TIERS = [['برونزي', '#7d4a28', '#c98a5b', '1,150'], ['فضي', '#5a6874', '#b3c0ca', '3,250'], ['ذهبي', '#7d5a10', '#d9ae45', '18,400'], ['ماسي', '#12506a', '#7cc4da', '42,000']];
+  const cardEl = $('#card'); let flip = 0;
+  const LOGO = '<svg viewBox="0 0 400 400" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg>';
+  cardEl.innerHTML = `<div class="face front"><div class="r"><span>مقهى مور</span>${LOGO}</div><div class="pts"><span id="pts"></span><small>نقطة</small></div><div class="r"><span>زينب حسن</span><span id="tname"></span></div></div>
+  <div class="face rear"><p>كارت الأختام: كل 6 أكواب السابع مجاناً</p><div class="stamps">${[1, 2, 3, 4, 5, 6].map((i) => `<i class="${i < 5 ? 'in' : ''}" style="--t:${[-12, 8, -5, 14][i - 1] ?? 0}deg">${i < 5 ? icon('cup') : i}</i>`).join('')}<i class="free">مجاناً</i></div></div>`;
+  $('#tiers').innerHTML = TIERS.map(([t]) => `<button type="button">${t}</button>`).join('');
+  const tier = (i) => { const [t, a, b, p] = TIERS[i]; press($('#tiers'), i); cardEl.style.setProperty('--m1', a); cardEl.style.setProperty('--m2', b); $('#pts').textContent = p; $('#tname').textContent = t; };
+  $('#tiers').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (flip % 360) turn(); tier([...$('#tiers').children].indexOf(b)); } };
+  const turn = () => { flip += 180; cardEl.style.setProperty('--flip', `${flip}deg`); };
+  cardEl.onclick = turn; cardEl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turn(); } }; tier(2);
+  const PERKS = [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه أو ياخذ خصم'], ['بطاقة أختام', 'كل 6 أكواب السابع مجاناً، أو العدد اللي تختاره'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']];
+  const dl = (a) => a.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
+  $('#perks').innerHTML = dl(PERKS); $('#why').innerHTML = dl(WHY.map(([, t, d]) => [t, d]));
+  $('#auds').innerHTML = AUDIENCE.map(([, t, ps], i) => `<article><img src="${art(['latte', 'tea', 'icedlatte', 'croissant'][i])}" width="320" height="320" alt="" loading="lazy"><h3>${t}</h3><ul>${ps.map((p) => `<li>${p}</li>`).join('')}</ul></article>`).join('');
+
+  // ---- الأسعار
+  let kind = 'cafe', bill = 'month';
+  const plans = () => {
+    const y = bill === 'year'; press($('#kind'), KK.indexOf(kind)); press($('#bill'), y ? 1 : 0);
+    $('#plans').innerHTML = plansHtml(ctx, kind, bill); links();
+  };
+  $('#kind').onclick = (e) => { const b = e.target.closest('button'); if (b) { kind = KK[[...$('#kind').children].indexOf(b)]; plans(); } };
+  $('#bill').onclick = (e) => { const b = e.target.closest('button'); if (b) { bill = b === $('#bill').children[1] ? 'year' : 'month'; plans(); } }; plans();
+
+  // ---- الأسئلة
+  const qs = $('#qs'), ans = $('#ans'), narrow = matchMedia('(max-width:760px)'); let qi = 0;
+  const ask = (i) => { qi = i; [...qs.children].forEach((li, j) => li.firstChild.setAttribute('aria-expanded', i === j)); ans.innerHTML = `<h3>${FAQ[i][0]}</h3><p>${FAQ[i][1]}</p>`; (narrow.matches ? qs.children[i] : $('.qa')).append(ans); };
+  qs.onclick = (e) => { const b = e.target.closest('button'); if (b) ask([...qs.children].indexOf(b.parentElement)); }; narrow.onchange = () => ask(qi); ask(0);
+  const norm = (s) => s.replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ]/g, '');
+  $('#q').oninput = (e) => {
+    const t = norm(e.target.value.trim()), hit = FAQ.map((f, i) => (norm(f.join(' ')).includes(t) ? i : -1)).filter((i) => i >= 0);
+    [...qs.children].forEach((li, i) => { li.hidden = hit.length > 0 && !hit.includes(i); });
+    if (hit.length) ask(hit[0]); else { ans.innerHTML = '<h3>ما لقينا هالسؤال</h3><p>اسألنا بواتساب ونجاوبك: <a data-wa="مرحباً، عندي سؤال عن مور كاش.">افتح واتساب</a></p>'; links(); }
+  };
+
+  // ---- الـ3D: كل مشهد ينبني لما تقرب منه. إذا الجهاز ما يدعمه تظهر صورة
+  const S = {}; let shop = '';
+  const build = (sel, f) => seen($(sel), async (c) => {
+    try { const m = await import(SCENE()); f(m, c); } catch (err) {
+      console.error(err); if (sel !== '#c-beans') { const i = new Image(); i.src = img(sel === '#c-hero' ? 'hero3d' : 'pos'); i.alt = 'مور كاش'; c.replaceWith(i); }
+    }
+  }, { threshold: 0, rootMargin: '500px' });
+  build('#c-hero', (m, c) => { S.hero = m.heroScene(c, 'pos', img); if (shop) S.hero.name(shop); });
+  build('#c-cost', (m, c) => { S.cost = m.costScene(c, costP, num(LEFT)); if (shop) S.cost.name(shop); if (still) app.addEventListener('scroll', S.cost.kick, { passive: true }); });
+  build('#c-beans', (m, c) => m.beansScene(c));
+  $('#chips').onclick = (e) => { const b = e.target.closest('button'); if (b) { const i = [...$('#chips').children].indexOf(b); press($('#chips'), i); S.hero?.show(CHIPS[i][0]); } };
+  $('#shop').oninput = (e) => { shop = e.target.value; S.hero?.name(shop); S.cost?.name(shop); };
+  $('#namer').onsubmit = (e) => { e.preventDefault(); S.hero?.twirl(); };
+
+  // روابط الأقسام: التمرير داخل #app (الهاش محجوز لصفحات البرنامج)
+  const go = (id) => { const el = root.getElementById(id); if (id === 'top') app.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); else el?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); };
+  root.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && !a.getAttribute('href').startsWith('#/')) { e.preventDefault(); go(a.getAttribute('href').slice(1)); } });
+  if (demo) $('#demo').onclick = demo;
+
+  // ما يحرره المزوّد من لوحته (GET /api/site): الأسعار، واتساب، «يثقون بمور كاش»، والآراء. بلا بيانات لا يظهر القسم
+  const sync = (info) => {
+    const t = info?.trusted ?? [], v = info?.testimonials ?? [];
+    $('#trust').hidden = !t.length; $('#trust').innerHTML = `يثقون بمور كاش ${t.map((x) => `<b>${esc(x.name)}</b> ${esc(x.city ?? '')}`).join(' ')}`;
+    $('#quotes').hidden = !v.length; $('#quotes .wrap > div').innerHTML = v.map((x) => `<figure><blockquote>${esc(x.quote)}</blockquote><figcaption>${esc(x.name)}${x.shop ? `، ${esc(x.shop)}` : ''}</figcaption></figure>`).join('');
+    plans(); links();
+  };
+  onScroll(); sync(null);
+  return { sync, go };
+}
+
+return { page, mountLanding };
+})();
+
+// ---- public/js/views/site.js
+const __m_public_js_views_site_js = await (async () => {
+const { DEFAULT_PRICES } = __m_shared_plans_js;
+const { get, post } = __m_public_js_api_js;
+const { icon } = __m_public_js_icons_js;
+const { mark } = __m_public_js_brand_js;
+const { mountLanding, page } = __m_public_js_site_landing_js;
+const { busy, field, on, onRendered, render, state } = __m_public_js_ui_js;
+// الموقع التعريفي لمور كاش (الصفحة الرئيسية لمن لم يربط جهازه بمقهى) وصفحة «احجز عرضك المجاني».
+// الصفحة الرئيسية في js/site/ (landing = البناء والتفاعل، data = المحتوى، css، scene = الـ3D)، وهنا ربطها بالبرنامج.
+// «يثقون بمور كاش» وآراء العملاء يحررها المزوّد من لوحته (GET /api/site)، وبدونها لا يظهر قسمها.
+
+
+
+
+
+
+
+const LIVE_URL = 'https://more-cashpro.vercel.app';
+const DEMO = () => !!globalThis.MORECASH_BACKEND; // المقهى يعمل داخل المتصفح
+const DEMO_PAGE = () => !!globalThis.MORECASH_DEMO_PAGE;
+const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWith('vercel.app');
+// المحاكي (صفحة واحدة خارج الموقع) يضبط مكان الصور بنفسه
+const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
+const img = (name) => `${BASE()}/img/site/${name}.webp`;
+const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
+const PRICE = { ...DEFAULT_PRICES };
+// السعر من إعدادات المزوّد (نفس صفحة الاشتراك)، والقيم الثابتة احتياط قبل التحميل
+const plans = () => ({ ...PRICE, ...(S().info?.plans ?? {}) });
+
+const S = () => state.site ?? (state.site = { info: undefined, menu: false, sent: false, clientId: null });
+
+async function loadSite() {
+  const s = S();
+  if (s.info !== undefined || s.loading) return;
+  s.loading = true;
+  try { s.info = await get('/api/site'); } catch { s.info = null; }
+  s.loading = false;
+  render();
+}
+const wa = (text) => {
+  const n = S().info?.whatsapp ?? globalThis.MORECASH_SUPPORT;
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
+};
+const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.';
+
 // ---------------------------------------------------------------- أجزاء مشتركة
 function nav(s) {
-  const links = [['modules', 'المنصة'], ['inside', 'من داخل البرنامج'], ['audience', 'لمن مور كاش'], ['pricing', 'الأسعار'], ['faq', 'الأسئلة']];
+  const links = [['cup', 'حساب الكوب'], ['platform', 'المنصة'], ['screens', 'الشاشات'], ['pricing', 'الأسعار'], ['faq', 'الأسئلة']];
   return `<header class="st-nav ${s.menu ? 'open' : ''}"><div class="st-wrap st-nav-in">
     <a class="st-logo" href="#/" aria-label="مور كاش — الرئيسية">${mark()}<span>مور كاش</span></a>
     <nav class="st-links" aria-label="أقسام الموقع">${links.map(([id, t]) => `<button type="button" data-action="st-go" data-to="${id}">${t}</button>`).join('')}</nav>
@@ -13396,201 +13820,46 @@ function nav(s) {
 }
 
 const eyebrow = (t) => `<p class="st-eyebrow"><span></span>${t}<span></span></p>`;
-const head = (eb, h, p = '') => `<div class="st-head">${eyebrow(eb)}<h2>${h}</h2>${p ? `<p>${p}</p>` : ''}</div>`;
-
 function waFloat() {
   const link = wa(WA_HELLO);
   return link ? `<a class="st-wa" href="${link}" target="_blank" rel="noopener" aria-label="تواصل واتساب">${icon('chat')}</a>` : '';
 }
 
-function footer() {
-  return `<footer class="st-foot"><div class="st-wrap">
-    <div class="st-final">
-      <span class="st-final-mark">${mark()}</span>
-      <h2>جاهز تفتح الدرج؟</h2>
-      <p>ابدأ مجاناً اليوم، أو احجز عرضك ونوريك مور كاش على مقهاك.</p>
-      <div class="st-cta-row"><a class="st-btn dark lg" href="${href('signup')}">ابدأ مجاناً</a><a class="st-btn light lg" href="${href('book')}">احجز عرضك المجاني</a></div>
-    </div>
-    <div class="st-foot-row">
-      <a class="st-logo" href="#/">${mark()}<span>مور كاش</span></a>
-      <span class="st-foot-tag">كاشير وإدارة للمقاهي والمطاعم</span>
-      <span class="spacer"></span>
-      <a href="${href('login')}">تسجيل الدخول</a><a href="${href('signup')}">إنشاء حساب</a><a href="${href('book')}">احجز عرضك</a>
-      <span class="st-copy">© ${new Date().getFullYear()} مور كاش</span>
-    </div>
-  </div></footer>`;
-}
-
 // ---------------------------------------------------------------- الصفحة الرئيسية
-function hero() {
-  const link = wa(WA_HELLO);
-  // النسخة التجريبية (المقهى يعمل داخل المتصفح): الزر الثاني يدخل المقهى التجريبي مباشرة
-  const second = globalThis.MORECASH_BACKEND ? '<button type="button" class="st-btn light lg" data-action="demo-enter">ادخل المقهى التجريبي</button>'
-    : link ? `<a class="st-btn light lg" href="${href('book')}">احجز عرضك المجاني</a>`
-      : `<a class="st-btn light lg" href="${SAME_ORIGIN() ? '/demo.html' : `${LIVE_URL}/demo.html`}">جرّب النسخة التجريبية</a>`;
-  return `<section class="st-hero"><div class="st-wrap">
-    <p class="st-pill">${mark('mark st-pill-mark')} نظام كاشير وإدارة للمقاهي والمطاعم في العراق</p>
-    <h1>ربحك الصافي…<br><em>كل ليلة</em></h1>
-    <p class="st-lead">مو بس مبيعاتك: شكد بقى إلك بعد الكلفة والمصاريف والرواتب · يبيع حتى لو انقطع النت · كاشير عراقي بالعربي وبالدينار</p>
-    <div class="st-cta-row"><a class="st-btn dark lg" href="${href('signup')}">ابدأ مجاناً</a>${second}</div>
-    <p class="st-hero-note">البيع والإيصالات مجانية دائماً · أول ${TRIAL_DAYS} يوم بكل الميزات · بلا بطاقة</p>
-    <dl class="st-stats">
-      <div><dt>بلمستين</dt><dd>من اختيار الصنف للطلب</dd></div>
-      <div><dt>0</dt><dd>فروقات بين الدرج والمخزون والتقارير</dd></div>
-      <div><dt>بلا إنترنت</dt><dd>البيع ما يوقف أبداً</dd></div>
-    </dl>
-    <div class="st-device-wrap">
-      <div class="st-device"><img src="${img('pos')}" alt="شاشة البيع في مور كاش: أصناف مربعة ونافذة طلب" width="1600" height="1199"></div>
-      <div class="st-chip c1"><span class="dot ok"></span><div><b>طلبك جاهز!</b><small>تلفون الزبون يرن · البيجر</small></div></div>
-      <div class="st-chip c2"><span class="ic">${icon('star', 'sm')}</span><div><b>كوبون + نقاط + رصيد</b><small>بفاتورة وحدة</small></div></div>
-      <div class="st-chip c3"><span class="ic olive">${icon('chart', 'sm')}</span><div><b>صافي ربح اليوم</b><small>محسوب بعد التكلفة والمصاريف</small></div></div>
-    </div>
-  </div></section>`;
-}
+// تُبنى مرة واحدة (js/site/landing.js) وتبقى نفس العنصر: كل رسم يعيد innerHTML فنرجّعها لمكانها بموضع تمريرها،
+// وإلا تضيع مشاهد الـ3D وما كتبه الزائر مع وصول /api/site أو أي إشعار.
+let landing = null;
+let top = 0;
 
-function trusted(info) {
-  const list = info?.trusted ?? [];
-  const cells = list.length
-    ? list.map((t) => `<div class="st-logo-card"><b>${esc(t.name)}</b>${t.city ? `<small>${esc(t.city)}</small>` : ''}</div>`).join('')
-    : Array.from({ length: 4 }, () => '<div class="st-logo-card empty"><b>مقهاك هنا</b><small>كن من أوائل المشتركين</small></div>').join('');
-  return `<section class="st-trusted"><div class="st-wrap">${eyebrow('يثقون بمور كاش')}<div class="st-logos">${cells}</div></div></section>`;
-}
+const ctx = () => ({
+  img, href, wa, prices: plans,
+  art: (k) => globalThis.MORECASH_ITEM_ART?.[k] ?? `${BASE()}/img/items/${k}.webp`,
+  demo: DEMO() ? () => document.querySelector('#site-host [data-action="demo-enter"]')?.click() : null,
+});
 
-function challenge() {
-  return `<section class="st-sec" id="challenge"><div class="st-wrap">
-    ${head('التحدي والحل', 'دفتر وذاكرة… والفلوس تضيع بالنص', 'المقهى يشتغل كل يوم، بس الحسابات مبعثرة بين الدرج والدفتر وراس صاحب المحل.')}
-    <div class="st-pains">${PAINS.map((p) => `<div class="st-pain"><span>${icon('x', 'sm')}</span>${p}</div>`).join('')}</div>
-    <div class="st-solution"><div><h3>الحل؟ نظام واحد يربط كل شي</h3><p>البيع يخصم المخزون، والرواتب تدخل المصروفات، والزبون يرجع بنقاطه وكوبونه ورصيده، وكل دينار يطلع بصافي الربح. بلا إدخال مرتين.</p></div>
-      <button type="button" class="st-btn dark" data-action="st-go" data-to="modules">شوف وحدات المنصة ${icon('arrow', 'sm')}</button></div>
-  </div></section>`;
-}
-
-function modules() {
-  return `<section class="st-sec alt" id="modules"><div class="st-wrap">
-    ${head('وحدات المنصة', 'كل شي متصل… بنظام واحد', `${MODULES.length} وحدة تشتغل سوا من أول طلب لحد صرف الرواتب. البيع مجاني دائماً، والباقي بالاشتراك.`)}
-    <div class="st-mods">${MODULES.map(([ic, t, d, more]) => `<details class="st-mod"><summary>
-        <span class="st-mod-ic">${icon(ic)}</span><h3>${t}</h3><p>${d}</p><span class="st-more">اعرف أكثر <i>+</i></span></summary>
-        <ul>${more.map((m) => `<li>${icon('check', 'sm')}${m}</li>`).join('')}</ul></details>`).join('')}</div>
-  </div></section>`;
-}
-
-function inside(s) {
-  const cur = SHOTS.find(([k]) => k === s.shot) ?? SHOTS[0];
-  return `<section class="st-sec" id="inside"><div class="st-wrap">
-    ${head('من داخل البرنامج', 'شاشات حقيقية، مو تصاميم', 'هذي لقطات من مور كاش نفسه على الآيباد. اختار الشاشة وشوف.')}
-    <div class="st-tabs" role="tablist">${SHOTS.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === cur[0]}" class="${k === cur[0] ? 'on' : ''}" data-action="st-shot" data-k="${k}">${t}</button>`).join('')}</div>
-    <figure class="st-shot">
-      <div class="st-device big"><img src="${img(cur[0])}" alt="${esc(cur[2])}" width="1600" height="1199" loading="lazy"></div>
-      <figcaption><b>${cur[2]}</b><span>${cur[3]}</span></figcaption>
-    </figure>
-  </div></section>`;
-}
-
-function spotlight(id, eb, h, p, points, image, alt, flip = false) {
-  return `<section class="st-sec ${flip ? 'alt' : ''}" id="${id}"><div class="st-wrap st-split ${flip ? 'flip' : ''}">
-    <div class="st-split-text">${eyebrow(eb)}<h2>${h}</h2><p>${p}</p>
-      <ul class="st-checks">${points.map(([t, d]) => `<li><span>${icon('check', 'sm')}</span><div><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul></div>
-    <div class="st-device"><img src="${img(image)}" alt="${alt}" width="1600" height="1199" loading="lazy"></div>
-  </div></section>`;
-}
-
-function audience() {
-  return `<section class="st-sec alt" id="audience"><div class="st-wrap">
-    ${head('لمن مور كاش؟', 'مصمم لكل أنواع المحلات', 'من الكوفي شوب الصغير لسلسلة الفروع، مور كاش يدير يوم العمل كامل.')}
-    <div class="st-aud">${AUDIENCE.map(([ic, t, pts]) => `<article class="st-aud-card"><span class="st-mod-ic">${icon(ic)}</span><h3>${t}</h3>
-      <ul>${pts.map((p) => `<li>${icon('check', 'sm')}${p}</li>`).join('')}</ul></article>`).join('')}</div>
-  </div></section>`;
-}
-
-function why() {
-  return `<section class="st-sec" id="why"><div class="st-wrap">
-    ${head('لماذا مور كاش', 'خمسة أسباب تخليه الخيار الأول')}
-    <div class="st-why">${WHY.map(([ic, t, d], i) => `<article><span class="n">0${i + 1}</span><span class="st-mod-ic">${icon(ic)}</span><h3>${t}</h3><p>${d}</p></article>`).join('')}</div>
-    <p class="st-why-foot">${icon('chat', 'sm')} ودعم عربي محلي يفهمك ويرد بسرعة</p>
-  </div></section>`;
-}
-
-function testimonials(info) {
-  const list = info?.testimonials ?? [];
-  const cards = list.length
-    ? list.map((t) => `<figure class="st-quote"><span class="q">”</span><blockquote>${esc(t.quote)}</blockquote>
-        <figcaption><span class="av">${esc([...t.name][0] ?? '')}</span><div><b>${esc(t.name)}</b>${t.shop ? `<small>${esc(t.shop)}</small>` : ''}</div></figcaption></figure>`).join('')
-    : Array.from({ length: 3 }, () => `<figure class="st-quote empty"><span class="q">”</span><blockquote>مساحة لرأي أحد عملائنا</blockquote>
-        <figcaption><span class="av"></span><div><b>اسم صاحب المقهى</b><small>اسم المقهى · المدينة</small></div></figcaption></figure>`).join('');
-  return `<section class="st-sec alt" id="voices"><div class="st-wrap">
-    ${head('آراء العملاء', 'اللي يشتغلون بمور كاش')}
-    <div class="st-quotes">${cards}</div>
-  </div></section>`;
-}
-
-function pricing(s) {
-  const yearly = s.bill === 'year';
-  const P = plans();
-  const link = wa('مرحباً، عندي أكثر من فرع وأريد سعر مور كاش للسلسلة.');
-  return `<section class="st-sec" id="pricing"><div class="st-wrap">
-    ${head('الباقات والأسعار', 'ابدأ مجاناً… واشترك لما تحتاج أكثر', `أول ${TRIAL_DAYS} يوم بكل الميزات · البيع مجاني دائماً · دعم بالعربي`)}
-    <div class="st-seg-row">
-      <div class="st-seg" role="tablist">${Object.entries(KINDS).map(([k, t]) => `<button type="button" class="${s.kind === k ? 'on' : ''}" data-action="st-kind" data-k="${k}">${t}</button>`).join('')}</div>
-      <div class="st-bill"><button type="button" class="${!yearly ? 'on' : ''}" data-action="st-bill" data-k="month">شهري</button>
-        <button type="button" class="${yearly ? 'on' : ''}" data-action="st-bill" data-k="year">سنوي</button></div>
-    </div>
-    <div class="st-plans">
-      <article class="st-plan">
-        <h3>مور كاش المجاني</h3><p class="muted">لمقهى يبدأ</p>
-        <p class="st-price"><b>0</b><span>د.ع · دائماً</span></p>
-        <p class="st-price-note">أول ${TRIAL_DAYS} يوم بكل الميزات</p>
-        <ul>${FREE_LIST.map((f) => `<li>${icon('check', 'sm')}${f}</li>`).join('')}</ul>
-        <a class="st-btn light block" href="${href('signup')}">ابدأ مجاناً</a>
-      </article>
-      <article class="st-plan main">
-        <span class="st-badge">الأنسب لمقهاك</span>
-        <h3>مور كاش الكامل</h3><p class="muted">لـ${KINDS[s.kind]} · لكل فرع</p>
-        <p class="st-price"><b>${num(yearly ? P.year : P.month)}</b><span>د.ع / ${yearly ? 'سنوياً' : 'شهرياً'}</span></p>
-        <p class="st-price-note">${yearly ? 'تدفع مرة وحدة وترتاح سنة كاملة' : `أو ${num(P.year)} د.ع سنوياً`} · بلا عقود</p>
-        <ul>${PLAN_FEATURES[s.kind].map((f) => `<li>${icon('check', 'sm')}${f}</li>`).join('')}</ul>
-        <a class="st-btn dark block" href="${href('book')}">احجز عرضك المجاني</a>
-      </article>
-      <article class="st-plan plus">
-        <span class="st-badge">${icon('spark', 'sm')} بلس</span>
-        <h3>مور كاش بلس</h3><p class="muted">للي يريد يرجّع زبائنه</p>
-        <p class="st-price"><b>${num(yearly ? P.plusYear : P.plusMonth)}</b><span>د.ع / ${yearly ? 'سنوياً' : 'شهرياً'}</span></p>
-        <p class="st-price-note">${yearly ? 'تدفع مرة وحدة وترتاح سنة كاملة' : `أو ${num(P.plusYear)} د.ع سنوياً`} · بلا عقود</p>
-        <ul><li>${icon('check', 'sm')}كل ما في «مور كاش الكامل»</li>
-          <li>${icon('check', 'sm')}<span><b>رسائل أبو الكوفي:</b> عرضك يوصل إشعار لتلفون الزبون (الكل، الغايبين، ميلادهم قريب) بكوبون، هسه أو بوقت تحدده</span></li>
-          <li>${icon('check', 'sm')}<span><b>المستشار الذكي:</b> تسأله بالعراقي عن مبيعاتك وربحك ومصاريفك ومخزونك، ويقترح خطة</span></li>
-          <li>${icon('check', 'sm')}حتى ${PLUS_LIMITS.messages} رسالة و${PLUS_LIMITS.advisor} سؤال بالشهر</li></ul>
-        <a class="st-btn dark block" href="${href('signup')}">جرّبها مجاناً</a>
-        <p class="st-price-note">بالتجربة: ${TRIAL_LIMITS.messages} رسائل و${TRIAL_LIMITS.advisor} أسئلة</p>
-      </article>
-    </div>
-    <div class="st-chains">${icon('branch', 'sm')}<p><b>عندك أكثر من 3 فروع؟</b> سعر خاص حسب عدد الفروع، مع تقرير مجمّع ومساعدة بالإعداد ونقل القائمة.</p>
-      ${link ? `<a class="st-btn light" href="${link}" target="_blank" rel="noopener">${icon('chat', 'sm')} تواصل واتساب</a>` : `<a class="st-btn light" href="${href('book')}">اطلب عرض سعر</a>`}</div>
-  </div></section>`;
-}
-
-function faq() {
-  return `<section class="st-sec alt" id="faq"><div class="st-wrap st-narrow">
-    ${head('الأسئلة الشائعة', 'كل اللي تحتاج تعرفه قبل ما تبدي')}
-    <div class="st-faq">${FAQ.map(([q, a], i) => `<details ${i === 0 ? 'open' : ''}><summary>${q}<i>+</i></summary><p>${a}</p></details>`).join('')}</div>
-  </div></section>`;
-}
-
-function siteView(s) {
-  const st = S();
+function siteView() {
   loadSite();
-  // الربح الصافي ثاني قسم بعد البطل مباشرة (الرسالة الأساسية بـ marketing/strategy.md)
-  return `<div class="st" id="st-top">${nav(st)}${hero()}
-    ${spotlight('profit', 'الربح الصافي', 'تبيع هواي… بس شكد ربحت؟', 'مور كاش يحسبها كل يوم: من صافي المبيعات تنطرح كلفة المكونات اللي انباعت فعلاً، والمصاريف والرواتب ونقص المخزون، ويبقى ربحك الصافي.',
-      [['كلفة كل كوب من وصفته', 'البن والحليب والكوب بسعر شرائها'], ['«وين راحت فلوسك؟»', 'حلقة ملونة تبين كل دينار وين راح'], ['ينبهك قبل الخسارة', 'صنف كلفته أعلى من سعره؟ يبين السبب، ويمنع غلطة الكيلو بدل الغرام عند الاستلام']], 'profit', 'صفحة من المبيعات للربح الصافي في مور كاش', true)}
-    ${trusted(st.info)}${challenge()}${modules()}${inside(st)}
-    ${spotlight('floor', 'المبيعات والصالة', 'كاشير أسرع… وصالة مرتبة', 'من الطاولة للتحضير للدفع، تدفق واحد واضح بلا أوراق.',
-      [['خريطة الطاولات', 'المشغولة بمبلغها والفارغة بلمسة'], ['من الطاولة للباريستا', 'الطلب يوصل لشاشة التحضير لحظة الدفع'], ['دفع مقسّم', 'نقد وكي بنفس الطلب، والباقي محسوب']], 'floor', 'خريطة الطاولات عند حفظ الطلب')}
-    ${spotlight('team', 'الموظفون والرواتب', 'رواتب تنحسب وحدها', 'الحضور من جهاز الكاشير، والتأخير والإضافي والسحوبات تنحسب تلقائياً لحد القسيمة.',
-      [['حضور برمز الموظف', 'شاشة وحدة على الكاشير لكل الموظفين'], ['سحب من الراتب', 'ينخصم من راتب نفس الشهر بنهايته'], ['قسيمة مفصّلة', 'تنطبع أو تنرسل واتساب، والصرف يقفل الشهر']], 'hr-payroll', 'كشف الرواتب في مور كاش')}
-    ${spotlight('loyalty', 'العملاء والولاء', 'منو گال لازم تختار بين النقاط والخصم والرصيد؟', 'ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.',
-      [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه أو ياخذ خصم'], ['بطاقة أختام', 'كل 6 أكواب السابع مجاناً، أو العدد اللي تختاره'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']], 'customer', 'ملف الزبون على الطلب في مور كاش', true)}
-    ${audience()}${why()}${testimonials(st.info)}${pricing(st)}${faq()}${footer()}${waFloat()}</div>`;
+  if (typeof document === 'undefined') return page(ctx()); // الاختبارات
+  top = landing?.host.isConnected ? document.getElementById('app').scrollTop : 0;
+  // زر «ادخل المقهى التجريبي» داخل الـShadow يضغط هذا المخفي (أفعال البرنامج على #app)
+  return `<div id="site-host">${DEMO() ? '<button type="button" hidden data-action="demo-enter"></button>' : ''}</div>`;
 }
+
+onRendered(() => {
+  const slot = document.getElementById('site-host');
+  if (!slot) return;
+  const { info } = S();
+  if (!landing) {
+    const host = document.createElement('div');
+    slot.append(host); // قبل البناء: القياسات تحتاج عرضاً حقيقياً
+    landing = { host, info: undefined, page: mountLanding(host, ctx()) };
+  }
+  const active = landing.host.shadowRoot.activeElement;
+  if (landing.host.parentElement !== slot) slot.append(landing.host);
+  if (landing.info !== info) { landing.info = info; landing.page.sync(info); }
+  if (top) document.getElementById('app').scrollTop = top;
+  active?.focus({ preventScroll: true });
+});
 
 // ---------------------------------------------------------------- صفحة «احجز عرضك المجاني»
 function bookView() {
@@ -13634,36 +13903,14 @@ function bookView() {
 }
 
 // ---------------------------------------------------------------- التفاعل
-// تبديل اللقطة أو الباقة يغيّر قسماً واحداً: نستبدله وحده بدل إعادة رسم الموقع كله (ألف عنصر وعشرين صورة)
-function patch(id, html) {
-  const el = document.getElementById(id);
-  if (!el) { render(); return; }
-  const t = document.createElement('template');
-  t.innerHTML = html.trim();
-  el.replaceWith(t.content);
-}
-
-function scrollToSection(id) {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
 on({
+  // روابط الأقسام بصفحة الحجز: للرئيسية ثم للقسم
   'st-go': (el) => {
-    const id = el.dataset.to;
     S().menu = false;
-    if (location.hash && !['#/', '#', '#/site'].includes(location.hash)) {
-      location.hash = state.shop ? '#/site' : '#/';
-      setTimeout(() => scrollToSection(id), 120);
-      return;
-    }
-    render();
-    requestAnimationFrame(() => scrollToSection(id));
+    location.hash = state.shop ? '#/site' : '#/';
+    setTimeout(() => landing?.page.go(el.dataset.to), 120);
   },
   'st-menu': () => { S().menu = !S().menu; render(); },
-  'st-shot': (el) => { S().shot = el.dataset.k; patch('inside', inside(S())); },
-  'st-bill': (el) => { S().bill = el.dataset.k; patch('pricing', pricing(S())); },
-  'st-kind': (el) => { S().kind = el.dataset.k; patch('pricing', pricing(S())); },
   'st-lead': (_el, _e, d) => busy(async () => {
     const st = S();
     await post('/api/leads', {
