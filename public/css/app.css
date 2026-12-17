@@ -2154,3 +2154,12 @@ h1 { color: var(--heading); }
 .qg-cats button, .qg-item { border-color: var(--line); }
 .qg-sticky { background: rgb(238 244 242 / 94%); }
 .qg-bar button { border-radius: 999px; }
+
+/* صفحة الحجز: نفس شريط الموقع البترولي العائم (2026-12-18) */
+:root .st-book .st-nav, :root:not([data-theme="dark"]) .st-book .st-nav, :root[data-theme="dark"] .st-book .st-nav { background: none; border: 0; padding: 12px 12px 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.st-book .st-nav-in { width: 100%; max-width: none; box-sizing: border-box; min-height: 64px; height: auto; padding: 8px 20px 8px 8px; border-radius: 999px; background: #062c30; color: #fff; box-shadow: 0 14px 30px -18px rgb(6 44 48 / 70%); }
+.st-book .st-nav .st-logo, .st-book .st-nav .st-links button, .st-book .st-nav .st-burger { color: #fff; }
+.st-book .st-nav .st-btn { border-radius: 999px; }
+.st-book .st-nav .st-btn.ghost { background: none; color: #fff; border: 1px solid rgb(255 255 255 / 20%); }
+.st-book .st-nav .st-btn.dark { background: #b4c83d; border-color: #b4c83d; color: #062c30; }
+.st-book .st-nav .st-burger { background: rgb(255 255 255 / 8%); border: 1px solid rgb(255 255 255 / 20%); border-radius: 50%; }

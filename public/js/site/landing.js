@@ -54,6 +54,9 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 
 
 
+<section class="facts"><div class="wrap" id="facts">${FACTS.map(([n, h, p, v]) => `<div class="fact"><div>${n}</div><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+  <p class="wrap trust" id="trust" hidden></p>
+</section>
 <section class="cost" id="cup"><div class="pin"><div class="wrap">
   <div class="bill">
     <h2>كوب لاتيه واحد، مفكّك</h2>
@@ -63,9 +66,6 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
   </div>
   <div class="cupbox"><canvas id="c-cost" role="img" aria-label="مجسم ثلاثي الأبعاد لكوب لاتيه ينفك إلى كوب وبن وحليب"></canvas></div>
 </div></div></section>
-<section class="facts"><div class="wrap" id="facts">${FACTS.map(([n, h, p, v]) => `<div class="fact"><div><svg class="ringy" viewBox="0 0 50 50" aria-hidden="true" style="--o:${132 * (1 - v)}"><circle cx="25" cy="25" r="21"/><circle cx="25" cy="25" r="21"/></svg>${n}</div><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
-  <p class="wrap trust" id="trust" hidden></p>
-</section>
 <section class="pains"><div class="wrap two">
   <div><h2>دفتر وذاكرة، والفلوس تضيع بالنص</h2>
     <p class="lead">المقهى يشتغل كل يوم، بس الحسابات مبعثرة بين الدرج والدفتر وراس صاحب المحل.</p>
@@ -84,7 +84,8 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 <section class="plat" id="platform"><div class="wrap">
   <div class="top2"><div><h2>كل شي متصل بنظام واحد</h2><p class="sub"><b>${MODULES.length}</b> وحدة تشتغل سوا</p></div>
   <p class="lead">من أول طلب لحد صرف الرواتب. البيع مجاني دائماً، والباقي بالاشتراك. افتح أي وحدة وشوف تفاصيلها.</p></div>
-  <div class="pillars" id="pillars">${GROUPS.map(([t, ks]) => `<div class="pillar"><h3>${t}</h3>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
+  <div class="cats" id="cats" role="group" aria-label="أقسام المنصة">${GROUPS.map(([t], i) => `<button type="button" aria-pressed="${!i}">${t}</button>`).join('')}</div>
+  <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
 </div></section>
 
 <section class="screens" id="screens"><div class="wrap top2"><div><h2>شاشات حقيقية، مو تصاميم</h2><p class="sub"><b>${SHOTS.length}</b> لقطة من مور كاش نفسه</p></div>
@@ -119,8 +120,8 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 </div></section>
 
 <section class="final" id="start"><canvas id="c-beans" aria-hidden="true"></canvas><div class="wrap two">
-  <h2>جاهز تفتح الدرج؟</h2>
-  <div><p class="lead">ابدأ مجاناً اليوم، أو احجز عرضك ونوريك مور كاش على مقهاك.</p><div class="row"><a class="btn dark big" href="${href('signup')}">ابدأ مجاناً</a><a class="btn ink big" href="${href('book')}">احجز عرضك المجاني</a></div></div>
+  <h2>هسا تكدر تعرف شكد ربحت.</h2>
+  <div><p class="lead">ابدأ مجاناً اليوم، أو احجز عرضك ونوريك مور كاش على مقهاك.</p><div class="row"><a class="btn big" href="${href('signup')}">ابدأ مجاناً</a><a class="btn line big" href="${href('book')}">احجز عرضك المجاني</a></div></div>
 </div></section>
 </main>
 
@@ -152,7 +153,6 @@ export function mountLanding(host, ctx) {
   $('#chips').innerHTML = CHIPS.map(([, ic, t, d], i) => `<button type="button" aria-pressed="${!i}"><b>${icon(ic)}${t}</b><small>${d}</small></button>`).join('');
 
   // ---- الأرقام
-  seen($('#facts'), (e) => e.classList.add('seen'));
   seen($('.book'), (e) => e.classList.add('seen'));
 
   // ---- حساب الكوب: الأرقام تنحسب هنا من سعر المادة × الكمية
@@ -170,7 +170,7 @@ export function mountLanding(host, ctx) {
   app.addEventListener('scroll', () => { if (root.host.isConnected) onScroll(); }, { passive: true });
 
   // ---- تشريح شاشة البيع (الإحداثيات نسبة من اللقطة)
-  const STOPS = [[22.3, 33.5, 'الأصناف بصورها', 'أشهر الأصناف تطلع بصور جاهزة حسب الاسم، أو ترفع صورك. لمسة وحدة تختار الصنف.'], [33, 11.8, 'الأقسام والبحث', 'قهوة ساخنة، باردة، شاي، حلويات. أو اكتب أول حرفين من الاسم.'], [8, 61.5, 'تنبيه «قليل»', 'الصنف يحذرك قبل ما يخلص، والخلصان يطلع «نفد» وما ينباع.'], [64, 31, 'أسطر الطلب', 'زيد ونقّص بلمسة، والحجم ونوع الحليب يبينون تحت كل صنف.'], [71, 18.2, 'الزبون على الطلب', 'اكتب رقم موبايله: نقاطه ورصيده وطلبه المعتاد قدامك.'], [58, 91, 'حفظ على طاولة', 'الطلب ينحفظ على طاولته، وتبقى التذكرة مفتوحة لحد الدفع.'], [73, 94.4, 'الدفع', 'نقد أو كي أو الاثنين بنفس الطلب، والباقي محسوب.'], [36.2, 5.6, 'حالة الاتصال', 'انقطع النت؟ البيع يستمر، وكل شي يتزامن وحده لما يرجع.']];
+  const STOPS = [[38.8, 27.3, 'الأصناف بصورها', 'أشهر الأصناف تطلع بصور جاهزة حسب الاسم، أو ترفع صورك. لمسة وحدة تختار الصنف.'], [31, 15.6, 'الأقسام والبحث', 'قهوة ساخنة، باردة، شاي، حلويات. أو اكتب أول حرفين من الاسم.'], [4.9, 72.6, 'تنبيه «قليل»', 'الصنف يحذرك قبل ما يخلص، والخلصان يطلع «نفد» وما ينباع.'], [64, 31.4, 'أسطر الطلب', 'زيد ونقّص بلمسة، والحجم ونوع الحليب يبينون تحت كل صنف.'], [71.3, 16.1, 'الزبون على الطلب', 'اكتب رقم موبايله: نقاطه ورصيده وطلبه المعتاد قدامك.'], [55.1, 88, 'حفظ على طاولة', 'الطلب ينحفظ على طاولته، وتبقى التذكرة مفتوحة لحد الدفع.'], [64, 93.8, 'الدفع', 'نقد أو كي أو الاثنين بنفس الطلب، والباقي محسوب.'], [34, 3.5, 'حالة الاتصال', 'انقطع النت؟ البيع يستمر، وكل شي يتزامن وحده لما يرجع.']];
   const pad = $('#anat-pad'); let stop = 0, timer = 0, touring = !still;
   pad.insertAdjacentHTML('beforeend', STOPS.map(([x, y, t], i) => `<button type="button" class="pin-n" style="left:${x}%;top:${y}%" aria-label="${t}">${i + 1}</button>`).join(''));
   $('#bars').innerHTML = STOPS.map(() => '<i></i>').join('');
@@ -196,6 +196,7 @@ export function mountLanding(host, ctx) {
   tilt(pad, -9, 5, 14); tilt($('#view-pad'), 9, 5, 14); tilt($('#card'), -16, 8, 34);
 
   // ---- المنصة: 18 وحدة بثلاث مجاميع
+  $('#cats').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const i = [...$('#cats').children].indexOf(b); press($('#cats'), i); [...$('#mods').children].forEach((g, j) => { g.hidden = j !== i; }); };
 
 
   // ---- شريط الشاشات
