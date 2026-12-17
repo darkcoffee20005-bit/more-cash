@@ -405,10 +405,10 @@ const PAGES = {
     const topMax = Math.max(1, ...d.topItems.map((i) => i.net));
     return `<div class="page-head"><h1>اليوم في ${esc(s.settings?.name ?? '')}</h1><span class="muted">${d.today}</span></div>
       <div class="kpis">
-        <div class="kpi lead"><span class="k-ic">${icon('cash')}</span><span class="label">صافي المبيعات</span><b>${money(t.net)}</b>${delta(t.net, y.net)}</div>
-        <div class="kpi"><span class="k-ic">${icon('receipt')}</span><span class="label">الإيصالات</span><b class="num">${t.salesCount}</b>${delta(t.salesCount, y.salesCount)}</div>
-        <div class="kpi"><span class="k-ic">${icon('tag')}</span><span class="label">متوسط الفاتورة</span><b>${money(t.avgSale)}</b>${delta(t.avgSale, y.avgSale)}</div>
-        <div class="kpi"><span class="k-ic">${icon('chart')}</span><span class="label">صافي الربح</span><b style="color:${t.netProfit < 0 ? 'var(--bad)' : 'inherit'}">${money(t.netProfit ?? t.profit)}</b><span class="muted small">بعد كلفة المبيعات ${money(t.cogs)}${t.expenses ? ' والمصروفات' : ''}</span></div>
+        <div class="kpi lead ${t.netProfit < 0 ? 'pf-loss' : ''}"><span class="label">صافي الربح</span><b>${money(t.netProfit ?? t.profit)}</b><span class="small" style="opacity:.8">بعد كلفة المبيعات ${money(t.cogs)}${t.expenses ? ' والمصروفات' : ''}</span></div>
+        <div class="kpi"><span class="label">صافي المبيعات</span><b>${money(t.net)}</b>${delta(t.net, y.net)}</div>
+        <div class="kpi"><span class="label">الإيصالات</span><b class="num">${t.salesCount}</b>${delta(t.salesCount, y.salesCount)}</div>
+        <div class="kpi"><span class="label">متوسط الفاتورة</span><b>${money(t.avgSale)}</b>${delta(t.avgSale, y.avgSale)}</div>
       </div>
       <div class="row wrap">
         ${d.openShift ? `<span class="pill ok">${icon('clock', 'sm')} وردية #${d.openShift.number} مفتوحة · ${esc(d.openShift.openedByName)}</span>` : '<span class="pill">لا وردية مفتوحة</span>'}

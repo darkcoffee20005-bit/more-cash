@@ -1,10 +1,10 @@
-// الوضع الليلي هو الافتراضي (قرار المالك 2026-12-04) للبرنامج والموقع، والموظف يقدر يرجع للنهاري من زر الشمس (localStorage).
+// الوضع النهاري هو الافتراضي (قرار المالك 2026-12-17 مع اعتماد التصميم الجديد؛ كان الليلي من 2026-12-04)، والليلي من زر القمر ويُحفظ على الجهاز (localStorage).
 // صفحات الزبون (طلب الطاولة #/q والبيجر #/p وبطاقتي #/c) فاتحة دائماً: تنفتح على تلفون الزبون وبهوية المقهى.
 const KEY = 'mc_theme';
 const PUBLIC = new Set(['q', 'p', 'c']);
 
 export function userTheme() {
-  try { return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
 }
 
 export function setUserTheme(t) {

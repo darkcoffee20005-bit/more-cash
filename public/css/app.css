@@ -1728,7 +1728,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 @media (max-width: 600px) { .ring-wrap { grid-template-columns: 1fr; justify-items: center; } .ring-legend { width: 100%; } }
 /* صفحة المصروفات والربح (2026-12-04) */
 .pf-kpis .kpi.lead b { color: #fff; }
-.pf-kpis .kpi.pf-loss { background: linear-gradient(135deg, #a23a2c, #6e2017); }
+.kpi.lead.pf-loss { background: linear-gradient(135deg, #a23a2c, #6e2017); }
 .pf-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .pf-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .pf-head h2 { margin: 0; margin-inline-end: auto; }
@@ -2001,3 +2001,74 @@ button.qg-where small { font-size: .72rem; font-weight: 700; opacity: .85; paddi
 .qg-confirm p { margin: 0; line-height: 1.7; color: #24302b; }
 .qg-btn.ghost { background: #eef5f2; color: #073c3c; border: 1px solid #cfe2d8; }
 .qg-link { border: 0; background: none; color: #55665f; text-decoration: underline; font: inherit; padding: 6px; cursor: pointer; }
+
+/* ================================================================ التصميم المعتمد (قرار المالك 2026-12-17)
+   أسلوب Kivo بهوية مور كاش: شريط علوي وشريط جانبي عائمان بحواف دائرية على أرضية النعناع، أزرار وشرائح دائرية الأطراف،
+   بطاقات بيضاء بحدود رفيعة، عناوين Alexandria عريضة، وبطاقة الصنف بيضاء صورتها فوق والاسم والسعر تحت. */
+:root { --r-lg: 20px; --r-xl: 24px; --glow: 0 14px 30px -14px rgb(104 123 27 / 70%); }
+body { background: var(--bg); }
+h1, h2 { font-family: "Alexandria", var(--font-display); font-weight: 700; }
+h1 { color: var(--heading); }
+
+.shell { gap: 10px; padding: 10px; padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+.topbar { border-radius: 999px; padding: 0 8px; padding-inline-start: 22px; background: var(--brand-800); box-shadow: 0 12px 28px -18px rgb(6 44 48 / 55%); }
+.tb-btn { border-radius: 999px; }
+.rail { border-radius: 24px; box-shadow: 0 18px 40px -28px rgb(6 44 48 / 60%); }
+.rail > a:not(.rail-brand) { border-radius: 999px; }
+
+.btn { border-radius: 999px; }
+.btn.sm { border-radius: 999px; }
+.btn.lg { border-radius: 999px; }
+.btn.primary { box-shadow: var(--glow); }
+.btn.primary:disabled { box-shadow: none; }
+.icon-btn { border-radius: 999px; }
+.chip { border-radius: 999px; }
+.seg { border-radius: 999px; }
+.seg button { border-radius: 999px; }
+.search-box input { border-radius: 999px; background: var(--surface); border-color: var(--line); }
+
+/* شرائح الأقسام: البيضاء عادية والمختارة بترولية */
+.cat-chip { border-radius: 999px; background: var(--surface); border-color: var(--line); color: var(--ink-2); }
+.cat-chip.on { background: var(--brand-900); border-color: var(--brand-900); color: #fff; box-shadow: none; }
+.cat-chip.on::before { background: var(--gold); }
+
+/* بطاقة الصنف: بيضاء، الصورة فوق بحواف دائرية، والاسم والسعر تحت */
+.tiles { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+.tile { aspect-ratio: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 18px; background: var(--surface); }
+.tile .t-media { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 5 / 4; border-radius: 13px; display: block; }
+.tile .t-emoji { display: grid; padding-bottom: 0; }
+.tile .t-info { position: static; padding: 0 6px 4px; background: none; color: var(--ink); gap: 1px; }
+.tile.out .t-info { background: none; }
+.tile .t-name { text-shadow: none; font-size: .92rem; }
+.tile .t-price { color: var(--muted); opacity: 1; }
+.tile .t-flag { top: 12px; inset-inline-end: 12px; }
+
+/* نافذة الطلب */
+.ticket { border-radius: 24px; }
+.line { border-radius: 16px; background: var(--surface); border-color: var(--line); }
+.l-step { border-radius: 999px; background: var(--surface-3); border-color: transparent; }
+.l-step button { border-radius: 50%; background: var(--surface); }
+.charge { border-radius: 999px; box-shadow: var(--glow); }
+.charge:disabled { box-shadow: none; }
+.customer-chip, .ticket-meta select { border-radius: 999px; }
+
+/* بطاقات الأرقام: بلا أيقونات، والبارزة بترولية ورقمها ليموني */
+.kpi { border-radius: 20px; }
+.kpi .k-ic { display: none; }
+.kpi:has(.k-ic) { padding-inline-end: 18px; }
+.kpi b { font-family: "Alexandria", var(--font-display); font-size: 1.6rem; }
+.kpi.lead { background: radial-gradient(120% 120% at 50% 120%, var(--brand-700) 0%, var(--brand-900) 60%, var(--brand-800) 100%); }
+.kpi.lead b { color: var(--gold); }
+.kpi.lead.pf-loss b { color: #fff; }
+
+.modal { border-radius: 24px; }
+.admin-nav { background: transparent; border-inline-end: 0; }
+.admin-nav a { border-radius: 999px; }
+.admin > .page { width: 100%; min-width: 0; }
+@media (max-width: 1279px) { .rail > a:not(.rail-brand) { border-radius: 16px; } }
+/* الهاتف: الشريطان بعرض الشاشة كما كانا (العائم يقص الأزرار) */
+@media (max-width: 600px) {
+  .shell { gap: 0; padding: 0; }
+  .topbar, .rail { border-radius: 0; box-shadow: none; }
+  .topbar { padding-inline: 12px 8px; }
+}

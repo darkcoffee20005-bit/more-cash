@@ -571,8 +571,9 @@ try {
   await page.waitForSelector('.tile');
   await page.waitForSelector('.tile:has-text("ماء") .t-emoji:has-text("🧊")').catch(() => errors.push('chosen emoji not on POS tile'));
   await page.waitForSelector('.tile:has-text("موكا") img.t-media').catch(() => errors.push('item photo not on POS tile'));
-  const sq = await page.$eval('.tile', (el) => { const r = el.getBoundingClientRect(); return Math.abs(r.width - r.height); });
-  if (sq > 2) errors.push(`POS tile not square (${sq}px)`);
+  // التصميم المعتمد 2026-12-17: الصورة 5:4 فوق، والاسم والسعر تحتها (لا فوقها)
+  const tl = await page.$eval('.tile', (el) => { const m = el.querySelector('.t-media').getBoundingClientRect(); const i = el.querySelector('.t-info').getBoundingClientRect(); return { ratio: m.width / m.height, below: i.top >= m.bottom - 1 }; });
+  if (Math.abs(tl.ratio - 1.25) > 0.03 || !tl.below) errors.push(`POS tile layout: ${JSON.stringify(tl)}`);
   await shot('23e-pos-square-tiles');
   await page.goto(`http://127.0.0.1:${PORT}/#/admin/inventory`);
   await page.waitForSelector('[data-action="rcv-open"]');
