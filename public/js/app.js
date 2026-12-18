@@ -80,13 +80,14 @@ export const views = {
     // الليلي افتراضي للبرنامج والموقع؛ صفحات الزبون فاتحة (theme.js)
     applyTheme(parseHash().route);
     if (!s.ready) return '<div class="auth-panel" style="height:100%"><p class="muted">جارٍ التحميل…</p></div>';
-    if (s.fatal) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
+    // الموقع التعريفي وصفحة الحجز يفتحان حتى لو القاعدة ما متوفرة (معاينة Vercel بلا MONGODB_URI، أو انقطاع)
+    if (s.fatal && !['site', 'book'].includes(parseHash().route)) return `<div class="auth-panel" style="height:100%"><div class="card pad stack" style="max-width:520px">${icon('alert')}<h2>لا يمكن تشغيل النظام الآن</h2><p>${esc(s.fatal)}</p><button class="btn primary" data-action="reload">إعادة المحاولة</button></div></div>`;
     if (parseHash().route === 'platform') return platform.platformView(s);
     if (parseHash().route === 'q') return qrGuest.guestView(s);
     if (parseHash().route === 'p') return pager.pagerView(s);
     if (parseHash().route === 'c') return cardPage.cardView(s);
     if (parseHash().route === 'site') return site.siteView(s);
-    if (parseHash().route === 'book' && s.shop) return site.bookView(s);
+    if (parseHash().route === 'book' && (s.shop || s.fatal)) return site.bookView(s);
     if (s.shop?.disabled) return account.disabledView(s);
     // حساب ينتظر موافقة المزوّد: صفحة الاشتراك فقط؛ وصفحة التجديد عند طلبها
     if (s.shop && (s.shop.subscription?.status === 'pending' || s.subPage)) return subscription.subscriptionView(s);
