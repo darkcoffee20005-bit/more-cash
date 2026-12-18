@@ -33,7 +33,7 @@ test('الصفحة الرئيسية، إنشاء حساب مقهى جديد، ث
   assert.match(text(html), /بنظام واحد/);
   assert.match(html, /href="#\/signup"/);
   clean(html, 'الرئيسية');
-  for (const part of ['كوب لاتيه واحد', 'شاشات حقيقية', 'كل شي متصل بنظام واحد', 'واشترك لما تحتاج أكثر', '50,000', 'كل اللي تحتاج تعرفه']) assert.match(text(html), new RegExp(part));
+  for (const part of ['كوب لاتيه واحد', 'يوم كامل بمقهاك', 'كل شي متصل بنظام واحد', 'واشترك لما تحتاج أكثر', '50,000', 'كل اللي تحتاج تعرفه']) assert.match(text(html), new RegExp(part));
   assert.equal(html.match(/جرّب مجاناً/g).length, 1, 'قرار المالك 2026-12-17: «جرّب مجاناً» على الباقة الأولى فقط');
   await go('#/book'); html = screen(); clean(html, 'احجز عرضك'); assert.match(html, /data-form="st-lead"/);
   await go('#/login'); html = screen(); clean(html, 'الدخول'); assert.match(text(html), /تسجيل الدخول/);
