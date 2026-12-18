@@ -14025,7 +14025,9 @@ const DEMO_PAGE = () => !!globalThis.MORECASH_DEMO_PAGE;
 const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWith('vercel.app');
 // المحاكي (صفحة واحدة خارج الموقع) يضبط مكان الصور بنفسه
 const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
-const img = (name) => `${BASE()}/img/site/${name}.webp`;
+// المتصفح يحتفظ بالصور يوماً كاملاً: غيّر الرقم مع كل لقطات جديدة
+const SHOTS_V = '20261218';
+const img = (name) => `${BASE()}/img/site/${name}.webp?v=${SHOTS_V}`;
 const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
 const PRICE = { ...DEFAULT_PRICES };
 // السعر من إعدادات المزوّد (نفس صفحة الاشتراك)، والقيم الثابتة احتياط قبل التحميل

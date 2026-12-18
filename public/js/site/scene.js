@@ -11,7 +11,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 // ------------------------------------------------------------ أدوات
 function stage(canvas, fov = 30) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene();
@@ -37,13 +37,22 @@ function stage(canvas, fov = 30) {
 
 /** حلقة رسم تشتغل فقط والمشهد ظاهر */
 function loop(canvas, resize, draw, renderer) {
-  let on = false, raf = 0, last = 0, slow = 0, n = 0;
+  const least = Math.min(devicePixelRatio || 1, 1.5); // أقل دقة: تحتها يصير المجسم مغوّش
+  let on = false, raf = 0, last = 0, slow = 0, n = 0, warm = 0, half = false, odd = false, skipped = 0;
   const tick = (now) => {
     raf = 0; if (!on) return;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
-    // جهاز ضعيف: إذا أغلب الرسمات بطيئة ننزل الدقة درجة (بدل التقطيع)
-    n += 1; if (dt > 0.03) slow += 1;
-    if (n === 45) { const pr = renderer.getPixelRatio(); if (slow > 27 && pr > 0.8) { renderer.setPixelRatio(Math.max(0.75, pr * 0.75)); resize(canvas.clientWidth, canvas.clientHeight); } n = slow = 0; }
+    const gap = (now - last) / 1000 || 0.016, dt = Math.min(0.05, gap + skipped); skipped = 0; last = now;
+    // جهاز ضعيف فعلاً (أقل من ~22 رسمة بالثانية): ننزل الدقة لحد `least` وبعدها نرسم رسمة وننطي رسمة. وضع توفير الطاقة (30 رسمة) مو بطء، وأول ثواني التحميل ما تنحسب
+    if (warm < 60) warm += 1;
+    else {
+      n += 1; if (gap > 0.045) slow += 1;
+      if (n === 60) {
+        const pr = renderer.getPixelRatio();
+        if (slow > 40) { if (pr > least) { renderer.setPixelRatio(Math.max(least, pr * 0.85)); resize(canvas.clientWidth, canvas.clientHeight); } else half = true; }
+        n = slow = 0;
+      }
+    }
+    if (half && (odd = !odd)) { skipped = dt; raf = requestAnimationFrame(tick); return; }
     draw(dt, now / 1000);
     if (!still) raf = requestAnimationFrame(tick);
   };
@@ -146,6 +155,8 @@ export function heroScene(canvas, first, img) {
   const sg = new T.ShapeGeometry(rounded(W, H, 0.11), 18), uv = sg.attributes.uv, ps = sg.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / W + 0.5, ps.getY(i) / H + 0.5);
   const screenMat = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  // كتابة الشاشة أوضح: نختار نسخة أدق من الصورة المصغّرة
+  screenMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor *= texture2D(map, vMapUv, -0.8);\n#endif'); };
   const screen = new T.Mesh(sg, screenMat); screen.position.z = 0.008;
   const backTex = canvasTex(512, 512, (g) => meem(g, 256, 256, 400, '#b4c83d', '#ffffff')); backTex.paint();
   const back = new T.Mesh(new T.PlaneGeometry(1.1, 1.1), new T.MeshBasicMaterial({ map: backTex, transparent: true }));
