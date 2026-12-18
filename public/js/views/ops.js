@@ -139,7 +139,7 @@ export const routes = {
       ${loyaltyCard(L)}
       ${stampsCardAdmin(s)}
       <div class="toolbar"><div class="seg"><button class="${away || bday ? '' : 'on'}" data-action="customers-away" data-v="all">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="away">الغائبون (${L.awayDays} يوم+)</button><button class="${bday ? 'on' : ''}" data-action="customers-away" data-v="bday">أعياد الميلاد</button></div>
-        ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
+        ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف أو رقم البطاقة" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
       ${bday ? `<p class="muted small" style="margin:0">أعياد ميلاد الأيام السبعة القادمة. هنّئهم بواتساب${loyalty && L.birthdayPoints ? `، وهديتهم ${L.birthdayPoints} نقطة تنضاف تلقائياً إذا زاروا خلال 3 أيام من عيد ميلادهم` : ''}.</p>` : ''}
       <div class="table-wrap"><table>

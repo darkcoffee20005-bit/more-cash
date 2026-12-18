@@ -767,7 +767,9 @@ export function createSales(ctx) {
       return (await C('customers').find({ lastVisitAt: { $lt: before }, phone: { $ne: null } }).sort({ lastVisitAt: 1 }).limit(200).toArray()).map((c) => out(c));
     }
     const s = String(search).trim().slice(0, 40);
-    const q = s ? { $or: [{ name: { $regex: escapeRegex(s), $options: 'i' } }, { phone: { $regex: escapeRegex(s) } }] } : {};
+    // رقم بطاقة الولاء (MC-5472-7170): ممسوح بقارئ رموز أو مكتوب، بالأرقام العربية هم
+    const no = s.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/^mc/i, '').replace(/[\s·-]/g, '');
+    const q = s ? { $or: [...(/^\d{4,8}$/.test(no) ? [{ cardNo: { $regex: `^${no}` } }] : []), { name: { $regex: escapeRegex(s), $options: 'i' } }, { phone: { $regex: escapeRegex(s) } }] } : {};
     return (await C('customers').find(q).sort({ lastVisitAt: -1, name: 1 }).limit(100).toArray()).map((c) => out(c));
   }
 
@@ -806,14 +808,25 @@ export function createSales(ctx) {
     }
   }
 
+  /** رقم بطاقة الولاء: 8 أرقام ثابتة للعميل، تنعطى أول مرة تنفتح بطاقته (ما تبدي بصفر حتى ما تشبه رقم الموبايل) */
+  async function withCardNo(c) {
+    for (let i = 0; i < 5 && !c.cardNo; i++) {
+      const cardNo = String(10_000_000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90_000_000));
+      try { await C('customers').updateOne({ _id: c._id, cardNo: { $exists: false } }, { $set: { cardNo } }); } catch (e) { if (!isDup(e)) throw e; }
+      c = await C('customers').findOne({ _id: c._id }) ?? c;
+    }
+    return c;
+  }
+
   /**
    * «بطاقتي»: ما يراه الزبون على هاتفه (صفحة الطلب، البيجر، رابط البطاقة). بلا هاتفه الكامل ولا سجل مشترياته.
    * المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه (1 نقطة = 1 د.ع: طلبه المعتاد أو أغلى صنف تكفيه)،
    * رصيد المحفظة، هدية عيد الميلاد القريبة، والعروض (كوبونات المقهى المعلّمة «تظهر للزبائن»).
    */
   async function customerCard(customerId) {
-    const c = await C('customers').findOne({ _id: customerId });
-    if (!c) return null;
+    const found = await C('customers').findOne({ _id: customerId });
+    if (!found) return null;
+    const c = await withCardNo(found);
     const settings = planSettings(await getSettings(db));
     const L = loyaltyOf(settings);
     const SC = stampsOf(settings);
@@ -836,7 +849,7 @@ export function createSales(ctx) {
     const offers = coupons.filter((x) => (!x.expiresAt || new Date(x.expiresAt) > now()) && (x.maxUses === null || x.uses < x.maxUses) && !(x.oncePerCustomer && used.has(x._id)))
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
-      shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, loyalty: L.enabled,
+      shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, cardNo: c.cardNo ?? null, loyalty: L.enabled,
       tier: tier ? { id: tier.id, name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
       // progressBp: كم قطع من المستوى الحالي للتالي (للشريط فقط، بلا مبلغ صرفه)
       // pointsLeft (2026-12-07، طلب المالك): «باقي X نقطة» بدل الدينار — النقاط اللي يجمعها الزبون لحد ما يوصل المستوى (حسب نسبة النقاط ومستواه الحالي)

@@ -1649,7 +1649,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .r-logo { max-width: 42mm; max-height: 22mm; object-fit: contain; filter: grayscale(1) contrast(1.2); margin: 0 auto 4px; display: block; }
 .inv-logo { max-width: 120px; max-height: 70px; object-fit: contain; margin-bottom: 6px; display: block; }
 .pg-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
-.lc-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; flex: none; }
 .qg-logo-sm { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
 
 .qg { background: var(--surface-2); }
@@ -1871,42 +1870,13 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 /* بطاقة الأختام («كل 6 أكواب، السابع مجاناً»): على بطاقة الزبون (فاتحة دائماً) وبنافذة العميل بالكاشير */
 
 
-/* «بطاقتي» 2026-12-06: كارت عضوية حقيقي + كارت أختام ورقي */
-.lc-hero { --t1: #0a4f52; --t2: #062f31; --tc: #dfe9a6; --tc2: #b9c955; position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 1.586; min-height: 190px; border-radius: 22px; padding: 18px 20px; color: #fff;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
-  background: radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 14%), transparent 55%), linear-gradient(140deg, var(--t1), var(--t2));
-  box-shadow: 0 18px 40px -14px rgb(6 47 49 / 55%), inset 0 1px 0 rgb(255 255 255 / 18%); }
-.lc-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
-  background: radial-gradient(circle at 92% 18%, rgb(255 255 255 / 10%) 0 70px, transparent 71px), radial-gradient(circle at 105% 105%, rgb(255 255 255 / 7%) 0 120px, transparent 121px),
-    repeating-linear-gradient(-35deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 14px); }
-.lc-hero::after { content: ""; position: absolute; inset: -40% auto -40% -60%; width: 40%; z-index: -1; transform: rotate(20deg);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 16%), transparent); animation: lc-shine 6s ease-in-out infinite; }
-@keyframes lc-shine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
-.lc-hero.t-bronze { --t1: #5a3b24; --t2: #2f1e12; --tc: #f0c69a; --tc2: #c98a52; }
-.lc-hero.t-silver { --t1: #3d4b52; --t2: #1c252a; --tc: #e8eef1; --tc2: #a9b7bf; }
-.lc-hero.t-gold { --t1: #5c4a12; --t2: #2c2208; --tc: #ffe08a; --tc2: #d7ae3e; }
-.lc-hero.t-diamond { --t1: #1d3f66; --t2: #101f38; --tc: #cfe8ff; --tc2: #7fb6ea; }
-.lc-hero-top { display: flex; align-items: center; gap: 10px; }
-.lc-hero-top .lc-logo { width: 38px; height: 38px; border-radius: 11px; }
-.lc-mark { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: rgb(255 255 255 / 14%); color: var(--tc); flex: none; }
-.lc-shop { flex: 1; min-width: 0; font-weight: 800; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: .8rem; font-weight: 800; color: #1d1a10;
-  background: linear-gradient(135deg, var(--tc), var(--tc2)); box-shadow: 0 2px 8px rgb(0 0 0 / 25%), inset 0 1px 0 rgb(255 255 255 / 60%); white-space: nowrap; }
-.lc-chip svg { width: 14px; height: 14px; }
-.lc-hero-mid { display: flex; flex-direction: column; }
-.lc-k { font-size: .8rem; color: rgb(255 255 255 / 70%); letter-spacing: .02em; }
-.lc-pts { align-self: flex-start; font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1.05; color: var(--tc); text-shadow: 0 2px 14px rgb(0 0 0 / 25%); }
-.lc-pts small { font-size: 1.2rem; opacity: .7; }
-.lc-sub { font-size: .85rem; color: rgb(255 255 255 / 78%); }
-.lc-hero-bot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.lc-holder { font-weight: 700; font-size: .95rem; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-brand { font-size: .72rem; color: rgb(255 255 255 / 55%); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; }
-.lc-perk { padding: 4px 10px; border-radius: 999px; font-size: .74rem; font-weight: 800; color: #1d1a10; background: linear-gradient(90deg, var(--tc2), var(--tc)); white-space: nowrap; }
-.lc.compact .lc-hero { aspect-ratio: auto; min-height: 168px; }
-.lc.compact .lc-pts { font-size: 2.2rem; }
+/* «بطاقتي»: الكارت نفسه أنماطه بـcard.js (CARD_CSS)، وهنا اللي تحته */
+.lc-tip { margin: -2px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: .82rem; color: #6b7a73; } .lc-tip svg { width: 15px; height: 15px; }
+.lc-line { margin: 0; font-size: .95rem; color: #3d5250; text-align: center; } .lc-line b { color: #164c43; }
 .lc-next { display: flex; flex-direction: column; gap: 7px; padding: 2px 2px 0; }
 .lc-next-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: .88rem; color: #3d5250; }
 .lc-next-row small { color: #6b7a73; }
+.lc-next > .lc-bar { flex: none; }
 .lc-bar { flex-basis: 100%; height: 10px; border-radius: 99px; background: #e9e4d6; overflow: hidden; display: block; box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%); }
 .lc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--olive-grad); }
 .lc-bar.t-silver > i { background: linear-gradient(90deg, #a9b7bf, #e3eaee); } .lc-bar.t-gold > i { background: linear-gradient(90deg, #d7ae3e, #ffe08a); }
@@ -1934,7 +1904,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .lc-stamps p { margin: 0; font-size: .92rem; color: #4d5f5c; position: relative; text-align: center; } .lc-stamps p b { color: var(--ink); }
 .lc-stamps.free { --ink: #4f5e10; }
 .lc-stamps.free::before { border-color: #b9c955; border-style: solid; }
-@media (prefers-reduced-motion: reduce) { .st-dot.on, .st-dot.gift.on, .lc-hero::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-dot.on, .st-dot.gift.on { animation: none; } }
 
 /* ---- رسائل أبو الكوفي (باقة بلس، 2026-12-07) */
 .msg-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -2645,6 +2615,7 @@ async function ensureIndexes(db) {
     ix('customers', t({ phone: 1 }), { unique: true, name: 'uniq_phone', partialFilterExpression: { phone: { $type: 'string' } } }),
     ix('customers', t({ name: 1 }), { name: 'by_name' }),
     ix('customers', t({ guestKey: 1 }), { unique: true, name: 'uniq_guest', partialFilterExpression: { guestKey: { $type: 'string' } } }),
+    ix('customers', t({ cardNo: 1 }), { unique: true, name: 'uniq_card', partialFilterExpression: { cardNo: { $type: 'string' } } }),
     ix('categories', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('modifiers', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
     ix('discounts', t({ name: 1 }), { unique: true, name: 'uniq_name' }),
@@ -6896,7 +6867,9 @@ function createSales(ctx) {
       return (await C('customers').find({ lastVisitAt: { $lt: before }, phone: { $ne: null } }).sort({ lastVisitAt: 1 }).limit(200).toArray()).map((c) => out(c));
     }
     const s = String(search).trim().slice(0, 40);
-    const q = s ? { $or: [{ name: { $regex: escapeRegex(s), $options: 'i' } }, { phone: { $regex: escapeRegex(s) } }] } : {};
+    // رقم بطاقة الولاء (MC-5472-7170): ممسوح بقارئ رموز أو مكتوب، بالأرقام العربية هم
+    const no = s.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/^mc/i, '').replace(/[\s·-]/g, '');
+    const q = s ? { $or: [...(/^\d{4,8}$/.test(no) ? [{ cardNo: { $regex: `^${no}` } }] : []), { name: { $regex: escapeRegex(s), $options: 'i' } }, { phone: { $regex: escapeRegex(s) } }] } : {};
     return (await C('customers').find(q).sort({ lastVisitAt: -1, name: 1 }).limit(100).toArray()).map((c) => out(c));
   }
 
@@ -6935,14 +6908,25 @@ function createSales(ctx) {
     }
   }
 
+  /** رقم بطاقة الولاء: 8 أرقام ثابتة للعميل، تنعطى أول مرة تنفتح بطاقته (ما تبدي بصفر حتى ما تشبه رقم الموبايل) */
+  async function withCardNo(c) {
+    for (let i = 0; i < 5 && !c.cardNo; i++) {
+      const cardNo = String(10_000_000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90_000_000));
+      try { await C('customers').updateOne({ _id: c._id, cardNo: { $exists: false } }, { $set: { cardNo } }); } catch (e) { if (!isDup(e)) throw e; }
+      c = await C('customers').findOne({ _id: c._id }) ?? c;
+    }
+    return c;
+  }
+
   /**
    * «بطاقتي»: ما يراه الزبون على هاتفه (صفحة الطلب، البيجر، رابط البطاقة). بلا هاتفه الكامل ولا سجل مشترياته.
    * المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه (1 نقطة = 1 د.ع: طلبه المعتاد أو أغلى صنف تكفيه)،
    * رصيد المحفظة، هدية عيد الميلاد القريبة، والعروض (كوبونات المقهى المعلّمة «تظهر للزبائن»).
    */
   async function customerCard(customerId) {
-    const c = await C('customers').findOne({ _id: customerId });
-    if (!c) return null;
+    const found = await C('customers').findOne({ _id: customerId });
+    if (!found) return null;
+    const c = await withCardNo(found);
     const settings = planSettings(await getSettings(db));
     const L = loyaltyOf(settings);
     const SC = stampsOf(settings);
@@ -6965,7 +6949,7 @@ function createSales(ctx) {
     const offers = coupons.filter((x) => (!x.expiresAt || new Date(x.expiresAt) > now()) && (x.maxUses === null || x.uses < x.maxUses) && !(x.oncePerCustomer && used.has(x._id)))
       .map((x) => ({ code: x.code, name: x.name, type: x.type, value: x.value, minTotal: x.minTotal, expiresAt: x.expiresAt ?? null }));
     return {
-      shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, loyalty: L.enabled,
+      shop: settings.name, logo: settings.logo?.src ?? null, name: c.name, cardNo: c.cardNo ?? null, loyalty: L.enabled,
       tier: tier ? { id: tier.id, name: tier.name, bonusBp: tier.bonusBp, discountBp: tier.discountBp ?? 0 } : null,
       // progressBp: كم قطع من المستوى الحالي للتالي (للشريط فقط، بلا مبلغ صرفه)
       // pointsLeft (2026-12-07، طلب المالك): «باقي X نقطة» بدل الدينار — النقاط اللي يجمعها الزبون لحد ما يوصل المستوى (حسب نسبة النقاط ومستواه الحالي)
@@ -10911,81 +10895,6 @@ function initOffline() {
 return { pendingSales, failedSales, rememberBootstrap, savedBootstrap, rememberSession, savedSession, queueSale, flushSales, discardFailed, retryFailed, initOffline };
 })();
 
-// ---- public/js/card.js
-const __m_public_js_card_js = await (async () => {
-const { esc, money } = __m_shared_format_js;
-const { icon } = __m_public_js_icons_js;
-const { shopLogo } = __m_public_js_brand_js;
-// «بطاقتي»: بطاقة ولاء الزبون كما يراها على هاتفه (صفحة طلب الطاولة، البيجر، ورابط البطاقة #/c/<رمز>).
-// المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه، رصيد المحفظة، هدية عيد الميلاد، وعروض المقهى.
-
-
-
-
-const pct = (bp) => `${bp / 100}%`;
-const offerText = (o) => `${o.type === 'percent' ? `خصم ${pct(o.value)}` : `خصم ${money(o.value)}`}${o.minTotal ? ` على فاتورة ${money(o.minTotal)} أو أكثر` : ''}`;
-
-const TIER_CLS = { bronze: 't-bronze', silver: 't-silver', gold: 't-gold', diamond: 't-diamond' };
-
-/** الواجهة: بطاقة عضوية بشكل كارت حقيقي (شعار المقهى، المستوى بلون معدني، النقاط كبيرة، اسم الزبون)، ثم كارت الأختام الورقي، ثم البقية */
-function loyaltyCard(c, { compact = false } = {}) {
-  if (!c) return '';
-  const hasAnything = c.loyalty || c.stamps || c.wallet > 0 || c.offers?.length;
-  if (!hasAnything) return '';
-  const tierCls = c.tier ? TIER_CLS[c.tier.id] ?? 't-gold' : 't-plain';
-  const st = c.stamps;
-  const big = c.loyalty
-    ? `<span class="lc-k">نقاطك</span><b class="lc-pts num" dir="ltr">${c.points.toLocaleString('en-US')}</b><span class="lc-sub">= خصم ${money(c.points)}</span>`
-    : st ? `<span class="lc-k">أختامك</span><b class="lc-pts num" dir="ltr">${Math.min(st.have, st.need)}<small>/${st.need}</small></b><span class="lc-sub">${st.free ? `${esc(st.label)}ك المجاني جاهز` : `باقي ${st.need - Math.min(st.have, st.need)} وتاخذ ${esc(st.label)} مجاناً`}</span>`
-      : `<span class="lc-k">رصيد محفظتك</span><b class="lc-pts num" dir="ltr">${money(c.wallet ?? 0, { symbol: false })}</b><span class="lc-sub">دينار</span>`;
-  const hero = `<div class="lc-hero ${tierCls}">
-    <div class="lc-hero-top">${shopLogo(c.logo, 'shop-logo lc-logo', `<span class="lc-mark">${icon('bean', 'sm')}</span>`)}<b class="lc-shop">${esc(c.shop)}</b>
-      ${c.tier ? `<span class="lc-chip">${icon('star', 'sm')} ${esc(c.tier.name)}</span>` : ''}</div>
-    <div class="lc-hero-mid">${big}</div>
-    <div class="lc-hero-bot"><span class="lc-holder">${esc(c.name)}</span>
-      ${c.tier?.bonusBp || c.tier?.discountBp ? `<span class="lc-perk">${c.tier.discountBp ? `خصم ${pct(c.tier.discountBp)} على كل فاتورة` : `نقاطك +${pct(c.tier.bonusBp)} بكل طلب`}</span>` : '<span class="lc-brand">بطاقة ولاء</span>'}</div>
-  </div>`;
-  const rows = [];
-  if (c.next) {
-    const perks = [c.next.discountBp ? `خصم ${pct(c.next.discountBp)}` : '', c.next.bonusBp ? `نقاط +${pct(c.next.bonusBp)}` : ''].filter(Boolean).join(' و');
-    rows.push(`<div class="lc-next"><div class="lc-next-row"><span>المستوى الجاي: <b>${esc(c.next.name)}</b>${perks ? ` · ${perks}` : ''}</span>${c.next.pointsLeft ? `<small>باقي ${Number(c.next.pointsLeft).toLocaleString('en-US')} نقطة</small>` : ''}</div>
-      <i class="lc-bar ${TIER_CLS[c.next.id] ?? ''}"><i style="width:${Math.max(4, Math.round((c.next.progressBp ?? 0) / 100))}%"></i></i></div>`);
-  }
-  if (st && c.loyalty) rows.push(stampCard(st));
-  else if (st) rows.push(stampCard(st, { bare: true }));
-  if (c.loyalty && c.reward) {
-    rows.push(c.reward.free
-      ? `<div class="lc-reward free">${icon('cup', 'sm')}<div><b>عندك ${esc(c.reward.name)} مجاناً!</b><span>نقاطك تغطي سعره. كول للكاشير «أريد أستبدل نقاطي».</span></div></div>`
-      : `<div class="lc-reward">${icon('cup', 'sm')}<div><b>باقي ${c.reward.remaining.toLocaleString('en-US')} نقطة وتاخذ ${esc(c.reward.name)} مجاناً</b></div>
-          <i class="lc-bar"><i style="width:${Math.max(4, Math.min(100, Math.round(((c.reward.price - c.reward.remaining) / c.reward.price) * 100)))}%"></i></i></div>`);
-  }
-  if (c.loyalty && c.birthday) rows.push(`<div class="lc-reward bday">${icon('star', 'sm')}<div><b>كل عام وانت بخير!</b><span>${c.birthday.received ? `وصلتك هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة، ومحسوبة بنقاطك.` : `هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة تنضاف بزيارتك هالأيام.`}</span></div></div>`);
-  if (c.wallet > 0 && (c.loyalty || st)) rows.push(`<div class="lc-wallet">${icon('wallet', 'sm')}<span>رصيد محفظتك</span><b class="num">${money(c.wallet)}</b></div>`);
-  if (c.offers?.length) {
-    rows.push(`<div class="lc-offers"><span class="lc-label">عروض إلك</span>${c.offers.map((o) => `<div class="lc-offer"><div><b>${esc(o.name && o.name !== o.code ? o.name : offerText(o))}</b><small>${esc(offerText(o))}${o.expiresAt ? ` · لحد ${esc(String(o.expiresAt).slice(0, 10))}` : ''}</small></div>
-      <span class="lc-code" dir="ltr">${esc(o.code)}</span></div>`).join('')}<small class="muted">كول الرمز للكاشير وقت الدفع.</small></div>`);
-  }
-  return `<section class="lc ${compact ? 'compact' : ''}" aria-label="بطاقة الولاء">${hero}${rows.join('')}</section>`;
-}
-
-/** كارت الأختام: مثل الكارت الورقي بالمقهى — دوائر ختم بعدد المطلوب والأخيرة هدية، بصفين متساويين إن كثرت */
-function stampCard(st, { bare = false } = {}) {
-  const have = Math.min(st.have, st.need);
-  const total = st.need + 1;
-  const cols = total <= 7 ? total : Math.ceil(total / 2);
-  const dots = Array.from({ length: total }, (_, i) => i < st.need
-    ? `<i class="st-dot ${i < have ? 'on' : ''}" style="--r:${((i * 37) % 21) - 10}deg">${i < have ? icon('cup', 'sm') : `<span>${i + 1}</span>`}</i>`
-    : `<i class="st-dot gift ${st.free ? 'on' : ''}">${icon('star', 'sm')}<small>مجاناً</small></i>`).join('');
-  const left = st.need - have;
-  return `<div class="lc-stamps ${st.free ? 'free' : ''} ${bare ? 'bare' : ''}">
-    <div class="lc-stamps-head"><b>${icon('cup', 'sm')} كارت الأختام</b><span>كل ${st.need} ${esc(st.label)} · الـ${st.need + 1} مجاناً</span></div>
-    <div class="lc-dots" style="--cols:${cols}" role="img" aria-label="${have} من ${st.need}">${dots}</div>
-    <p>${st.free ? `<b>${esc(st.label)}ك المجاني جاهز!</b> كول للكاشير «أريد ${esc(st.label)}ي المجاني».` : `باقي <b>${left}</b> وتاخذ ${esc(st.label)} مجاناً`}</p></div>`;
-}
-
-return { loyaltyCard, stampCard };
-})();
-
 // ---- shared/qrcode.js
 const __m_shared_qrcode_js = await (async () => {
 
@@ -11213,6 +11122,132 @@ function qrSvg(text, { px = 220, dark = '#0b2a26', light = '#ffffff' } = {}) {
 }
 
 return { qrMatrix, qrSvg };
+})();
+
+// ---- public/js/card.js
+const __m_public_js_card_js = await (async () => {
+const { esc, money } = __m_shared_format_js;
+const { icon } = __m_public_js_icons_js;
+const { shopLogo } = __m_public_js_brand_js;
+const { qrSvg } = __m_shared_qrcode_js;
+const { on } = __m_public_js_ui_js;
+// «بطاقتي»: بطاقة ولاء الزبون كما يراها على هاتفه (صفحة طلب الطاولة، البيجر، ورابط البطاقة #/c/<رمز>).
+// المستوى وما بقي للتالي، النقاط وقيمتها، «مشروب مجاني» من نقاطه، رصيد المحفظة، هدية عيد الميلاد، وعروض المقهى.
+
+
+
+
+
+
+const pct = (bp) => `${bp / 100}%`;
+const offerText = (o) => `${o.type === 'percent' ? `خصم ${pct(o.value)}` : `خصم ${money(o.value)}`}${o.minTotal ? ` على فاتورة ${money(o.minTotal)} أو أكثر` : ''}`;
+
+const TIER_CLS = { bronze: 't-bronze', silver: 't-silver', gold: 't-gold', diamond: 't-diamond' };
+
+/** أنماط الكارت نفسه: مشتركة بين صفحات الزبون (تنضاف مرة للصفحة) وموقع مور كاش (داخل Shadow DOM) */
+const CARD_CSS = `
+.lcf{position:relative;display:block;width:100%;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer;perspective:1300px;container-type:inline-size;-webkit-tap-highlight-color:transparent}
+.lcf:focus-visible{outline:3px solid #a9b83b;outline-offset:5px;border-radius:24px}
+.lcf-in{display:grid;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.25,.8,.25,1)}.lcf.flip .lcf-in{transform:rotateY(180deg)}
+.lcf-face{--c1:#0a4a4a;--c2:#062c30;--tint:#d5e08a;grid-area:1/1;aspect-ratio:1.586;box-sizing:border-box;min-width:0;position:relative;isolation:isolate;display:flex;flex-direction:column;border-radius:1.5em;padding:1.45em 1.55em;font-size:clamp(13px,4.15cqi,19px);line-height:1.35;color:#fbf6ea;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1.5em 2.6em -1.3em rgb(20 30 30/.6)}
+.lcf-face *{box-sizing:border-box}
+.lcf-front{background:linear-gradient(112deg,transparent 30%,rgb(255 255 255/.11) 52%,transparent 74%),linear-gradient(140deg,var(--c1),var(--c2))}
+.lcf-face.t-bronze{--c1:#5c3020;--c2:#3b1c12;--tint:#ecc3a3}.lcf-face.t-silver{--c1:#48565e;--c2:#29343a;--tint:#dbe5ea}.lcf-face.t-gold{--c1:#6d5015;--c2:#432f09;--tint:#f2d58c}.lcf-face.t-diamond{--c1:#174564;--c2:#0c283e;--tint:#bfe1f3}
+.lcf-art{position:absolute;inset-block:0;inset-inline-end:0;height:100%;width:auto;z-index:-1;fill:none;stroke:var(--tint);stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;opacity:.2}
+.lcf-row{display:flex;justify-content:space-between;align-items:flex-start;gap:1em}.lcf-row>div{min-width:0}.lcf-row.end{align-items:flex-end;margin-top:auto}
+.lcf-k{display:block;font-size:.76em;font-weight:400;color:var(--tint);opacity:.82}
+.lcf-shop,.lcf-name{display:block;font-family:"Reem Kufi","Readex Pro",sans-serif;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-spacing:.16em}
+.lcf-shop{font-size:1.62em;line-height:1.45}.lcf-name{font-size:1.22em;line-height:1.5}
+.lcf-no{display:block;font-size:.78em;letter-spacing:.1em;color:var(--tint);opacity:.8;text-align:right;font-variant-numeric:tabular-nums}
+.lcf-sum{flex:none;text-align:end}.lcf-sum b{display:block;text-align:left;font:500 1.95em/1.15 "Readex Pro","IBM Plex Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+.lcf-logo{width:2.9em;height:2.9em;flex:none;object-fit:contain;border-radius:.75em;background:#fbf6ea;padding:.2em}.lcf-mark{flex:none;color:#fbf6ea;display:block}.lcf-mark svg{display:block;width:2.6em;height:2.6em}
+.lcf-dots{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:.42em;margin-top:.85em}.lcf-dots.few{grid-template-columns:repeat(var(--n),minmax(0,2.75em));justify-content:space-between}
+.lcf-dots i{aspect-ratio:1;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--tint) 48%,transparent);display:grid;place-items:center}.lcf-dots i.on{background:var(--tint);border-color:var(--tint);color:var(--c2)}.lcf-dots i svg{width:50%;height:50%;min-width:0}
+.lcf-back{transform:rotateY(180deg);flex-direction:row;align-items:center;gap:1.4em;background:#ece4d3;color:#2f3a35;box-shadow:0 1.5em 2.6em -1.3em rgb(20 30 30/.5),inset 0 0 0 .18em color-mix(in srgb,var(--c1) 45%,transparent)}
+.lcf-say{flex:1;min-width:0}.lcf-say b{display:block;word-spacing:.2em;font:600 1.3em/1.5 "Reem Kufi","Readex Pro",sans-serif}.lcf-say span{font-size:.88em;color:#5f665c}
+.lcf-qr{flex:none;background:#fbf8f0;border-radius:.9em;padding:.35em .35em .6em;text-align:center}.lcf-qr svg{display:block;width:9.4em;height:9.4em}.lcf-qr b{display:block;font:600 .95em/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--c2)}
+@media (prefers-reduced-motion:reduce){.lcf-in{transition:none}}
+`;
+if (typeof document !== 'undefined' && document.head && !document.getElementById('lcf-css')) {
+  const el = document.createElement('style'); el.id = 'lcf-css'; el.textContent = CARD_CSS; document.head.append(el);
+}
+
+// غصن بن مرسوم بخط رفيع (رسمة مور كاش)
+const LEAF = (x, y, r, k = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M0 0C14-20 44-25 70-4C46 14 16 15 0 0ZM0 0C22-5 46-7 70-4M18-4l9-9M34-6l9-8M22-3l10 8M38-5l10 7"/></g>`;
+const ART = `<svg class="lcf-art" viewBox="0 0 190 200" aria-hidden="true"><path d="M118 204C112 160 84 128 76 84C72 62 78 44 90 26"/>${LEAF(88, 122, -24, 1.15)}${LEAF(79, 96, 212, 0.95)}${LEAF(78, 66, -38, 0.95)}${LEAF(103, 154, 196, 1.05)}${LEAF(90, 27, -72, 0.62)}${[[96, 108, 9], [112, 116, 8], [66, 78, 8], [62, 94, 7]].map(([x, y, q]) => `<circle cx="${x}" cy="${y}" r="${q}"/><path d="M${x - 2} ${y - q + 2}q4 ${q - 2} 0 ${2 * q - 4}"/>`).join('')}</svg>`;
+
+const cardNo = (n, sep) => `MC${sep}${n.slice(0, 4)}${sep}${n.slice(4)}`;
+
+/** وجها الكارت: قدام (المقهى، الاسم، الرقم، النقاط، الأختام) وورا (رمز ورقم يوريهم للكاشير). mark = شعار بديل SVG */
+function cardFaces(c, { mark = null } = {}) {
+  const cls = c.tier ? TIER_CLS[c.tier.id] ?? 't-gold' : '';
+  const st = c.stamps;
+  const have = st ? Math.min(st.have, st.need) : 0;
+  const sum = c.loyalty ? ['نقاطك', c.points.toLocaleString('en-US')] : st ? ['أختام', `${have}/${st.need}`] : ['رصيد محفظتك', money(c.wallet ?? 0, { symbol: false })];
+  const cols = st ? (st.need <= 10 ? st.need : Math.ceil(st.need / 2)) : 0;
+  return `<div class="lcf-face lcf-front ${cls}">${ART}
+      <div class="lcf-row"><div><span class="lcf-k">${c.tier ? `بطاقة عضوية · ${esc(c.tier.name)}` : 'بطاقة عضوية'}</span><b class="lcf-shop">${esc(c.shop)}</b></div>${shopLogo(c.logo, 'lcf-logo', `<span class="lcf-mark">${mark ?? icon('bean')}</span>`)}</div>
+      <div class="lcf-row end"><div><b class="lcf-name">${esc(c.name)}</b>${c.cardNo ? `<span class="lcf-no" dir="ltr">${cardNo(c.cardNo, ' · ')}</span>` : ''}</div>
+        <div class="lcf-sum"><span class="lcf-k">${sum[0]}</span><b dir="ltr">${sum[1]}</b></div></div>
+      ${st ? `<div class="lcf-dots ${cols < 8 ? 'few' : ''}" style="--n:${cols}" role="img" aria-label="${have} من ${st.need} أختام">${Array.from({ length: st.need }, (_, i) => (i < have ? `<i class="on">${icon('cup', 'sm')}</i>` : '<i></i>')).join('')}</div>` : ''}
+    </div>${c.cardNo ? `<div class="lcf-face lcf-back ${cls}" aria-hidden="true"><div class="lcf-say"><b>ورّيها للكاشير</b><span>يمسح الرمز، أو گله الرقم اللي تحته.</span></div>
+      <div class="lcf-qr">${qrSvg(c.cardNo, { px: 160, dark: '#1d2a27', light: '#fbf8f0' })}<b dir="ltr">${cardNo(c.cardNo, '-')}</b></div></div>` : ''}`;
+}
+
+// الصفحات ترسم نفسها كل كم ثانية: نتذكر إن الكارت مقلوب
+let flipped = false;
+on({ 'lc-flip': (el) => { flipped = !flipped; el.classList.toggle('flip', flipped); el.setAttribute('aria-pressed', flipped); el.querySelector('.lcf-front').toggleAttribute('aria-hidden', flipped); el.querySelector('.lcf-back')?.setAttribute('aria-hidden', !flipped); } });
+
+/** الواجهة: بطاقة عضوية بشكل كارت حقيقي (شعار المقهى، المستوى بلون معدني، النقاط كبيرة، اسم الزبون)، ثم كارت الأختام الورقي، ثم البقية */
+function loyaltyCard(c, { compact = false } = {}) {
+  if (!c) return '';
+  const hasAnything = c.loyalty || c.stamps || c.wallet > 0 || c.offers?.length;
+  if (!hasAnything) return '';
+  const st = c.stamps;
+  const face = cardFaces(c);
+  const hero = c.cardNo ? `<button type="button" class="lcf ${flipped ? 'flip' : ''}" data-action="lc-flip" aria-pressed="${flipped}" aria-label="بطاقة الولاء، دوس حتى تقلبها وتطلع الرمز"><div class="lcf-in">${face}</div></button><p class="lc-tip">${icon('refund', 'sm')} دوس البطاقة حتى تنقلب ويطلع الرمز</p>`
+    : `<div class="lcf" style="cursor:default"><div class="lcf-in">${face}</div></div>`;
+  const rows = [];
+  if (st?.free) rows.push(`<div class="lc-reward free">${icon('cup', 'sm')}<div><b>${esc(st.label)}ك المجاني جاهز!</b><span>كول للكاشير «أريد ${esc(st.label)}ي المجاني».</span></div></div>`);
+  else if (st) rows.push(`<p class="lc-line">باقي <b>${st.need - st.have}</b> ${st.need - st.have === 1 || st.need - st.have > 10 ? 'ختم' : 'أختام'} وتاخذ ${esc(st.label)} مجاناً</p>`);
+  const perk = c.tier?.discountBp ? `خصم ${pct(c.tier.discountBp)} على كل فاتورة` : c.tier?.bonusBp ? `نقاطك +${pct(c.tier.bonusBp)} بكل طلب` : '';
+  if (c.loyalty && c.points > 0) rows.push(`<p class="lc-line">نقاطك = خصم <b>${money(c.points)}</b>${perk ? ` · ${perk}` : ''}</p>`);
+  if (c.next) {
+    const perks = [c.next.discountBp ? `خصم ${pct(c.next.discountBp)}` : '', c.next.bonusBp ? `نقاط +${pct(c.next.bonusBp)}` : ''].filter(Boolean).join(' و');
+    rows.push(`<div class="lc-next"><div class="lc-next-row"><span>المستوى الجاي: <b>${esc(c.next.name)}</b>${perks ? ` · ${perks}` : ''}</span>${c.next.pointsLeft ? `<small>باقي ${Number(c.next.pointsLeft).toLocaleString('en-US')} نقطة</small>` : ''}</div>
+      <i class="lc-bar ${TIER_CLS[c.next.id] ?? ''}"><i style="width:${Math.max(4, Math.round((c.next.progressBp ?? 0) / 100))}%"></i></i></div>`);
+  }
+  if (c.loyalty && c.reward) {
+    rows.push(c.reward.free
+      ? `<div class="lc-reward free">${icon('cup', 'sm')}<div><b>عندك ${esc(c.reward.name)} مجاناً!</b><span>نقاطك تغطي سعره. كول للكاشير «أريد أستبدل نقاطي».</span></div></div>`
+      : `<div class="lc-reward">${icon('cup', 'sm')}<div><b>باقي ${c.reward.remaining.toLocaleString('en-US')} نقطة وتاخذ ${esc(c.reward.name)} مجاناً</b></div>
+          <i class="lc-bar"><i style="width:${Math.max(4, Math.min(100, Math.round(((c.reward.price - c.reward.remaining) / c.reward.price) * 100)))}%"></i></i></div>`);
+  }
+  if (c.loyalty && c.birthday) rows.push(`<div class="lc-reward bday">${icon('star', 'sm')}<div><b>كل عام وانت بخير!</b><span>${c.birthday.received ? `وصلتك هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة، ومحسوبة بنقاطك.` : `هدية عيد ميلادك ${c.birthday.points.toLocaleString('en-US')} نقطة تنضاف بزيارتك هالأيام.`}</span></div></div>`);
+  if (c.wallet > 0 && (c.loyalty || st)) rows.push(`<div class="lc-wallet">${icon('wallet', 'sm')}<span>رصيد محفظتك</span><b class="num">${money(c.wallet)}</b></div>`);
+  if (c.offers?.length) {
+    rows.push(`<div class="lc-offers"><span class="lc-label">عروض إلك</span>${c.offers.map((o) => `<div class="lc-offer"><div><b>${esc(o.name && o.name !== o.code ? o.name : offerText(o))}</b><small>${esc(offerText(o))}${o.expiresAt ? ` · لحد ${esc(String(o.expiresAt).slice(0, 10))}` : ''}</small></div>
+      <span class="lc-code" dir="ltr">${esc(o.code)}</span></div>`).join('')}<small class="muted">كول الرمز للكاشير وقت الدفع.</small></div>`);
+  }
+  return `<section class="lc ${compact ? 'compact' : ''}" aria-label="بطاقة الولاء">${hero}${rows.join('')}</section>`;
+}
+
+/** كارت الأختام: مثل الكارت الورقي بالمقهى — دوائر ختم بعدد المطلوب والأخيرة هدية، بصفين متساويين إن كثرت */
+function stampCard(st, { bare = false } = {}) {
+  const have = Math.min(st.have, st.need);
+  const total = st.need + 1;
+  const cols = total <= 7 ? total : Math.ceil(total / 2);
+  const dots = Array.from({ length: total }, (_, i) => i < st.need
+    ? `<i class="st-dot ${i < have ? 'on' : ''}" style="--r:${((i * 37) % 21) - 10}deg">${i < have ? icon('cup', 'sm') : `<span>${i + 1}</span>`}</i>`
+    : `<i class="st-dot gift ${st.free ? 'on' : ''}">${icon('star', 'sm')}<small>مجاناً</small></i>`).join('');
+  const left = st.need - have;
+  return `<div class="lc-stamps ${st.free ? 'free' : ''} ${bare ? 'bare' : ''}">
+    <div class="lc-stamps-head"><b>${icon('cup', 'sm')} كارت الأختام</b><span>كل ${st.need} ${esc(st.label)} · الـ${st.need + 1} مجاناً</span></div>
+    <div class="lc-dots" style="--cols:${cols}" role="img" aria-label="${have} من ${st.need}">${dots}</div>
+    <p>${st.free ? `<b>${esc(st.label)}ك المجاني جاهز!</b> كول للكاشير «أريد ${esc(st.label)}ي المجاني».` : `باقي <b>${left}</b> وتاخذ ${esc(st.label)} مجاناً`}</p></div>`;
+}
+
+return { CARD_CSS, cardFaces, loyaltyCard, stampCard };
 })();
 
 // ---- public/js/views/cancel.js
@@ -12394,7 +12429,7 @@ const modals = {
       ${loyalty && current.points > 0 ? `<form class="stack" data-form="customer-points">
         ${field('استبدال نقاط (1 نقطة = 1 د.ع)', `<input class="amount-input" name="points" id="cust-points" inputmode="numeric" value="${cart.pointsRedeemed || ''}" placeholder="0">`, `بحد أقصى ${Math.min(current.points, cartTotals({ ...cart, pointsRedeemed: 0 }).net)} نقطة`)}
         <button class="btn olive" type="submit">${icon('star', 'sm')} تطبيق</button></form>` : ''}`
-      : `<div class="search-box">${icon('search', 'sm')}<input type="search" id="cust-search" placeholder="اسم العميل أو رقم الهاتف" value="${esc(m.search ?? '')}" data-input="customer-search" autofocus autocomplete="off"></div>
+      : `<div class="search-box">${icon('search', 'sm')}<input type="search" id="cust-search" placeholder="الاسم أو الهاتف أو رقم البطاقة" value="${esc(m.search ?? '')}" data-input="customer-search" autofocus autocomplete="off"></div>
       ${list ? `<div class="table-wrap"><table><tbody>${list}</tbody></table></div>` : `<p class="muted small">${m.search ? 'لا نتائج' : 'ابحث، أو أضف عميلاً جديداً'}</p>`}
       <form class="card pad stack" data-form="customer-create"><h3>عميل جديد</h3>
         <div class="grid-2">${field('الاسم', '<input name="name" id="cust-name" required minlength="2" maxlength="50">')}${field('الهاتف', '<input name="phone" id="cust-phone" inputmode="tel" maxlength="20" dir="ltr">')}</div>
@@ -13130,7 +13165,7 @@ const routes = {
       ${loyaltyCard(L)}
       ${stampsCardAdmin(s)}
       <div class="toolbar"><div class="seg"><button class="${away || bday ? '' : 'on'}" data-action="customers-away" data-v="all">الكل</button><button class="${away ? 'on' : ''}" data-action="customers-away" data-v="away">الغائبون (${L.awayDays} يوم+)</button><button class="${bday ? 'on' : ''}" data-action="customers-away" data-v="bday">أعياد الميلاد</button></div>
-        ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
+        ${away || bday ? `<input id="cu-coupon" dir="ltr" maxlength="20" placeholder="كوبون للرسالة (اختياري)" value="${esc(v.coupon ?? '')}" data-input="customers-coupon" autocomplete="off" style="max-width:220px">` : `<input type="search" id="cu-search" placeholder="ابحث بالاسم أو الهاتف أو رقم البطاقة" value="${esc(v.search ?? '')}" data-input="customers-search" autocomplete="off">`}</div>
       ${away ? `<p class="muted small" style="margin:0">زبائن زاروا من قبل وما رجعوا من ${L.awayDays} يوم أو أكثر. أرسل لهم رسالة واتساب ترجّعهم${loyalty ? ' وتذكّرهم بنقاطهم' : ''}.</p>` : ''}
       ${bday ? `<p class="muted small" style="margin:0">أعياد ميلاد الأيام السبعة القادمة. هنّئهم بواتساب${loyalty && L.birthdayPoints ? `، وهديتهم ${L.birthdayPoints} نقطة تنضاف تلقائياً إذا زاروا خلال 3 أيام من عيد ميلادهم` : ''}.</p>` : ''}
       <div class="table-wrap"><table>
@@ -13513,11 +13548,8 @@ h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{disp
 .viewer{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(26px,4vw,60px);align-items:center;margin-top:56px}.viewer .pad{--ry:9deg}.viewer .pad.turn{animation:turn .7s cubic-bezier(.4,0,.2,1)}@keyframes turn{50%{transform:rotateY(90deg) scale(.92)}50.01%{transform:rotateY(-90deg) scale(.92)}}
 .view-say h3{font-size:30px}.view-say p{color:#d5dfd7;margin:8px 0 22px;min-height:5.3em}.step{width:52px;height:52px;border-radius:50%;border:0;background:var(--lime);display:grid;place-items:center}.step:hover{background:var(--pale)}
 
-.loyal{--up:#0d2e2d;background:var(--night);padding:clamp(96px,11vw,150px) 0}.cardstage{perspective:1300px;display:grid;gap:26px;justify-items:center}
-.cardbox{width:min(440px,100%);aspect-ratio:1.586;position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,8deg)) rotateY(calc(var(--ry,-16deg) + var(--flip,0deg)));transition:transform .8s cubic-bezier(.25,.8,.25,1);cursor:pointer}.cardbox:focus-visible{outline-offset:14px}
-.face{position:absolute;inset:0;border-radius:20px;padding:6% 7%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 40px 60px -18px #000b;overflow:hidden;color:#fff}
-.front{background:radial-gradient(120% 150% at var(--gx,20%) 0,rgb(255 255 255/.42),transparent 46%),linear-gradient(125deg,var(--m1),var(--m2) 60%,var(--m1));transition:--m1 .4s}.front svg{width:46px}.front .r{display:flex;justify-content:space-between;align-items:center;font:600 19px/1.4 var(--k)}.front .pts{font:700 clamp(38px,5vw,54px)/1 var(--k)}.front .pts small{font-size:17px;font-weight:500;margin-inline-start:8px}
-.rear{transform:rotateY(180deg);background:#f7efdc;color:#3a2a1a}.rear p{font:600 20px/1.4 var(--k)}.stamps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 14px;justify-items:center}.stamps i{width:min(62px,100%);aspect-ratio:1;border-radius:50%;border:2px dashed #b59c74;display:grid;place-items:center;font:700 16px/1 var(--k);font-style:normal;color:#8a7350}.stamps i.in{border:3px solid var(--petrol);color:var(--petrol);transform:rotate(var(--t))}.stamps i.in svg{width:56%}.stamps i.free{border:0;background:var(--lime);color:#14200a}
+.loyal{--up:#0d2e2d;background:var(--night);padding:clamp(96px,11vw,150px) 0}.cardstage{container-type:inline-size;perspective:1300px;display:grid;gap:26px;justify-items:center}
+.cardbox{width:min(460px,100%);display:grid;position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,8deg)) rotateY(calc(var(--ry,-16deg) + var(--flip,0deg)));transition:transform .8s cubic-bezier(.25,.8,.25,1);cursor:pointer}.cardbox:focus-visible{outline-offset:14px}
 .tiers,.seg{display:flex;flex-wrap:wrap;gap:4px;padding:5px;border:1px solid var(--line);border-radius:12px;background:#0a1d1b}.tiers button,.seg button{border:0;background:none;border-radius:8px;min-height:44px;padding:4px 18px;font-weight:600;font-size:16px}.tiers [aria-pressed=true],.seg [aria-pressed=true]{background:var(--lime);color:#14200a}
 .perks{margin-top:26px}.perks div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:14px;padding:13px 0;border-top:1px solid var(--line)}dt{font:600 19px/1.5 var(--k);color:var(--pale)}dd{color:#d5dfd7;font-size:16.5px}
 
@@ -13589,7 +13621,7 @@ h2+.lead{margin-top:12px}.receipt div{min-height:clamp(0px,6.4vh,64px)}
 
 .screens{background:none;padding-block:clamp(60px,7vw,100px)}.film{background:none;border:0;padding-block:10px 26px;scrollbar-color:#a9b83b #dde8e5}.film button{background:var(--card);border-color:var(--line);border-radius:20px;padding:8px 8px 10px;opacity:1}.film img{border-radius:13px}.film [aria-pressed=true]{border-color:var(--olive);background:#eef3dd}.viewer{margin-top:34px}.step{background:var(--petrol)}.step:hover{background:#0d4c4b}.step svg{stroke:#fff}
 
-.loyal{background:none;padding:clamp(40px,5vw,70px) 0}.loyal .wrap{background:var(--sage);border-radius:32px;padding:clamp(34px,5vw,72px) clamp(20px,5vw,64px)}.face{box-shadow:0 34px 50px -24px rgb(60 45 0/.55)}.perks div{border-color:rgb(22 76 67/.16)}.perks dt{color:var(--olive)}
+.loyal{background:none;padding:clamp(40px,5vw,70px) 0}.loyal .wrap{background:var(--sage);border-radius:32px;padding:clamp(34px,5vw,72px) clamp(20px,5vw,64px)}.perks div{border-color:rgb(22 76 67/.16)}.perks dt{color:var(--olive)}
 .tiers,.seg{border:0;border-radius:999px;background:#d3e0dc}.tiers button,.seg button{border-radius:999px;min-height:46px}.tiers [aria-pressed=true],.seg [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 4px 12px rgb(18 58 58/.12)}.loyal .tiers{background:rgb(22 76 67/.12)}
 .aud{background:none;padding-block:clamp(60px,7vw,100px)}.auds{gap:14px}.auds article,.why div{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 10px 14px}.auds h3,.auds ul{padding-inline:12px}.auds li{border-color:var(--line)}.why{gap:14px}.why div{padding:20px 24px;border-top:1px solid var(--line)}.why dt{font-size:21px;color:var(--head)}.quotes blockquote{border-top-color:#a9b83b}
 
@@ -13655,7 +13687,7 @@ const SHOTS = [
   ['hr-team', 'الموظفون', 'الموظفون والأداء', 'الساعات والأيام والتأخير والإضافي والمبيعات لكل موظف.'],
   ['hr-payroll', 'الرواتب', 'كشف الرواتب', 'المستحق والخصومات والسحوبات لكل موظف، وصرف بلمسة يقفل الشهر.'],
   ['daily', 'التقرير اليومي', 'التقرير اليومي', 'مبيعات اليوم والموارد المصروفة والإلغاءات، للطباعة أو المشاركة.'],
-  ['card', 'بطاقتي', 'بطاقة الزبون على تلفونه', 'كارت عضوية بلون مستواه، وكارت أختام مثل الورقي: يشوفه بصفحة الطلب والبيجر وبرابط بواتساب.'],
+  ['card', 'بطاقتي', 'بطاقة الزبون على تلفونه', 'كارت عضوية بلون مستواه وعليه نقاطه وأختامه، وورا رمز يوريه للكاشير. يشوفه بصفحة الطلب والبيجر وبرابط بواتساب.'],
   ['customer', 'الزبون', 'الزبون على الطلب', 'نقاطه ومستواه، وطلبه المعتاد بلمسة، ورصيد محفظته وشحنها من نفس النافذة.'],
   ['receipts', 'الإيصالات', 'الإيصالات', 'بحث وفلاتر باليوم ونوع الدفع، وطباعة 80 أو 58 مم أو A4، والاسترجاع والإلغاء.'],
   ['pos-dark', 'الوضع الليلي', 'الوضع الليلي', 'تحب الشاشة غامقة؟ الليلي بلمسة من زر القمر، وينحفظ على الجهاز.'],
@@ -13712,10 +13744,12 @@ const __m_public_js_site_landing_js = await (async () => {
 const { esc } = __m_shared_format_js;
 const { FREE_LIST, PLUS_LIMITS, TRIAL_DAYS } = __m_shared_plans_js;
 const { icon } = __m_public_js_icons_js;
+const { CARD_CSS, cardFaces } = __m_public_js_card_js;
 const { siteCss } = __m_public_js_site_css_js;
 const { AUDIENCE, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, SHOTS, WHY } = __m_public_js_site_data_js;
 // الموقع التعريفي (2026-12-17): صفحة واحدة بمشاهد ثلاثية الأبعاد. تُبنى مرة واحدة داخل Shadow DOM وتبقى حيّة
 // (site.js يعيد ربطها بعد كل رسم)، والـ3D (scene.js + vendor/three) يُحمَّل ديناميكياً لزائر الموقع فقط.
+
 
 
 
@@ -13806,7 +13840,7 @@ const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div
 
 <section class="loyal" id="loyalty"><div class="wrap two">
   <div class="cardstage"><div class="cardbox" id="card" tabindex="0" role="button" aria-label="كارت الزبون، دوس حتى تقلبه"></div>
-    <div class="tiers" id="tiers" role="group" aria-label="مستوى الكارت"></div><p class="hint">دوس الكارت حتى تنقلب وتشوف الأختام</p></div>
+    <div class="tiers" id="tiers" role="group" aria-label="مستوى الكارت"></div><p class="hint">دوس الكارت حتى ينقلب ويطلع رمز الكاشير</p></div>
   <div><h2>منو گال لازم تختار بين النقاط والخصم والرصيد؟</h2><p class="lead">ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.</p><dl class="perks" id="perks"></dl></div>
 </div></section>
 
@@ -13842,7 +13876,7 @@ function mountLanding(host, ctx) {
   const { img, art, wa, demo } = ctx;
   const app = document.getElementById('app');
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${siteCss(img)}</style>${page(ctx)}`;
+  root.innerHTML = `<style>${siteCss(img) + CARD_CSS}</style>${page(ctx)}`;
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const press = (box, i) => [...box.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
   const seen = (el, f, o = {}) => new IntersectionObserver((es, ob) => es.forEach((e) => { if (e.isIntersecting) { f(e.target); ob.disconnect(); } }), { root: app, threshold: 0.35, ...o }).observe(el);
@@ -13910,13 +13944,12 @@ function mountLanding(host, ctx) {
   $('#prev').onclick = () => view(shot - 1); $('#next').onclick = () => view(shot + 1); view(0, false);
 
   // ---- كارت الزبون
-  const TIERS = [['برونزي', '#7d4a28', '#c98a5b', '1,150'], ['فضي', '#5a6874', '#b3c0ca', '3,250'], ['ذهبي', '#7d5a10', '#d9ae45', '18,400'], ['ماسي', '#12506a', '#7cc4da', '42,000']];
+  const TIERS = [['bronze', 'برونزي', 1150, 2], ['silver', 'فضي', 3250, 4], ['gold', 'ذهبي', 18400, 5], ['diamond', 'ماسي', 42000, 3]];
   const cardEl = $('#card'); let flip = 0;
-  const LOGO = '<svg viewBox="0 0 400 400" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg>';
-  cardEl.innerHTML = `<div class="face front"><div class="r"><span>مقهى مور</span>${LOGO}</div><div class="pts"><span id="pts"></span><small>نقطة</small></div><div class="r"><span>زينب حسن</span><span id="tname"></span></div></div>
-  <div class="face rear"><p>كارت الأختام: كل 6 أكواب السابع مجاناً</p><div class="stamps">${[1, 2, 3, 4, 5, 6].map((i) => `<i class="${i < 5 ? 'in' : ''}" style="--t:${[-12, 8, -5, 14][i - 1] ?? 0}deg">${i < 5 ? icon('cup') : i}</i>`).join('')}<i class="free">مجاناً</i></div></div>`;
-  $('#tiers').innerHTML = TIERS.map(([t]) => `<button type="button">${t}</button>`).join('');
-  const tier = (i) => { const [t, a, b, p] = TIERS[i]; press($('#tiers'), i); cardEl.style.setProperty('--m1', a); cardEl.style.setProperty('--m2', b); $('#pts').textContent = p; $('#tname').textContent = t; };
+  const LOGO = '<svg viewBox="30 70 340 260" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="currentColor"/></svg>';
+  $('#tiers').innerHTML = TIERS.map(([, t]) => `<button type="button">${t}</button>`).join('');
+  // نفس كارت «بطاقتي» الحقيقي (card.js) ببيانات مثال
+  const tier = (i) => { const [id, name, points, have] = TIERS[i]; press($('#tiers'), i); cardEl.innerHTML = cardFaces({ shop: 'مقهى مور', name: 'زينب حسن', cardNo: '54721863', loyalty: true, points, tier: { id, name }, stamps: { need: 6, have } }, { mark: LOGO }); };
   $('#tiers').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (flip % 360) turn(); tier([...$('#tiers').children].indexOf(b)); } };
   const turn = () => { flip += 180; cardEl.style.setProperty('--flip', `${flip}deg`); };
   cardEl.onclick = turn; cardEl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turn(); } }; tier(2);
@@ -14003,7 +14036,7 @@ const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWit
 // المحاكي (صفحة واحدة خارج الموقع) يضبط مكان الصور بنفسه
 const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
 // المتصفح يحتفظ بالصور يوماً كاملاً: غيّر الرقم مع كل لقطات جديدة
-const SHOTS_V = '20261218';
+const SHOTS_V = '20261218b';
 const img = (name) => `${BASE()}/img/site/${name}.webp?v=${SHOTS_V}`;
 const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
 const PRICE = { ...DEFAULT_PRICES };

@@ -463,7 +463,7 @@ export const modals = {
       ${loyalty && current.points > 0 ? `<form class="stack" data-form="customer-points">
         ${field('استبدال نقاط (1 نقطة = 1 د.ع)', `<input class="amount-input" name="points" id="cust-points" inputmode="numeric" value="${cart.pointsRedeemed || ''}" placeholder="0">`, `بحد أقصى ${Math.min(current.points, cartTotals({ ...cart, pointsRedeemed: 0 }).net)} نقطة`)}
         <button class="btn olive" type="submit">${icon('star', 'sm')} تطبيق</button></form>` : ''}`
-      : `<div class="search-box">${icon('search', 'sm')}<input type="search" id="cust-search" placeholder="اسم العميل أو رقم الهاتف" value="${esc(m.search ?? '')}" data-input="customer-search" autofocus autocomplete="off"></div>
+      : `<div class="search-box">${icon('search', 'sm')}<input type="search" id="cust-search" placeholder="الاسم أو الهاتف أو رقم البطاقة" value="${esc(m.search ?? '')}" data-input="customer-search" autofocus autocomplete="off"></div>
       ${list ? `<div class="table-wrap"><table><tbody>${list}</tbody></table></div>` : `<p class="muted small">${m.search ? 'لا نتائج' : 'ابحث، أو أضف عميلاً جديداً'}</p>`}
       <form class="card pad stack" data-form="customer-create"><h3>عميل جديد</h3>
         <div class="grid-2">${field('الاسم', '<input name="name" id="cust-name" required minlength="2" maxlength="50">')}${field('الهاتف', '<input name="phone" id="cust-phone" inputmode="tel" maxlength="20" dir="ltr">')}</div>

@@ -39,6 +39,13 @@ test('بطاقة الولاء: الرابط العام، البيجر، وصفح
 
   const card = await ok('phone', 'GET', '/api/card', null, { t: token });
   assert.equal(card.shop, 'مقهى الزيتون');
+  // رقم البطاقة: ثابت، ويلقى العميل بالبحث (قارئ رموز، مكتوب بشرطات، أو بأرقام عربية)، ولا يظهر عند مقهى آخر
+  assert.match(card.cardNo, /^[1-9]\d{7}$/);
+  assert.equal((await ok('phone', 'GET', '/api/card', null, { t: token })).cardNo, card.cardNo, 'الرقم ما يتغير');
+  for (const q of [card.cardNo, `MC-${card.cardNo.slice(0, 4)}-${card.cardNo.slice(4)}`, card.cardNo.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])]) {
+    assert.deepEqual((await ok('a', 'GET', '/api/customers', null, { search: q })).map((x) => x.id), [noor.id], q);
+  }
+  assert.equal((await ok('b', 'GET', '/api/customers', null, { search: card.cardNo })).length, 0);
   assert.equal(card.name, 'نور');
   assert.equal(card.tier.name, 'برونزي');
   assert.equal(card.next.name, 'فضي');

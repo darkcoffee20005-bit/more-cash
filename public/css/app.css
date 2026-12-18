@@ -1646,7 +1646,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .r-logo { max-width: 42mm; max-height: 22mm; object-fit: contain; filter: grayscale(1) contrast(1.2); margin: 0 auto 4px; display: block; }
 .inv-logo { max-width: 120px; max-height: 70px; object-fit: contain; margin-bottom: 6px; display: block; }
 .pg-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
-.lc-logo { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; flex: none; }
 .qg-logo-sm { width: 40px; height: 40px; border-radius: 12px; background: #fff; padding: 3px; object-fit: contain; }
 
 .qg { background: var(--surface-2); }
@@ -1868,42 +1867,13 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 /* بطاقة الأختام («كل 6 أكواب، السابع مجاناً»): على بطاقة الزبون (فاتحة دائماً) وبنافذة العميل بالكاشير */
 
 
-/* «بطاقتي» 2026-12-06: كارت عضوية حقيقي + كارت أختام ورقي */
-.lc-hero { --t1: #0a4f52; --t2: #062f31; --tc: #dfe9a6; --tc2: #b9c955; position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 1.586; min-height: 190px; border-radius: 22px; padding: 18px 20px; color: #fff;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
-  background: radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 14%), transparent 55%), linear-gradient(140deg, var(--t1), var(--t2));
-  box-shadow: 0 18px 40px -14px rgb(6 47 49 / 55%), inset 0 1px 0 rgb(255 255 255 / 18%); }
-.lc-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
-  background: radial-gradient(circle at 92% 18%, rgb(255 255 255 / 10%) 0 70px, transparent 71px), radial-gradient(circle at 105% 105%, rgb(255 255 255 / 7%) 0 120px, transparent 121px),
-    repeating-linear-gradient(-35deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 14px); }
-.lc-hero::after { content: ""; position: absolute; inset: -40% auto -40% -60%; width: 40%; z-index: -1; transform: rotate(20deg);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 16%), transparent); animation: lc-shine 6s ease-in-out infinite; }
-@keyframes lc-shine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
-.lc-hero.t-bronze { --t1: #5a3b24; --t2: #2f1e12; --tc: #f0c69a; --tc2: #c98a52; }
-.lc-hero.t-silver { --t1: #3d4b52; --t2: #1c252a; --tc: #e8eef1; --tc2: #a9b7bf; }
-.lc-hero.t-gold { --t1: #5c4a12; --t2: #2c2208; --tc: #ffe08a; --tc2: #d7ae3e; }
-.lc-hero.t-diamond { --t1: #1d3f66; --t2: #101f38; --tc: #cfe8ff; --tc2: #7fb6ea; }
-.lc-hero-top { display: flex; align-items: center; gap: 10px; }
-.lc-hero-top .lc-logo { width: 38px; height: 38px; border-radius: 11px; }
-.lc-mark { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: rgb(255 255 255 / 14%); color: var(--tc); flex: none; }
-.lc-shop { flex: 1; min-width: 0; font-weight: 800; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: .8rem; font-weight: 800; color: #1d1a10;
-  background: linear-gradient(135deg, var(--tc), var(--tc2)); box-shadow: 0 2px 8px rgb(0 0 0 / 25%), inset 0 1px 0 rgb(255 255 255 / 60%); white-space: nowrap; }
-.lc-chip svg { width: 14px; height: 14px; }
-.lc-hero-mid { display: flex; flex-direction: column; }
-.lc-k { font-size: .8rem; color: rgb(255 255 255 / 70%); letter-spacing: .02em; }
-.lc-pts { align-self: flex-start; font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1.05; color: var(--tc); text-shadow: 0 2px 14px rgb(0 0 0 / 25%); }
-.lc-pts small { font-size: 1.2rem; opacity: .7; }
-.lc-sub { font-size: .85rem; color: rgb(255 255 255 / 78%); }
-.lc-hero-bot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.lc-holder { font-weight: 700; font-size: .95rem; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-brand { font-size: .72rem; color: rgb(255 255 255 / 55%); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; }
-.lc-perk { padding: 4px 10px; border-radius: 999px; font-size: .74rem; font-weight: 800; color: #1d1a10; background: linear-gradient(90deg, var(--tc2), var(--tc)); white-space: nowrap; }
-.lc.compact .lc-hero { aspect-ratio: auto; min-height: 168px; }
-.lc.compact .lc-pts { font-size: 2.2rem; }
+/* «بطاقتي»: الكارت نفسه أنماطه بـcard.js (CARD_CSS)، وهنا اللي تحته */
+.lc-tip { margin: -2px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: .82rem; color: #6b7a73; } .lc-tip svg { width: 15px; height: 15px; }
+.lc-line { margin: 0; font-size: .95rem; color: #3d5250; text-align: center; } .lc-line b { color: #164c43; }
 .lc-next { display: flex; flex-direction: column; gap: 7px; padding: 2px 2px 0; }
 .lc-next-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: .88rem; color: #3d5250; }
 .lc-next-row small { color: #6b7a73; }
+.lc-next > .lc-bar { flex: none; }
 .lc-bar { flex-basis: 100%; height: 10px; border-radius: 99px; background: #e9e4d6; overflow: hidden; display: block; box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%); }
 .lc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--olive-grad); }
 .lc-bar.t-silver > i { background: linear-gradient(90deg, #a9b7bf, #e3eaee); } .lc-bar.t-gold > i { background: linear-gradient(90deg, #d7ae3e, #ffe08a); }
@@ -1931,7 +1901,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .lc-stamps p { margin: 0; font-size: .92rem; color: #4d5f5c; position: relative; text-align: center; } .lc-stamps p b { color: var(--ink); }
 .lc-stamps.free { --ink: #4f5e10; }
 .lc-stamps.free::before { border-color: #b9c955; border-style: solid; }
-@media (prefers-reduced-motion: reduce) { .st-dot.on, .st-dot.gift.on, .lc-hero::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-dot.on, .st-dot.gift.on { animation: none; } }
 
 /* ---- رسائل أبو الكوفي (باقة بلس، 2026-12-07) */
 .msg-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }

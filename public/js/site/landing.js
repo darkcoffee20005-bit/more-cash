@@ -3,6 +3,7 @@
 import { esc } from '../../../shared/format.js';
 import { FREE_LIST, PLUS_LIMITS, TRIAL_DAYS } from '../../../shared/plans.js';
 import { icon } from '../icons.js';
+import { CARD_CSS, cardFaces } from '../card.js';
 import { siteCss } from './css.js';
 import { AUDIENCE, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, SHOTS, WHY } from './data.js';
 
@@ -90,7 +91,7 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 
 <section class="loyal" id="loyalty"><div class="wrap two">
   <div class="cardstage"><div class="cardbox" id="card" tabindex="0" role="button" aria-label="كارت الزبون، دوس حتى تقلبه"></div>
-    <div class="tiers" id="tiers" role="group" aria-label="مستوى الكارت"></div><p class="hint">دوس الكارت حتى تنقلب وتشوف الأختام</p></div>
+    <div class="tiers" id="tiers" role="group" aria-label="مستوى الكارت"></div><p class="hint">دوس الكارت حتى ينقلب ويطلع رمز الكاشير</p></div>
   <div><h2>منو گال لازم تختار بين النقاط والخصم والرصيد؟</h2><p class="lead">ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.</p><dl class="perks" id="perks"></dl></div>
 </div></section>
 
@@ -126,7 +127,7 @@ export function mountLanding(host, ctx) {
   const { img, art, wa, demo } = ctx;
   const app = document.getElementById('app');
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${siteCss(img)}</style>${page(ctx)}`;
+  root.innerHTML = `<style>${siteCss(img) + CARD_CSS}</style>${page(ctx)}`;
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const press = (box, i) => [...box.querySelectorAll('button')].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
   const seen = (el, f, o = {}) => new IntersectionObserver((es, ob) => es.forEach((e) => { if (e.isIntersecting) { f(e.target); ob.disconnect(); } }), { root: app, threshold: 0.35, ...o }).observe(el);
@@ -194,13 +195,12 @@ export function mountLanding(host, ctx) {
   $('#prev').onclick = () => view(shot - 1); $('#next').onclick = () => view(shot + 1); view(0, false);
 
   // ---- كارت الزبون
-  const TIERS = [['برونزي', '#7d4a28', '#c98a5b', '1,150'], ['فضي', '#5a6874', '#b3c0ca', '3,250'], ['ذهبي', '#7d5a10', '#d9ae45', '18,400'], ['ماسي', '#12506a', '#7cc4da', '42,000']];
+  const TIERS = [['bronze', 'برونزي', 1150, 2], ['silver', 'فضي', 3250, 4], ['gold', 'ذهبي', 18400, 5], ['diamond', 'ماسي', 42000, 3]];
   const cardEl = $('#card'); let flip = 0;
-  const LOGO = '<svg viewBox="0 0 400 400" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg>';
-  cardEl.innerHTML = `<div class="face front"><div class="r"><span>مقهى مور</span>${LOGO}</div><div class="pts"><span id="pts"></span><small>نقطة</small></div><div class="r"><span>زينب حسن</span><span id="tname"></span></div></div>
-  <div class="face rear"><p>كارت الأختام: كل 6 أكواب السابع مجاناً</p><div class="stamps">${[1, 2, 3, 4, 5, 6].map((i) => `<i class="${i < 5 ? 'in' : ''}" style="--t:${[-12, 8, -5, 14][i - 1] ?? 0}deg">${i < 5 ? icon('cup') : i}</i>`).join('')}<i class="free">مجاناً</i></div></div>`;
-  $('#tiers').innerHTML = TIERS.map(([t]) => `<button type="button">${t}</button>`).join('');
-  const tier = (i) => { const [t, a, b, p] = TIERS[i]; press($('#tiers'), i); cardEl.style.setProperty('--m1', a); cardEl.style.setProperty('--m2', b); $('#pts').textContent = p; $('#tname').textContent = t; };
+  const LOGO = '<svg viewBox="30 70 340 260" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="currentColor"/></svg>';
+  $('#tiers').innerHTML = TIERS.map(([, t]) => `<button type="button">${t}</button>`).join('');
+  // نفس كارت «بطاقتي» الحقيقي (card.js) ببيانات مثال
+  const tier = (i) => { const [id, name, points, have] = TIERS[i]; press($('#tiers'), i); cardEl.innerHTML = cardFaces({ shop: 'مقهى مور', name: 'زينب حسن', cardNo: '54721863', loyalty: true, points, tier: { id, name }, stamps: { need: 6, have } }, { mark: LOGO }); };
   $('#tiers').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (flip % 360) turn(); tier([...$('#tiers').children].indexOf(b)); } };
   const turn = () => { flip += 180; cardEl.style.setProperty('--flip', `${flip}deg`); };
   cardEl.onclick = turn; cardEl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turn(); } }; tier(2);
