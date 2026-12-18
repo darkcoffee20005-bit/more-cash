@@ -209,7 +209,7 @@ export function createReports(ctx) {
     return {
       weekdays: await weekdays(settings, ctx.plan === 'basic' ? 4 : 8),
       today, todaySummary: todayRep.summary, yesterdaySummary: yesterdayRep.summary, yesterdayByHour: yesterdayRep.byHour,
-      byHour: todayRep.byHour, topItems: todayRep.byItem.slice(0, 6), byPayment: todayRep.byPayment,
+      byHour: todayRep.byHour, topItems: todayRep.byItem.slice(0, 6), byCategory: todayRep.byCategory.map(({ key, label, net }) => ({ key, label, net })), byPayment: todayRep.byPayment,
       week: fortnight.slice(7), prevWeek: fortnight.slice(0, 7),
       lowStock: ctx.plan === 'basic' ? 0 : tracked.filter((v) => v.stock <= v.lowStock).length,
       openShift: await db.collection('shifts').findOne({ status: 'open' }, { projection: { number: 1, openedAt: 1, openedByName: 1 } }),

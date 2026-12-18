@@ -12,6 +12,7 @@ import { imageSrc, putImage, resizeImage, resizeLogo, syncImages } from '../imag
 import { shopLogo } from '../brand.js';
 import { EMOJIS, guessEmoji } from '../emoji.js';
 import { itemArt } from '../item-art.js';
+import { heroRing, topParts } from '../hero-ring.js';
 import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { advisorPage, loadAdvisor } from './advisor.js';
@@ -315,11 +316,14 @@ const PAGES = {
     const cols = (r) => `<td class="num">${money(r.net)}</td><td class="num">${r.salesCount}</td><td class="num">${money(r.profit)}</td><td class="num">${money(r.expenses)}</td><td class="num"><b>${money(r.netProfit)}</b></td>`;
     return `${head}
       <div class="toolbar"><div class="seg">${presets.map(([k, l]) => `<button class="${a.branchPreset === k ? 'on' : ''}" data-action="branch-preset" data-k="${k}">${l}</button>`).join('')}</div></div>
+      <div class="${rep && rep.rows.length > 1 ? 'br-grid' : ''}">
+      ${rep && rep.rows.length > 1 ? heroRing({ wide: true, title: 'كل الفروع', label: rep.totals.netProfit < 0 ? 'خسارة الفترة' : 'صافي ربح الفروع', value: money(rep.totals.netProfit), loss: rep.totals.netProfit < 0, caption: 'حصة كل فرع من المبيعات',
+        parts: topParts(rep.rows.map((r) => ({ label: r.name, v: r.net })), 5), empty: 'ما أكو مبيعات بهالفترة.' }) : ''}
       <div class="table-wrap"><table><thead><tr><th>الفرع</th><th class="num">صافي المبيعات</th><th class="num">الإيصالات</th><th class="num">الربح الإجمالي</th><th class="num">المصروفات</th><th class="num">صافي الربح</th><th></th></tr></thead>
       <tbody>${(rep?.rows ?? list).map((r) => `<tr><td><b>${esc(r.name)}</b> ${r.current ? '<span class="pill ok">هذا الجهاز</span>' : ''}${list.find((x) => x.id === r.id)?.disabled ? ' <span class="pill bad">موقوف</span>' : ''}</td>
         ${rep ? cols(r) : '<td colspan="5" class="muted">…</td>'}
         <td>${r.current ? '' : `<button class="btn sm" data-action="branch-switch" data-id="${r.id}">التبديل لهذا الفرع</button>`}</td></tr>`).join('')}</tbody>
-      ${rep && rep.rows.length > 1 ? `<tfoot><tr><td>المجموع</td>${cols(rep.totals)}<td></td></tr></tfoot>` : ''}</table></div>`;
+      ${rep && rep.rows.length > 1 ? `<tfoot><tr><td>المجموع</td>${cols(rep.totals)}<td></td></tr></tfoot>` : ''}</table></div></div>`;
   },
 
   expenses(s, a) {
@@ -404,8 +408,11 @@ const PAGES = {
     const y = d.yesterdaySummary;
     const topMax = Math.max(1, ...d.topItems.map((i) => i.net));
     return `<div class="page-head"><h1>اليوم في ${esc(s.settings?.name ?? '')}</h1><span class="muted">${d.today}</span></div>
-      <div class="kpis">
-        <div class="kpi lead ${t.netProfit < 0 ? 'pf-loss' : ''}"><span class="label">صافي الربح</span><b>${money(t.netProfit ?? t.profit)}</b><span class="small" style="opacity:.8">بعد كلفة المبيعات ${money(t.cogs)}${t.expenses ? ' والمصروفات' : ''}</span></div>
+      <div class="dash-top">
+        ${heroRing({ title: 'اليوم', label: t.netProfit < 0 ? 'خسارة لحد هسه' : 'صافي الربح', value: money(t.netProfit ?? t.profit), loss: t.netProfit < 0, note: `بعد كلفة المبيعات ${money(t.cogs)}${t.expenses ? ' والمصروفات' : ''}`,
+          parts: topParts((d.byCategory ?? []).map((c) => ({ label: c.label, v: c.net })), 4), caption: 'المبيعات حسب القسم', empty: 'أول بيعة اليوم تطلع هنا: شنو أكثر قسم انباع.' })}
+        <div class="stack dash-side">
+      <div class="kpis dash-kpis">
         <div class="kpi"><span class="label">صافي المبيعات</span><b>${money(t.net)}</b>${delta(t.net, y.net)}</div>
         <div class="kpi"><span class="label">الإيصالات</span><b class="num">${t.salesCount}</b>${delta(t.salesCount, y.salesCount)}</div>
         <div class="kpi"><span class="label">متوسط الفاتورة</span><b>${money(t.avgSale)}</b>${delta(t.avgSale, y.avgSale)}</div>
@@ -418,6 +425,7 @@ const PAGES = {
         ${t.costIssues?.length ? `<a class="pill bad" href="#/admin/expenses">${icon('alert', 'sm')} ${t.costIssues.length} صنف كلفته أكبر من سعره — شوف السبب</a>` : ''}
       </div>
       ${dashChart(d, a)}
+        </div></div>
       <div class="split-view">
         <section class="card pad stack"><h2>الأكثر مبيعاً اليوم</h2>
           ${d.topItems.length ? d.topItems.map((i) => `<div class="stack" style="gap:4px"><div class="r-line"><span>${esc(i.label)} <span class="muted small">× ${i.qty - i.refundedQty}</span></span><span class="num">${money(i.net)}</span></div>
@@ -665,13 +673,15 @@ function profitKpis(p) {
     <div class="kpi lead ${loss ? 'pf-loss' : ''}"><span class="label">${loss ? 'خسارة الفترة' : 'صافي الربح'}</span><b>${money(p.netProfit)}</b><span class="small" style="opacity:.8">${p.net > 0 ? (loss ? 'التكاليف أكثر من المبيعات' : `${share(p.netProfit, p.net)}% من كل مبيعات`) : 'ما أكو مبيعات بهالفترة'}</span></div>
   </div>`;
 }
-/** سطر بالسلسلة: الاسم والمبلغ وشريط بطول حصته من صافي المبيعات وبلون الحلقة */
-function chainStep(label, value, { base, color = null, href = null, note = '', minus = false, kind = '' } = {}) {
-  const w = base > 0 ? Math.min(100, Math.max(value > 0 ? 1.5 : 0, (Math.abs(value) / base) * 100)) : 0;
+/** خطوة بالسلسلة: الشريط = شكد باقي من صافي المبيعات بعدها، والجزء المقصوص منها بلون الطين (مثل القمع) */
+function chainStep(label, value, { base, left = value, cut = 0, href = null, note = '', kind = '', n = null } = {}) {
+  const w = (v) => (base > 0 ? Math.min(100, Math.max(0, (v / base) * 100)) : 0);
+  const keep = w(left); const gone = cut > 0 ? Math.min(100 - keep, Math.max(1, w(left + cut) - keep)) : 0;
   return `<li class="pf-step ${kind}">
-    <span class="pf-label">${color ? `<i style="background:${color}"></i>` : ''}${href ? `<a href="${href}">${label}</a>` : label}${note ? `<small>${note}</small>` : ''}</span>
-    <b class="num ${minus && value ? 'pf-minus' : ''} ${kind === 'total' && value < 0 ? 'pf-minus' : ''}">${minus && value ? '− ' : ''}${money(value)}</b>
-    ${color || kind ? `<span class="pf-bar"><span style="width:${w.toFixed(1)}%;background:${color ?? 'var(--ink-2)'}"></span></span>` : ''}
+    ${n ? `<span class="pf-n num">${n}</span>` : ''}
+    <span class="pf-label">${href ? `<a href="${href}">${label}</a>` : label}${note ? `<small>${note}</small>` : ''}</span>
+    <b class="num ${(cut && value) || (kind === 'total' && value < 0) ? 'pf-minus' : ''}">${cut && value ? '− ' : ''}${money(value)}</b>
+    <span class="pf-bar"><span class="pf-left" style="width:${keep.toFixed(1)}%"></span>${gone ? `<span class="pf-cut" style="width:${gone.toFixed(1)}%"></span>` : ''}</span>
   </li>`;
 }
 function spendingPanel(sp) {
@@ -679,8 +689,9 @@ function spendingPanel(sp) {
   const p = sp.profit;
   const c = sp.cash;
   const base = p.net;
-  const col = Object.fromEntries(RING.map(([k, , color]) => [k, color]));
-  const step = (label, v, o = {}) => (v || o.always ? chainStep(label, v, { base, ...o }) : '');
+  // الباقي من المبيعات بعد كل خطوة
+  let left = p.net; let n = 0;
+  const step = (label, v, o = {}) => { if (!v && !o.always) return ''; left -= v; n += 1; return chainStep(label, v, { base, left, cut: v, n, ...o }); };
   const cashRows = [
     ['مصروفات التشغيل', c.operating, null, Object.entries(c.byCategory).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${EXPENSE_NAMES[k] ?? k} ${money(v)}`).join('، ')],
     ['الرواتب', c.salaries, '#/admin/hr', `تشمل الحوافز ناقص الغرامات${c.advances ? `، ومنها سحوبات خلال الشهر ${money(c.advances)}` : ''}`],
@@ -690,26 +701,23 @@ function spendingPanel(sp) {
     ${costIssueNote(sp.costs.issues)}${noCostNote(sp.costs.noCost)}
     <div class="pf-grid">
       <section class="card pad stack pf-chain-card">
-        <div class="pf-head"><h2>من المبيعات للربح الصافي</h2><span class="muted small">كل شريط = حصته من صافي المبيعات</span></div>
+        <div class="pf-head"><h2>من المبيعات للربح الصافي</h2><span class="pf-key"><i class="pf-left"></i>الباقي <i class="pf-cut"></i>راح بهالخطوة</span></div>
         <ol class="pf-chain">
           ${chainStep('صافي المبيعات', p.net, { base, href: '#/admin/reports', note: 'بعد الخصومات والمرتجعات', kind: 'start' })}
-          ${step('كلفة المبيعات', p.cogs, { color: col.cogs, minus: true, note: 'المكونات والأصناف اللي انباعت فعلاً', always: true })}
-          ${step('الضريبة المشمولة بالأسعار', p.taxIncluded, { color: col.taxIncluded, minus: true })}
+          ${step('كلفة المبيعات', p.cogs, { note: 'المكونات والأصناف اللي انباعت فعلاً', always: true })}
+          ${step('الضريبة المشمولة بالأسعار', p.taxIncluded)}
           ${chainStep('الربح الإجمالي', p.profit, { base, kind: 'sub' })}
-          ${step('مصروفات التشغيل', p.operating, { color: col.operating, minus: true })}
-          ${step('الرواتب', p.salaries, { color: col.salaries, minus: true, href: '#/admin/hr' })}
-          ${step('نقص المخزون', p.stockLoss, { color: col.stockLoss, minus: true, href: '#/admin/inventory', note: 'هدر وفروقات جرد بتكلفتها' })}
-          ${chainStep('صافي الربح', p.netProfit, { base, color: p.netProfit >= 0 ? col.keep : 'var(--bad)', kind: 'total' })}
+          ${step('مصروفات التشغيل', p.operating)}
+          ${step('الرواتب', p.salaries, { href: '#/admin/hr' })}
+          ${step('نقص المخزون', p.stockLoss, { href: '#/admin/inventory', note: 'هدر وفروقات جرد بتكلفتها' })}
+          ${chainStep('صافي الربح', p.netProfit, { base, kind: 'total' })}
         </ol>
         ${!p.operating && !p.salaries && !p.stockLoss ? '<p class="muted small" style="margin:0">ما انسجلت مصروفات ولا رواتب ولا نقص مخزون بهالفترة.</p>' : ''}
         <details class="pf-how"><summary>شلون انحسبت؟</summary>
           <p>من غير نقد: خصومات للزبائن ${money(sp.costs.discounts)} (مطروحة من المبيعات)، هدر الطلبات الملغاة ${money(sp.costs.waste)} (ضمن الكلفة)، حوافز مسجّلة ${money(sp.hr.bonuses)} وغرامات ${money(sp.hr.fines)} (تدخل الرواتب عند الصرف).</p>
           <p>المشتريات ما تنطرح من الربح مرة ثانية: الربح يحسب كلفة المكونات اللي انباعت فعلاً، والمشتريات تبين بـ«خرج من المقهى».</p></details>
       </section>
-      <section class="card pad stack pf-ring-card">
-        <div class="pf-head"><h2>وين راحت فلوس المبيعات؟</h2></div>
-        ${profitRing(p) || '<p class="muted">الحلقة تطلع أول ما تصير مبيعات بهالفترة.</p>'}
-      </section>
+      ${profitRing(p)}
     </div>
     <section class="card pad stack">
       <div class="pf-head"><h2>خرج من المقهى</h2><b class="num pf-big">${money(c.total)}</b></div>
@@ -720,33 +728,16 @@ function spendingPanel(sp) {
 }
 
 /**
- * حلقة «وين راحت فلوس المبيعات»: كل دينار من صافي المبيعات راح لكلفة المبيعات أو المصروفات أو الرواتب أو النقص أو الضريبة،
- * والباقي صافي الربح. بالخسارة: الحلقة = التكاليف، والوسط يقول «خسارة». الألوان مفحوصة لعمى الألوان (فاتح وداكن).
+ * «وين راحت فلوس المبيعات»: كل دينار من صافي المبيعات راح لكلفة المبيعات أو المصروفات أو الرواتب أو النقص أو الضريبة،
+ * والباقي صافي الربح (ليموني). بالخسارة: الحلقة = التكاليف. لون كل بند ثابت مهما اختفى غيره.
  */
-const RING = [
-  ['cogs', 'كلفة المبيعات', 'var(--ring-1)'], ['operating', 'المصروفات', 'var(--ring-2)'], ['salaries', 'الرواتب', 'var(--ring-3)'],
-  ['taxIncluded', 'الضريبة', 'var(--ring-4)'], ['stockLoss', 'نقص المخزون', 'var(--ring-5)'], ['keep', 'صافي الربح', 'var(--ring-6)'],
-];
+const RING = [['keep', 'صافي الربح', 1], ['cogs', 'كلفة المبيعات', 2], ['operating', 'المصروفات', 3], ['salaries', 'الرواتب', 4], ['taxIncluded', 'الضريبة', 5], ['stockLoss', 'نقص المخزون', 6]];
 function profitRing(p) {
   const vals = { ...p, keep: Math.max(0, p.netProfit) };
-  const parts = RING.map(([k, label, color]) => ({ k, label, color, v: Math.max(0, vals[k] ?? 0) })).filter((x) => x.v > 0);
-  const total = parts.reduce((a, x) => a + x.v, 0);
-  if (!total || p.net <= 0) return '';
-  const R = 52, C = 2 * Math.PI * R, gap = parts.length > 1 ? 2 : 0;
-  let at = 0;
-  const arcs = parts.map((x) => {
-    const len = (x.v / total) * C;
-    const seg = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${x.color}" stroke-width="20" stroke-dasharray="${Math.max(0.5, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 70 70)"><title>${x.label}: ${money(x.v)}</title></circle>`;
-    at += len;
-    return seg;
-  }).join('');
-  const pct = (v) => `${Math.round((v / p.net) * 100)}%`;
   const loss = p.netProfit < 0;
-  return `<div class="ring-wrap"><svg class="ring" viewBox="0 0 140 140" role="img" aria-label="وين راحت فلوس المبيعات">${arcs}
-      <text x="70" y="64" text-anchor="middle" class="ring-k">${loss ? 'خسارة' : 'صافي الربح'}</text>
-      <text x="70" y="84" text-anchor="middle" class="ring-v" style="${loss ? 'fill:var(--bad)' : ''}">${loss ? money(-p.netProfit, { symbol: false }) : pct(p.netProfit)}</text></svg>
-    <ul class="ring-legend">${parts.map((x) => `<li><i style="background:${x.color}"></i><span>${x.label}</span><b class="num">${money(x.v)}</b><span class="muted small num">${loss ? '' : pct(x.v)}</span></li>`).join('')}</ul>
-    <p class="muted small ring-note">${loss ? `التكاليف (${money(total)}) أكثر من صافي المبيعات (${money(p.net)})` : 'من كل 100 دينار مبيعات: وين راحت؟ (النسب من صافي المبيعات)'}</p></div>`;
+  const parts = p.net > 0 ? RING.map(([k, label, c]) => ({ label, c, v: Math.max(0, vals[k] ?? 0) })).filter((x) => x.v > 0) : [];
+  return heroRing({ title: 'وين راحت فلوس المبيعات؟', label: loss ? 'التكاليف أكثر من المبيعات بـ' : 'بقى إلك من كل 100 دينار', value: loss ? money(-p.netProfit) : p.net > 0 ? String(share(p.netProfit, p.net)) : '—', loss,
+    parts, base: loss ? null : p.net, empty: 'الحلقة تطلع أول ما تصير مبيعات بهالفترة.' });
 }
 const milli = (x) => Number(x).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const parseIssue = (d) => { try { return JSON.parse(d); } catch { return { item: d ?? '', price: 0, cost: 0, ingredient: '', unit: '', unitCost: '0', recipeQty: 1 }; } };

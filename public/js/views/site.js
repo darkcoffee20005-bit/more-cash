@@ -15,7 +15,7 @@ const SAME_ORIGIN = () => !DEMO_PAGE() || globalThis.location?.hostname?.endsWit
 // المحاكي (صفحة واحدة خارج الموقع) يضبط مكان الصور بنفسه
 const BASE = () => globalThis.MORECASH_IMG_BASE ?? (SAME_ORIGIN() ? '' : LIVE_URL);
 // المتصفح يحتفظ بالصور يوماً كاملاً: غيّر الرقم مع كل لقطات جديدة
-const SHOTS_V = '20261218b';
+const SHOTS_V = '20261218c';
 const img = (name) => `${BASE()}/img/site/${name}.webp?v=${SHOTS_V}`;
 const href = (route) => (SAME_ORIGIN() ? `#/${route}` : `${LIVE_URL}/#/${route}`);
 const PRICE = { ...DEFAULT_PRICES };
