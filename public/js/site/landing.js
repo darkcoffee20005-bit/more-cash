@@ -95,7 +95,7 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
   <div><h2>منو گال لازم تختار بين النقاط والخصم والرصيد؟</h2><p class="lead">ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.</p><dl class="perks" id="perks"></dl></div>
 </div></section>
 
-<section class="aud"><div class="wrap"><h2>مصمم لكل أنواع المحلات</h2><div class="auds" id="auds"></div>
+<section class="aud"><div class="wrap"><div class="top2"><div><h2>مصمم لكل أنواع المحلات</h2></div><p class="lead">اختار نوع محلك وشوف شلون يمشي الطلب عندك.</p></div><div class="auds" id="auds"></div>
   <h2 class="why-h">ليش مور كاش؟</h2><dl class="why" id="why"></dl></div></section>
 
 <section class="quotes" id="quotes" hidden><div class="wrap"><h2>اللي يشتغلون بمور كاش</h2><div></div></div></section>
@@ -207,7 +207,12 @@ export function mountLanding(host, ctx) {
   const PERKS = [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه أو ياخذ خصم'], ['بطاقة أختام', 'كل 6 أكواب السابع مجاناً، أو العدد اللي تختاره'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']];
   const dl = (a) => a.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
   $('#perks').innerHTML = dl(PERKS); $('#why').innerHTML = dl(WHY.map(([, t, d]) => [t, d]));
-  $('#auds').innerHTML = AUDIENCE.map(([, t, ps], i) => `<article><img src="${art(['latte', 'tea', 'icedlatte', 'croissant'][i])}" width="320" height="320" alt="" loading="lazy"><h3>${t}</h3><ul>${ps.map((p) => `<li>${p}</li>`).join('')}</ul></article>`).join('');
+  const auds = $('#auds');
+  auds.innerHTML = AUDIENCE.map(([k, t, ps, [head, lines, total, foot]], i) => `<article><button type="button" aria-expanded="false" aria-controls="aud-${i}"><h3>${t}</h3></button><img src="${art(k)}" width="320" height="320" alt="" loading="lazy">
+    <div class="aud-x" id="aud-${i}"><ul>${ps.map((p) => `<li>${p}</li>`).join('')}</ul>
+      <div class="slip"><div class="slip-h"><b>${head}</b><small>طلب مثال</small></div>${lines.map(([n, d, p]) => `<div><span>${n}${d ? `<small>${d}</small>` : ''}</span><b>${p}</b></div>`).join('')}<div class="slip-t"><span>المجموع</span><b>${total} د.ع</b></div><p>${foot}</p></div></div></article>`).join('');
+  const pickAud = (i) => [...auds.children].forEach((a, j) => { a.classList.toggle('on', i === j); a.firstChild.setAttribute('aria-expanded', i === j); a.querySelector('.aud-x').inert = i !== j; });
+  auds.onclick = (e) => { const a = e.target.closest('article'); if (a) pickAud([...auds.children].indexOf(a)); }; pickAud(0);
 
   // ---- الأسعار
   let kind = 'cafe', bill = 'month';
