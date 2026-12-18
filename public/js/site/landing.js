@@ -5,7 +5,7 @@ import { FREE_LIST, PLUS_LIMITS, TRIAL_DAYS } from '../../../shared/plans.js';
 import { icon } from '../icons.js';
 import { CARD_CSS, cardFaces } from '../card.js';
 import { siteCss } from './css.js';
-import { AUDIENCE, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, SHOTS, WHY } from './data.js';
+import { AUDIENCE, DAY, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, WHY } from './data.js';
 
 const SCENE = () => '/js/site/scene.js';
 const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.';
@@ -82,12 +82,11 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
   <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
 </div></section>
 
-<section class="screens" id="screens"><div class="wrap top2"><div><h2>شاشات حقيقية، مو تصاميم</h2><p class="sub"><b>${SHOTS.length}</b> لقطة من مور كاش نفسه</p></div>
-  <p class="lead">اختار أي شاشة وتنفتح لك على الآيباد. وبشاشة البيع، دوس على أي رقم وشوف شنو يسوي.</p></div>
-  <div class="film" id="film" tabindex="0" role="group" aria-label="شريط الشاشات"></div>
-  <div class="wrap viewer"><div class="tilt"><div class="pad" id="view-pad"><img id="view-img" src="${img('pos')}" width="1600" height="1199" alt="" loading="lazy"></div></div>
-  <div class="view-say"><div aria-live="polite"><h3 id="view-t"></h3><p id="view-d"></p></div><div class="row"><button class="step" id="prev" type="button" aria-label="الشاشة السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button class="step" id="next" type="button" aria-label="الشاشة التالية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div></div></div>
-</section>
+<section class="screens" id="screens"><div class="wrap">
+  <div class="top2"><div><h2>يوم كامل بمقهاك</h2></div><p class="lead">من أول زبون لحد صافي الربح. كل الشاشات صور حقيقية من مور كاش.</p></div>
+  <div class="day"><ol id="day">${DAY.map(([, t, d], i) => `<li><button type="button" aria-expanded="${!i}"><b>${t}</b></button><div><p>${d}</p></div></li>`).join('')}</ol>
+    <div class="glass" id="glass">${DAY.map(([k, t], i) => `<img src="${img(k)}" width="1600" height="1199" alt="${t}: شاشة من مور كاش" loading="lazy"${i ? ' aria-hidden="true"' : ' class="on"'}>`).join('')}</div></div>
+</div></section>
 
 <section class="loyal" id="loyalty"><div class="wrap two">
   <div class="cardstage"><div class="cardbox" id="card" tabindex="0" role="button" aria-label="كارت الزبون، دوس حتى تقلبه"></div>
@@ -169,30 +168,28 @@ export function mountLanding(host, ctx) {
     host.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || still) return; const r = host.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; el.style.setProperty('--ry', `${ry * 0.3 + x * k}deg`); el.style.setProperty('--rx', `${rx * 0.3 - y * k}deg`); el.style.setProperty('--gx', `${50 + x * 90}%`); });
     host.addEventListener('pointerleave', () => { for (const p of ['--ry', '--rx', '--gx']) el.style.removeProperty(p); });
   };
-  tilt($('#view-pad'), 9, 5, 14); tilt($('#card'), -16, 8, 34);
+  tilt($('#card'), -16, 8, 34);
 
   // ---- المنصة: 18 وحدة بثلاث مجاميع
   $('#cats').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const i = [...$('#cats').children].indexOf(b); press($('#cats'), i); [...$('#mods').children].forEach((g, j) => { g.hidden = j !== i; }); };
 
 
-  // ---- شريط الشاشات
-  // ---- أرقام شاشة البيع: تظهر على لقطة «البيع» فقط (الإحداثيات نسبة من اللقطة)
-  const STOPS = [[38.8, 27.3, 'الأصناف بصورها', 'أشهر الأصناف تطلع بصور جاهزة حسب الاسم، أو ترفع صورك. لمسة وحدة تختار الصنف.'], [31, 15.6, 'الأقسام والبحث', 'قهوة ساخنة، باردة، شاي، حلويات. أو اكتب أول حرفين من الاسم.'], [4.9, 72.6, 'تنبيه «قليل»', 'الصنف يحذرك قبل ما يخلص، والخلصان يطلع «نفد» وما ينباع.'], [64, 31.4, 'أسطر الطلب', 'زيد ونقّص بلمسة، والحجم ونوع الحليب يبينون تحت كل صنف.'], [71.3, 16.1, 'الزبون على الطلب', 'اكتب رقم موبايله: نقاطه ورصيده وطلبه المعتاد قدامك.'], [55.1, 88, 'حفظ على طاولة', 'الطلب ينحفظ على طاولته، وتبقى التذكرة مفتوحة لحد الدفع.'], [64, 93.8, 'الدفع', 'نقد أو كي أو الاثنين بنفس الطلب، والباقي محسوب.'], [34, 3.5, 'حالة الاتصال', 'انقطع النت؟ البيع يستمر، وكل شي يتزامن وحده لما يرجع.']];
-  const film = $('#film'), vp = $('#view-pad'); let shot = 0;
-  vp.insertAdjacentHTML('beforeend', `<div class="pins" id="pins">${STOPS.map(([x, y, t], i) => `<button type="button" class="pin-n" style="left:${x}%;top:${y}%" aria-pressed="false" aria-label="${t}">${i + 1}</button>`).join('')}</div>`);
-  const pins = $('#pins'), say = (t, d) => { $('#view-t').textContent = t; $('#view-d').textContent = d; };
-  pins.onclick = (e) => { const b = e.target.closest('.pin-n'); if (!b) return; const i = b.getAttribute('aria-pressed') === 'true' ? -1 : [...pins.children].indexOf(b); press(pins, i); if (i < 0) say(SHOTS[0][2], SHOTS[0][3]); else say(STOPS[i][2], STOPS[i][3]); };
-  film.innerHTML = SHOTS.map(([k, t], i) => `<button type="button" aria-pressed="${!i}"><img src="${img(k)}" width="1600" height="1199" alt="" loading="lazy"><span>${t}</span></button>`).join('');
-  const view = (i, move = true) => {
-    shot = (i + SHOTS.length) % SHOTS.length; const [k, , t, d] = SHOTS[shot]; press(film, shot);
-    say(t, d); press(pins, -1); pins.hidden = true;
-    const im = $('#view-img'), set = () => { im.src = img(k); im.alt = t; pins.hidden = shot !== 0; };
-    if (move && !still) { vp.classList.remove('turn'); void vp.offsetWidth; vp.classList.add('turn'); setTimeout(set, 340); } else set();
-    if (move) { const b = film.children[shot], r = b.getBoundingClientRect(); film.scrollBy({ left: r.left + r.width / 2 - innerWidth / 2, behavior: still ? 'auto' : 'smooth' }); }
+  // ---- يوم بالمقهى: كل خطوة تقرّب على الجزء المهم من لقطتها
+  const day = $('#day'), glass = $('#glass');
+  const frame = () => {
+    const w = glass.clientWidth, h = glass.clientHeight; if (!w) return;
+    [...glass.children].forEach((im, i) => {
+      const [cx, cy, part] = DAY[i][3], iw = Math.max(w / part, (h * 1600) / 1199), ih = (iw * 1199) / 1600;
+      const put = (c, size, box) => Math.min(0, Math.max(box - size, box / 2 - c * size));
+      im.style.width = `${iw}px`; im.style.transform = `translate(${put(cx, iw, w)}px,${put(cy, ih, h)}px)`;
+    });
   };
-  film.onclick = (e) => { const b = e.target.closest('button'); if (b) view([...film.children].indexOf(b)); };
-  film.onkeydown = (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); view(shot + (e.key === 'ArrowLeft' ? 1 : -1)); } };
-  $('#prev').onclick = () => view(shot - 1); $('#next').onclick = () => view(shot + 1); view(0, false);
+  new ResizeObserver(frame).observe(glass); frame();
+  const step = (i) => {
+    [...day.children].forEach((li, j) => li.firstChild.setAttribute('aria-expanded', i === j));
+    [...glass.children].forEach((im, j) => { im.classList.toggle('on', i === j); im.toggleAttribute('aria-hidden', i !== j); if (i !== j) im.setAttribute('aria-hidden', 'true'); });
+  };
+  day.onclick = (e) => { const li = e.target.closest('li'); if (li) step([...day.children].indexOf(li)); };
 
   // ---- كارت الزبون
   const TIERS = [['bronze', 'برونزي', 1150, 2], ['silver', 'فضي', 3250, 4], ['gold', 'ذهبي', 18400, 5], ['diamond', 'ماسي', 42000, 3]];

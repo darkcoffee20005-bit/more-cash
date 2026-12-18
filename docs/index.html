@@ -13508,7 +13508,7 @@ h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{disp
 .say .lead{margin:14px 0 22px;max-width:48ch}.namer{max-width:470px;margin-bottom:22px}.namer label{font-size:15px;color:var(--soft)}
 .namer div{display:flex;align-items:center;gap:10px;border-bottom:2px solid #55736d}.namer div:focus-within{border-color:var(--lime)}
 .namer input{flex:1;background:none;border:0;outline:0;font:600 25px/1.4 var(--k);padding:10px 0}.namer input::placeholder{color:#6f8a84}
-.namer button{flex:none;width:50px;height:50px;border-radius:50%;border:0;background:var(--lime);display:grid;place-items:center;margin-bottom:6px}.namer svg,.step svg{width:23px;fill:none;stroke:#14200a;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.namer button{flex:none;width:50px;height:50px;border-radius:50%;border:0;background:var(--lime);display:grid;place-items:center;margin-bottom:6px}.namer svg{width:23px;fill:none;stroke:#14200a;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .say .fine{margin-top:14px}
 .show{display:flex;flex-direction:column;gap:8px}.show canvas{width:100%;height:clamp(330px,40vw,500px);display:block;touch-action:pan-y;cursor:grab;margin-block:-6px}#c-hero:not([data-ready]){background:url(${img('hero3d')}) center/auto 100% no-repeat}canvas:active{cursor:grabbing}
 .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.chips button{position:relative;text-align:start;display:block;border:1px solid var(--line);background:#0c211f;border-radius:12px;padding:12px 14px;line-height:1.5;transition:border-color .2s,background .2s}
@@ -13537,16 +13537,10 @@ h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{disp
 .quotes{padding:clamp(70px,8vw,110px) 0}.quotes .wrap>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:36px;margin-top:30px}.quotes blockquote{margin:0;font-size:20px;border-top:2px solid var(--lime);padding-top:16px}.quotes figure{margin:0}.quotes figcaption{color:var(--soft);margin-top:10px}
 .wa{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:15;width:56px;height:56px;border-radius:50%;background:#2fb45a;color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px #0008}.wa .i{width:26px}
 /* الآيباد وأرقام شاشة البيع */
-.tilt{perspective:1700px}.pad{position:relative;border-radius:22px;padding:13px;background:linear-gradient(140deg,#53625f,#16201f 22%,#0d1514 70%,#3b4947);box-shadow:0 2px 0 #6d7d79 inset,0 50px 70px -20px #000a;transform:rotateY(var(--ry,-9deg)) rotateX(var(--rx,5deg));transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}.pad img{border-radius:11px;width:100%}
-.pins{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}.pins[hidden]{display:none}.pin-n{pointer-events:auto;position:absolute;width:36px;height:36px;margin:-18px;border-radius:50%;border:2px solid var(--lime);background:#0a1a18;font:700 17px/1 var(--k);display:grid;place-items:center;padding:0;transform:translateZ(34px);transition:background .2s,color .2s}.pin-n::after{content:"";position:absolute;inset:-7px}.pin-n:hover,.pin-n[aria-pressed=true]{background:var(--lime);color:#14200a}.pin-n[aria-pressed=true]{box-shadow:0 0 0 7px rgb(180 200 61/.3)}
 
 .plat{--up:var(--deep);background:var(--night);padding:clamp(90px,10vw,140px) 0 clamp(70px,8vw,110px)}
 
 .screens{background:#0d2e2d;padding:clamp(90px,10vw,140px) 0 clamp(80px,9vw,120px)}
-.film{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding:36px max(20px,calc((100vw - 1240px)/2));background:linear-gradient(#071615,#071615) 0 0/100% 100%;scrollbar-color:var(--lime) #0a1f1d;scrollbar-width:thin;border-block:1px solid #24514d;position:relative}
-.film button{flex:0 0 clamp(170px,19vw,240px);scroll-snap-align:center;border:2px solid transparent;background:#0c211f;border-radius:10px;padding:6px 6px 8px;text-align:start;opacity:.72;transition:opacity .2s,border-color .2s,transform .25s}.film img{border-radius:6px}.film span{display:block;padding:8px 8px 0;font:600 17px/1.5 var(--k)}.film button:hover{opacity:1;transform:translateY(-4px)}.film [aria-pressed=true]{opacity:1;border-color:var(--lime)}
-.viewer{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(26px,4vw,60px);align-items:center;margin-top:56px}.viewer .pad{--ry:9deg}.viewer .pad.turn{animation:turn .7s cubic-bezier(.4,0,.2,1)}@keyframes turn{50%{transform:rotateY(90deg) scale(.92)}50.01%{transform:rotateY(-90deg) scale(.92)}}
-.view-say h3{font-size:30px}.view-say p{color:#d5dfd7;margin:8px 0 22px;min-height:5.3em}.step{width:52px;height:52px;border-radius:50%;border:0;background:var(--lime);display:grid;place-items:center}.step:hover{background:var(--pale)}
 
 .loyal{--up:#0d2e2d;background:var(--night);padding:clamp(96px,11vw,150px) 0}.cardstage{container-type:inline-size;perspective:1300px;display:grid;gap:26px;justify-items:center}
 .cardbox{width:min(460px,100%);display:grid;position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,8deg)) rotateY(calc(var(--ry,-16deg) + var(--flip,0deg)));transition:transform .8s cubic-bezier(.25,.8,.25,1);cursor:pointer}.cardbox:focus-visible{outline-offset:14px}
@@ -13571,12 +13565,12 @@ h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{disp
 
 @media(max-width:1020px){.nav nav{position:absolute;inset:72px 0 auto;background:#0a1d1b;flex-direction:column;gap:0;padding:8px 20px 20px;border-bottom:1px solid var(--line);display:none}.nav.open nav{display:flex}.nav nav a{font-size:19px;padding:13px 0;border-bottom:1px solid var(--line)}.only-menu{display:block}.burger{display:grid}.nav .logo{margin-inline-end:auto}.enter{display:none}
 .chips{grid-template-columns:repeat(2,minmax(0,1fr))}.why div,.why div:nth-child(n+4){grid-column:span 3}}
-@media(max-width:760px){:host{font-size:16.5px}.two,.top2,.viewer,.qa,.plans{grid-template-columns:minmax(0,1fr)}.nav .wrap{gap:10px;min-height:64px}.nav nav{inset-block-start:64px}.nav .btn{padding-inline:15px}
+@media(max-width:760px){:host{font-size:16.5px}.two,.top2,.qa,.plans{grid-template-columns:minmax(0,1fr)}.nav .wrap{gap:10px;min-height:64px}.nav nav{inset-block-start:64px}.nav .btn{padding-inline:15px}
 .hero .wrap{grid-template-columns:minmax(0,1fr);padding-top:26px;gap:22px}h1{font-size:29px}.say .row .btn{flex:1 1 150px;padding-inline:12px}.hero .wrap{display:flex;flex-direction:column;align-items:stretch;gap:0}.say{display:contents}.show{order:1;margin:0 -6px 26px}.show canvas{order:-1;height:min(88vw,420px)}#c-hero:not([data-ready]){background-size:113.5% auto}.show .hint{order:-1;margin:-10px 0 8px}.namer{order:2;max-width:none;width:100%}.hero .row{order:3}.say .fine{order:4}.say .lead{margin:10px 0 0}
 #facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}.fact div{gap:9px}.trust b{margin-inline:0 6px}.trust{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .book{padding:56px 62px 40px 12px}.book::before{right:46px}.book::after{right:13px}.book li{font-size:clamp(14.5px,4.35vw,21px)}
 .cost{height:400vh}.pin{top:64px;height:calc(100svh - 64px)}.pin .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0;padding-top:40px}.cupbox{order:2}.bill .lead{font-size:16px;margin:4px 0 8px;min-height:3.5em}.bill h2{font-size:27px}.receipt{padding:8px 12px 14px;font-size:15px;max-width:none}.receipt div{padding:3px 6px}.receipt .left{font-size:18px}.bill .fine{margin-top:6px;font-size:13px;line-height:1.5}
-.pin-n{width:28px;height:28px;margin:-14px;font-size:14px}.pad{padding:8px;border-radius:15px;--ry:0deg!important}.view-say p{min-height:0;margin-bottom:16px}.viewer{margin-top:34px}.perks div{grid-template-columns:minmax(0,1fr);gap:2px}
+.perks div{grid-template-columns:minmax(0,1fr);gap:2px}
 .plans{gap:16px}.plan,.plan:first-child,.plan:last-child,.plan.hot{border-radius:16px;border-inline:1px solid var(--line);margin:0;padding:28px 22px}.plan.hot{border:2px solid var(--lime)}.switches{justify-content:flex-start}.seg button{padding-inline:13px}
 .ans{position:static;padding:20px;margin:8px 0 16px}.ans h3{display:none}.ans p{font-size:17px}.final{min-height:720px}.final .wrap{padding-top:80px;gap:14px}}
 @media(max-width:480px){.why div,.why div:nth-child(n+4){grid-column:1/-1}.nav .logo span{font-size:21px}}
@@ -13584,7 +13578,7 @@ h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{disp
 /* ================================================================ أسلوب البرنامج على الموقع (قرار المالك 2026-12-18، الخيار ٢)
    أرضية النعناع، شريط بترولي عائم، البطل لوحة بترولية بيها مجسم الآيباد والكوب، وبطاقات بيضاء وأزرار دائرية الأطراف. */
 :host{--night:#eef4f2;--deep:#eef4f2;--petrol:#073c3c;--p8:#062c30;--olive:#5f7118;--head:#164c43;--sage:#dbe8d9;--card:#fff;--pale:#5f7118;--gold:#164c43;--ink:#183336;--soft:#55696c;--line:#dce7e5;--text:#375457;--k:"Alexandria","Readex Pro",sans-serif;font-family:"Readex Pro","IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color-scheme:light}
-h2,h3{color:var(--head)}h3{font-family:var(--k)}h2{font-size:clamp(28px,3.3vw,44px)}.lead,.perks dd,dd,.view-say p{color:var(--text)}
+h2,h3{color:var(--head)}h3{font-family:var(--k)}h2{font-size:clamp(28px,3.3vw,44px)}.lead,.perks dd,dd{color:var(--text)}
 main>section::before{display:none!important}
 .btn{border-radius:999px;font-weight:600;background:var(--olive);border-color:var(--olive);color:#fff}.btn:hover{background:#4c5b12}.btn.big{min-height:56px;padding-inline:32px}
 .btn.line{color:var(--head);border-color:#b9cbc7}.btn.line:hover{background:#fff;border-color:var(--olive)}
@@ -13611,19 +13605,26 @@ h2+.lead{margin-top:12px}.receipt div{min-height:clamp(0px,6.4vh,64px)}
 .receipt .left{margin:4px 0 0;border-radius:999px;padding:12px 26px;font-size:21px;background:var(--olive);border-color:var(--olive);color:#fff}.receipt .left.on{background:var(--olive);color:#fff;box-shadow:0 14px 30px -14px rgb(104 123 27/.7)}.bill .fine{margin-top:14px}
 
 .pains h3{color:var(--olive)}.book{box-shadow:0 30px 50px -24px rgb(6 44 48/.45)}.book::after{background:radial-gradient(circle at 50% 50%,var(--night) 6.5px,#0000 7px) 0 0/15px 44px}
-.pad{background:#021d20;box-shadow:0 40px 70px -34px rgb(6 44 48/.7);border-radius:26px}.pad img{border-radius:14px}
-.pin-n{background:var(--petrol);color:#fff}.pin-n:hover,.pin-n[aria-pressed=true]{color:var(--p8)}
 
 .plat{background:none;padding-top:clamp(60px,7vw,100px)}.cats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.cats button{min-height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:500;font-size:16px}.cats [aria-pressed=true]{background:var(--petrol);border-color:var(--petrol);color:#fff}
 .mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.mods details{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:4px 24px}.mods summary{display:grid;grid-template-columns:46px minmax(0,1fr) 18px;gap:14px;align-items:center;padding:16px 0;cursor:pointer;list-style:none}.mods summary::-webkit-details-marker{display:none}
 .mods .i{width:46px;height:46px;padding:11px;border-radius:16px;background:#eef3dd;color:var(--olive)}.mods summary b{display:block;font:600 19px/1.5 var(--k);color:var(--head)}.mods summary small{display:block;font-size:15px;line-height:1.5;color:var(--soft)}
 .mods summary>i{width:15px;height:15px;background:linear-gradient(var(--olive),var(--olive)) center/100% 2px no-repeat,linear-gradient(var(--olive),var(--olive)) center/2px 100% no-repeat;transition:transform .25s}.mods [open] summary>i{transform:rotate(45deg)}.mods ul{padding-bottom:14px;border-top:1px solid var(--line)}.mods li{position:relative;padding:9px 20px 0 0;font-size:16px;line-height:1.65;color:var(--text)}.mods li::before{content:"";position:absolute;right:2px;top:19px;width:7px;height:7px;border-radius:50%;background:var(--lime)}
 
-.screens{background:none;padding-block:clamp(60px,7vw,100px)}.film{background:none;border:0;padding-block:10px 26px;scrollbar-color:#a9b83b #dde8e5}.film button{background:var(--card);border-color:var(--line);border-radius:20px;padding:8px 8px 10px;opacity:1}.film img{border-radius:13px}.film [aria-pressed=true]{border-color:var(--olive);background:#eef3dd}.viewer{margin-top:34px}.step{background:var(--petrol)}.step:hover{background:#0d4c4b}.step svg{stroke:#fff}
+.screens{background:none;padding-block:clamp(60px,7vw,100px)}
 
 .loyal{background:none;padding:clamp(40px,5vw,70px) 0}.loyal .wrap{background:var(--sage);border-radius:32px;padding:clamp(34px,5vw,72px) clamp(20px,5vw,64px)}.perks div{border-color:rgb(22 76 67/.16)}.perks dt{color:var(--olive)}
 .tiers,.seg{border:0;border-radius:999px;background:#d3e0dc}.tiers button,.seg button{border-radius:999px;min-height:46px}.tiers [aria-pressed=true],.seg [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 4px 12px rgb(18 58 58/.12)}.loyal .tiers{background:rgb(22 76 67/.12)}
 .aud{background:none;padding-block:clamp(60px,7vw,100px)}.why div{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 10px 14px}
+/* يوم بالمقهى: لوحة بترولية، الخطوات بخط زمني وشاشة وحدة كبيرة مقرّبة */
+.day{display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:34px;height:clamp(500px,calc(100svh - 130px),640px);padding:30px;border-radius:32px;background:radial-gradient(80% 70% at 100% 0,#0d5a5c,transparent 70%),var(--petrol);color:#fff;box-shadow:0 40px 60px -44px rgb(6 44 48/.9)}
+#day{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;justify-content:center}#day li{position:relative;padding-inline-start:34px;cursor:pointer}
+#day li::before{content:"";position:absolute;inset-inline-start:7px;top:0;bottom:0;width:2px;background:rgb(255 255 255/.18)}#day li:first-child::before{top:24px}#day li:last-child::before{bottom:calc(100% - 24px)}
+#day li::after{content:"";position:absolute;inset-inline-start:0;top:16px;width:16px;height:16px;border-radius:50%;background:var(--petrol);border:2px solid #7fa3a0;box-sizing:border-box;transition:background .25s,border-color .25s,box-shadow .25s}#day li:has([aria-expanded=true])::after{background:var(--lime);border-color:var(--lime);box-shadow:0 0 0 6px rgb(180 200 61/.2)}
+#day button{display:block;width:100%;min-height:48px;padding:0;border:0;background:none;text-align:start;border-radius:10px}#day b{font:500 18px/1.5 var(--k);color:#b9cfca;transition:color .2s,font-size .25s}#day li:hover b{color:#fff}#day [aria-expanded=true] b{color:#fff;font-weight:600;font-size:23px}
+#day li>div{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .35s cubic-bezier(.3,.8,.25,1),visibility .35s}#day [aria-expanded=true]+div{grid-template-rows:1fr;visibility:visible}#day p{overflow:hidden;color:#cfe0dc;font-size:16.5px;line-height:1.75}#day [aria-expanded=true]+div p{padding-bottom:14px}
+.glass{position:relative;overflow:hidden;border-radius:24px;background:#eef4f2;box-shadow:0 0 0 10px #021d20,0 34px 50px -20px rgb(0 0 0/.55)}.glass img{position:absolute;left:0;top:0;max-width:none;height:auto;opacity:0;transition:opacity .4s}.glass .on{opacity:1}
+@media(max-width:900px){.day{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;height:auto;gap:26px;padding:20px;border-radius:26px}.glass{order:-1;height:min(64vw,460px);border-radius:16px;box-shadow:0 0 0 7px #021d20,0 24px 34px -18px rgb(0 0 0/.5)}#day [aria-expanded=true] b{font-size:21px}}
 /* نوع المحل: لوحات بلون خلفية الصور، المختارة تنفتح وبيها طلب مثال */
 .auds{display:flex;gap:12px}.auds article{--g:#042b1e;position:relative;flex:1 1 0;height:480px;border-radius:28px;overflow:hidden;background:radial-gradient(90% 60% at 50% 110%,#0b5048,transparent),var(--g);color:#fff;transition:flex-grow .6s cubic-bezier(.3,.8,.25,1)}.auds .on{flex-grow:3.7}
 .auds button{position:absolute;inset:0;z-index:2;border:0;background:none;text-align:start;border-radius:28px}.auds .on button{pointer-events:none}.auds button:focus-visible{outline-offset:-6px}
@@ -13693,21 +13694,15 @@ const AUDIENCE = [
     ['سفري', [['كرواسون ×6', '', '15,000'], ['تشيز كيك ×2', '', '10,000']], '25,000', 'تشيز كيك قليل، باقي 3']],
 ];
 
-const SHOTS = [
-  ['pos', 'البيع', 'شاشة البيع', 'أصناف بصور جاهزة حسب الاسم، ونافذة طلب بأسطر فيها − و +، مصممة للآيباد بلا تمرير.'],
-  ['pager', 'البيجر', 'تم الدفع والبيجر', 'بعد الدفع يمسح الزبون الرمز، ولما يجهز طلبه تلفونه يرن «طلبك جاهز».'],
-  ['floor', 'الطاولات', 'خريطة الطاولات', 'احفظ الطلب على طاولته: المشغولة تبين بمبلغها، والفارغة تختارها بلمسة.'],
-  ['kds', 'التحضير', 'شاشة التحضير', 'الباريستا يشوف الطلبات بالترتيب ومن شكد دقيقة تنتظر، ويبدأ التحضير بلمسة.'],
-  ['inventory', 'المخزون', 'المخزون', 'قيمة المخزون، والمواد تحت حد التنبيه، والرصيد والتكلفة لكل مادة.'],
-  ['dashboard', 'المتابعة', 'لوحة المتابعة', 'صافي المبيعات والربح الصافي، واليوم ساعة بساعة مقابل أمس، وأفضل أيام الأسبوع.'],
-  ['profit', 'الربح الصافي', 'من المبيعات للربح الصافي', 'كلفة المكونات اللي انباعت، والمصاريف والرواتب والنقص، وشكد بقى إلك فعلاً.'],
-  ['hr-team', 'الموظفون', 'الموظفون والأداء', 'الساعات والأيام والتأخير والإضافي والمبيعات لكل موظف.'],
-  ['hr-payroll', 'الرواتب', 'كشف الرواتب', 'المستحق والخصومات والسحوبات لكل موظف، وصرف بلمسة يقفل الشهر.'],
-  ['daily', 'التقرير اليومي', 'التقرير اليومي', 'مبيعات اليوم والموارد المصروفة والإلغاءات، للطباعة أو المشاركة.'],
-  ['card', 'بطاقتي', 'بطاقة الزبون على تلفونه', 'كارت عضوية بلون مستواه وعليه نقاطه وأختامه، وورا رمز يوريه للكاشير. يشوفه بصفحة الطلب والبيجر وبرابط بواتساب.'],
-  ['customer', 'الزبون', 'الزبون على الطلب', 'نقاطه ومستواه، وطلبه المعتاد بلمسة، ورصيد محفظته وشحنها من نفس النافذة.'],
-  ['receipts', 'الإيصالات', 'الإيصالات', 'بحث وفلاتر باليوم ونوع الدفع، وطباعة 80 أو 58 مم أو A4، والاسترجاع والإلغاء.'],
-  ['pos-dark', 'الوضع الليلي', 'الوضع الليلي', 'تحب الشاشة غامقة؟ الليلي بلمسة من زر القمر، وينحفظ على الجهاز.'],
+// يوم كامل بالمقهى: [اللقطة، العنوان، الشرح، [وسط الجزء المعروض س، ص، عرضه]] كنسبة من اللقطة (نقرّب على المهم حتى تنقري الكتابة)
+const DAY = [
+  ['pos', 'يوصل الزبون', 'صور الأصناف قدام الكاشير: لمستين والطلب جاهز للدفع، نقد أو كي.', [0.41, 0.435, 0.82]],
+  ['floor', 'يقعد على طاولته', 'تحفظ الطلب على الطاولة. المشغولة تبين بمبلغها، والفارغة تختارها بلمسة.', [0.5, 0.42, 0.62]],
+  ['kds', 'الباريستا يبدي', 'الطلب يوصل للتحضير لحظة الدفع، بالترتيب ومن شكد دقيقة ينتظر.', [0.42, 0.34, 0.84]],
+  ['pager', 'طلبه جاهز', 'الزبون يمسح الرمز مرة وحدة، ولما يجهز الطلب تلفونه يرن.', [0.5, 0.495, 0.58]],
+  ['customer', 'يرجع مرة ثانية', 'تعرفه من رقمه: نقاطه ومستواه ورصيده، وطلبه المعتاد بلمسة.', [0.5, 0.495, 0.68]],
+  ['inventory', 'المواد تنزل وحدها', 'كل كوب يخصم بنه وحليبه، والمادة القليلة تنبهك قبل ما تخلص.', [0.34, 0.385, 0.68]],
+  ['profit', 'تسد وتشوف ربحك', 'من المبيعات تنطرح الكلفة والمصاريف والرواتب والنقص، ويبقى الصافي إلك.', [0.34, 0.56, 0.68]],
 ];
 
 const PAINS = [
@@ -13753,7 +13748,7 @@ const FAQ = [
   ['شلون الدعم الفني؟', 'دعم بالعربي على واتساب، وتحديثات مستمرة بدون كلفة إضافية.'],
 ];
 
-return { MODULES, AUDIENCE, SHOTS, PAINS, WHY, KINDS, PLAN_FEATURES, FAQ };
+return { MODULES, AUDIENCE, DAY, PAINS, WHY, KINDS, PLAN_FEATURES, FAQ };
 })();
 
 // ---- public/js/site/landing.js
@@ -13763,7 +13758,7 @@ const { FREE_LIST, PLUS_LIMITS, TRIAL_DAYS } = __m_shared_plans_js;
 const { icon } = __m_public_js_icons_js;
 const { CARD_CSS, cardFaces } = __m_public_js_card_js;
 const { siteCss } = __m_public_js_site_css_js;
-const { AUDIENCE, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, SHOTS, WHY } = __m_public_js_site_data_js;
+const { AUDIENCE, DAY, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, WHY } = __m_public_js_site_data_js;
 // الموقع التعريفي (2026-12-17): صفحة واحدة بمشاهد ثلاثية الأبعاد. تُبنى مرة واحدة داخل Shadow DOM وتبقى حيّة
 // (site.js يعيد ربطها بعد كل رسم)، والـ3D (scene.js + vendor/three) يُحمَّل ديناميكياً لزائر الموقع فقط.
 
@@ -13848,12 +13843,11 @@ const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div
   <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
 </div></section>
 
-<section class="screens" id="screens"><div class="wrap top2"><div><h2>شاشات حقيقية، مو تصاميم</h2><p class="sub"><b>${SHOTS.length}</b> لقطة من مور كاش نفسه</p></div>
-  <p class="lead">اختار أي شاشة وتنفتح لك على الآيباد. وبشاشة البيع، دوس على أي رقم وشوف شنو يسوي.</p></div>
-  <div class="film" id="film" tabindex="0" role="group" aria-label="شريط الشاشات"></div>
-  <div class="wrap viewer"><div class="tilt"><div class="pad" id="view-pad"><img id="view-img" src="${img('pos')}" width="1600" height="1199" alt="" loading="lazy"></div></div>
-  <div class="view-say"><div aria-live="polite"><h3 id="view-t"></h3><p id="view-d"></p></div><div class="row"><button class="step" id="prev" type="button" aria-label="الشاشة السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button class="step" id="next" type="button" aria-label="الشاشة التالية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div></div></div>
-</section>
+<section class="screens" id="screens"><div class="wrap">
+  <div class="top2"><div><h2>يوم كامل بمقهاك</h2></div><p class="lead">من أول زبون لحد صافي الربح. كل الشاشات صور حقيقية من مور كاش.</p></div>
+  <div class="day"><ol id="day">${DAY.map(([, t, d], i) => `<li><button type="button" aria-expanded="${!i}"><b>${t}</b></button><div><p>${d}</p></div></li>`).join('')}</ol>
+    <div class="glass" id="glass">${DAY.map(([k, t], i) => `<img src="${img(k)}" width="1600" height="1199" alt="${t}: شاشة من مور كاش" loading="lazy"${i ? ' aria-hidden="true"' : ' class="on"'}>`).join('')}</div></div>
+</div></section>
 
 <section class="loyal" id="loyalty"><div class="wrap two">
   <div class="cardstage"><div class="cardbox" id="card" tabindex="0" role="button" aria-label="كارت الزبون، دوس حتى تقلبه"></div>
@@ -13935,30 +13929,28 @@ function mountLanding(host, ctx) {
     host.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || still) return; const r = host.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; el.style.setProperty('--ry', `${ry * 0.3 + x * k}deg`); el.style.setProperty('--rx', `${rx * 0.3 - y * k}deg`); el.style.setProperty('--gx', `${50 + x * 90}%`); });
     host.addEventListener('pointerleave', () => { for (const p of ['--ry', '--rx', '--gx']) el.style.removeProperty(p); });
   };
-  tilt($('#view-pad'), 9, 5, 14); tilt($('#card'), -16, 8, 34);
+  tilt($('#card'), -16, 8, 34);
 
   // ---- المنصة: 18 وحدة بثلاث مجاميع
   $('#cats').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const i = [...$('#cats').children].indexOf(b); press($('#cats'), i); [...$('#mods').children].forEach((g, j) => { g.hidden = j !== i; }); };
 
 
-  // ---- شريط الشاشات
-  // ---- أرقام شاشة البيع: تظهر على لقطة «البيع» فقط (الإحداثيات نسبة من اللقطة)
-  const STOPS = [[38.8, 27.3, 'الأصناف بصورها', 'أشهر الأصناف تطلع بصور جاهزة حسب الاسم، أو ترفع صورك. لمسة وحدة تختار الصنف.'], [31, 15.6, 'الأقسام والبحث', 'قهوة ساخنة، باردة، شاي، حلويات. أو اكتب أول حرفين من الاسم.'], [4.9, 72.6, 'تنبيه «قليل»', 'الصنف يحذرك قبل ما يخلص، والخلصان يطلع «نفد» وما ينباع.'], [64, 31.4, 'أسطر الطلب', 'زيد ونقّص بلمسة، والحجم ونوع الحليب يبينون تحت كل صنف.'], [71.3, 16.1, 'الزبون على الطلب', 'اكتب رقم موبايله: نقاطه ورصيده وطلبه المعتاد قدامك.'], [55.1, 88, 'حفظ على طاولة', 'الطلب ينحفظ على طاولته، وتبقى التذكرة مفتوحة لحد الدفع.'], [64, 93.8, 'الدفع', 'نقد أو كي أو الاثنين بنفس الطلب، والباقي محسوب.'], [34, 3.5, 'حالة الاتصال', 'انقطع النت؟ البيع يستمر، وكل شي يتزامن وحده لما يرجع.']];
-  const film = $('#film'), vp = $('#view-pad'); let shot = 0;
-  vp.insertAdjacentHTML('beforeend', `<div class="pins" id="pins">${STOPS.map(([x, y, t], i) => `<button type="button" class="pin-n" style="left:${x}%;top:${y}%" aria-pressed="false" aria-label="${t}">${i + 1}</button>`).join('')}</div>`);
-  const pins = $('#pins'), say = (t, d) => { $('#view-t').textContent = t; $('#view-d').textContent = d; };
-  pins.onclick = (e) => { const b = e.target.closest('.pin-n'); if (!b) return; const i = b.getAttribute('aria-pressed') === 'true' ? -1 : [...pins.children].indexOf(b); press(pins, i); if (i < 0) say(SHOTS[0][2], SHOTS[0][3]); else say(STOPS[i][2], STOPS[i][3]); };
-  film.innerHTML = SHOTS.map(([k, t], i) => `<button type="button" aria-pressed="${!i}"><img src="${img(k)}" width="1600" height="1199" alt="" loading="lazy"><span>${t}</span></button>`).join('');
-  const view = (i, move = true) => {
-    shot = (i + SHOTS.length) % SHOTS.length; const [k, , t, d] = SHOTS[shot]; press(film, shot);
-    say(t, d); press(pins, -1); pins.hidden = true;
-    const im = $('#view-img'), set = () => { im.src = img(k); im.alt = t; pins.hidden = shot !== 0; };
-    if (move && !still) { vp.classList.remove('turn'); void vp.offsetWidth; vp.classList.add('turn'); setTimeout(set, 340); } else set();
-    if (move) { const b = film.children[shot], r = b.getBoundingClientRect(); film.scrollBy({ left: r.left + r.width / 2 - innerWidth / 2, behavior: still ? 'auto' : 'smooth' }); }
+  // ---- يوم بالمقهى: كل خطوة تقرّب على الجزء المهم من لقطتها
+  const day = $('#day'), glass = $('#glass');
+  const frame = () => {
+    const w = glass.clientWidth, h = glass.clientHeight; if (!w) return;
+    [...glass.children].forEach((im, i) => {
+      const [cx, cy, part] = DAY[i][3], iw = Math.max(w / part, (h * 1600) / 1199), ih = (iw * 1199) / 1600;
+      const put = (c, size, box) => Math.min(0, Math.max(box - size, box / 2 - c * size));
+      im.style.width = `${iw}px`; im.style.transform = `translate(${put(cx, iw, w)}px,${put(cy, ih, h)}px)`;
+    });
   };
-  film.onclick = (e) => { const b = e.target.closest('button'); if (b) view([...film.children].indexOf(b)); };
-  film.onkeydown = (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); view(shot + (e.key === 'ArrowLeft' ? 1 : -1)); } };
-  $('#prev').onclick = () => view(shot - 1); $('#next').onclick = () => view(shot + 1); view(0, false);
+  new ResizeObserver(frame).observe(glass); frame();
+  const step = (i) => {
+    [...day.children].forEach((li, j) => li.firstChild.setAttribute('aria-expanded', i === j));
+    [...glass.children].forEach((im, j) => { im.classList.toggle('on', i === j); im.toggleAttribute('aria-hidden', i !== j); if (i !== j) im.setAttribute('aria-hidden', 'true'); });
+  };
+  day.onclick = (e) => { const li = e.target.closest('li'); if (li) step([...day.children].indexOf(li)); };
 
   // ---- كارت الزبون
   const TIERS = [['bronze', 'برونزي', 1150, 2], ['silver', 'فضي', 3250, 4], ['gold', 'ذهبي', 18400, 5], ['diamond', 'ماسي', 42000, 3]];
