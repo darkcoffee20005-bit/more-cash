@@ -11,6 +11,7 @@ import { loyaltyCard } from '../card.js';
 import { itemEmoji } from '../emoji.js';
 import { blobUrl } from '../blob-url.js';
 import { itemArt } from '../item-art.js';
+import { cleanPhone, markWelcome, nextWelcome, readWelcome } from '../welcome.js';
 import { busy, on, render, state, toast } from '../ui.js';
 
 const G = () => state.qrg ?? (state.qrg = { token: null, info: undefined, menu: undefined, error: null, cat: null, cart: [], sheet: null, review: false, orders: [], images: {}, clientId: null });
@@ -66,7 +67,7 @@ export async function enterGuest(token) {
   const g = G();
   // تبديل الطاولة/السفري من نفس الصفحة (2026-12-07): نفس المقهى، فالسلة والطلبات تبقى
   if (g.token !== token && g.switchTo === token) Object.assign(g, { token, switchTo: null, places: null, sheet: null, error: null });
-  else if (g.token !== token) Object.assign(g, { token, info: undefined, menu: undefined, error: null, cart: [], orders: [], sheet: null, review: false, places: null, picking: false });
+  else if (g.token !== token) Object.assign(g, { token, info: undefined, menu: undefined, error: null, cart: [], orders: [], sheet: null, review: false, places: null, picking: false, welcome: null });
   clearInterval(timer);
   await loadMenu();
   // كل 5 ثوانٍ: الزبون ينتظر «جاهز»، والتأخير أكثر من هذا يُلاحظ
@@ -99,12 +100,71 @@ async function loadStatus() {
   g.orders = orders.map((o) => ({ ...o, until: o.editLeftMs > 0 ? at + o.editLeftMs : 0 }));
   if (g.editing && !g.orders.some((o) => o.id === g.editing.id && o.status === 'pending')) stopEditing('ما عاد تگدر تعدّل: الكاشير استلم طلبك');
   if (me) g.card = me.card;
+  offerWelcome();
   tick();
   // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
   for (const o of g.orders) {
     if (o.status === 'accepted' && o.prep?.status === 'ready' && before.has(o.id) && before.get(o.id) !== 'ready') notifyReady(o);
   }
+  // الزبون يكتب اسمه أو رقمه: إعادة الرسم تسكّر لوحة المفاتيح على الآيفون، فننتظر
+  if (!g.ready && document.activeElement?.closest?.('.qg-sheet form, .qg-wl form')) return;
   render();
+}
+
+// ---------------------------------------------------------------- الترحيب: بيانات الزبون والإشعارات (public/js/welcome.js)
+/** الناقص من هذا الزبون: بياناته (إلا إذا المقهى يعرفه)، والإشعارات إذا تلفونه يدعمها وما رفضها */
+function welcomeNeed(g) {
+  const who = me();
+  return { data: !g.card && !(who.name && who.phone), push: !pushOn({ kind: 'qr', t: g.token }) && pushSupported() && !iosNeedsInstall() && Notification.permission !== 'denied' };
+}
+function offerWelcome() {
+  const g = G();
+  if (g.welcome || !g.menu) return;
+  const busyNow = !!(g.sheet || g.review || g.picking || g.confirmTable || g.editing || g.ready || g.cart.length || g.q);
+  const kind = nextWelcome(readWelcome(g.menu.shop.name), { now: Date.now(), need: welcomeNeed(g), waiting: waitingOrder(g), busy: busyNow });
+  if (!kind) return;
+  g.welcome = { kind, need: welcomeNeed(g) };
+  markWelcome(g.menu.shop.name, Date.now());
+}
+const welcomeFields = (small) => `<input name="name" id="wl-name" required minlength="2" maxlength="30" placeholder="اسمك" aria-label="اسمك" autocomplete="given-name" value="${esc(me().name)}">
+  <input name="phone" id="wl-phone" required maxlength="20" inputmode="tel" dir="ltr" placeholder="07xx xxx xxxx" aria-label="رقم موبايلك" autocomplete="tel" value="${esc(me().phone)}">${small ? '' : birthdayPicker(me().birthday)}`;
+/** ثلاث أشكال لنفس الطلب: شاشة أول فتحة، بطاقة صغيرة فوق المنيو، وبطاقة عضوية. وبعدها خطوة الآيفون */
+function welcomeView(g) {
+  const { kind, need } = g.welcome;
+  const m = g.menu;
+  const shop = esc(m.shop.name);
+  const later = (t = 'بعدين') => `<button type="button" class="qg-link" data-action="wl-later">${t}</button>`;
+  const go = need.push ? `${icon('bell', 'sm')} ${need.data ? 'احفظ وفعّل الإشعارات' : 'فعّل الإشعارات'}` : 'احفظ';
+  if (kind === 'ios') {
+    return `<div class="qg-scrim" data-action="wl-later"></div><section class="qg-sheet qg-wl" role="dialog" aria-label="الإشعارات على الآيفون">
+      <header><b>باقي خطوة حتى توصلك الإشعارات</b><button class="qg-x" data-action="wl-later" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
+      <ol class="qg-steps sm"><li><span>1</span><div>اضغط زر المشاركة <b>⎋</b> بالمتصفح</div></li><li><span>2</span><div>اختار <b>إضافة إلى الشاشة الرئيسية</b></div></li><li><span>3</span><div>افتح ${shop} من شاشة تلفونك واسمح بالإشعارات</div></li></ol>
+      <button class="qg-btn" data-action="wl-later">تمام</button></section>`;
+  }
+  if (kind === 'float') {
+    const wait = waitingOrder(g);
+    return `<section class="qg-wl qg-wl-float" role="dialog" aria-label="كمّل بياناتك"><button class="qg-x" data-action="wl-later" aria-label="بعدين">${icon('x', 'sm')}</button>
+      <b>${need.push ? (wait ? 'نخبرك لما يجهز طلبك؟' : `توصلك عروض ${shop}؟`) : 'نسجّل اسمك؟'}</b>
+      <span>${need.data ? `اسمك ورقمك${need.push ? ' وضغطة وحدة' : ''}، وما نسألك مرة ثانية.` : 'ضغطة وحدة، حتى لو سكّرت الصفحة.'}</span>
+      <form data-form="wl-save">${need.data ? `<div class="qg-wl-two">${welcomeFields(true)}</div>` : ''}<button class="qg-btn" type="submit">${go}</button></form></section>`;
+  }
+  if (kind === 'gift') {
+    const card = m.loyalty && need.data;
+    return `<div class="qg-scrim" data-action="wl-later"></div><section class="qg-wl qg-wl-gift" role="dialog" aria-label="بطاقتك">
+      <div class="qg-wl-card">${shopLogo(m.shop.logo, 'shop-logo', mark())}<b>${shop}</b><span>${need.data ? 'الاسم: ................' : esc(me().name)}</span></div>
+      <h2>${card ? 'بطاقتك ناقصها اسمك' : `خلّيك قريب من ${shop}`}</h2>
+      <p>${card ? 'اكتب اسمك ورقمك، ومن أول طلب تبدي نقاطك تنجمع.' : need.push ? 'العروض وتنبيه «طلبك جاهز» يوصلون على تلفونك. توقفها بأي وقت.' : 'اسمك ورقمك مرة وحدة، وطلباتك الجاية أسرع.'}</p>
+      <form data-form="wl-save" class="qg-form">${need.data ? welcomeFields(false) : ''}<button class="qg-btn" type="submit">${go}</button></form>${later('مو هسه')}</section>`;
+  }
+  // ما نوعد بإشعارات إذا المتصفح رافضها
+  const notes = need.push || iosNeedsInstall();
+  const why = [...(notes ? [['bell', 'ننبهك لما يجهز طلبك']] : []), ...(m.loyalty ? [['star', 'تجمع نقاط على طلباتك']] : []), ...(notes ? [['tag', 'توصلك عروض المقهى']] : [])];
+  return `<div class="qg-scrim"></div><section class="qg-sheet qg-wl" role="dialog" aria-label="هلا بيك">
+    <div class="qg-wl-head">${shopLogo(m.shop.logo, 'shop-logo', mark())}<div><b>هلا بيك في ${shop}</b><span>${need.data ? 'عرّفنا بنفسك مرة وحدة بس' : 'باقي تسمح بالإشعارات'}</span></div></div>
+    ${why.length ? `<ul class="qg-wl-why">${why.map(([ic, t]) => `<li>${icon(ic, 'sm')} ${t}</li>`).join('')}</ul>` : ''}
+    <form data-form="wl-save" class="qg-form">${need.data ? welcomeFields(false) : ''}
+      <button class="qg-btn" type="submit">${go}</button></form>
+    ${need.push ? '<p class="push-small">راح يطلعلك سؤال من التلفون: اضغط «سماح». توقف الإشعارات بأي وقت.</p>' : ''}${later('بعدين، أريد أشوف المنيو')}</section>`;
 }
 
 // ---------------------------------------------------------------- تنبيه «طلبك جاهز» (public/js/notify.js)
@@ -166,7 +226,7 @@ function wifiLine(info) {
  */
 function pushInvite(g) {
   const where = { kind: 'qr', t: g.token };
-  if (pushOn(where) || hidden(`push-${g.token}`)) return '';
+  if (g.welcome || pushOn(where) || hidden(`push-${g.token}`)) return '';
   const shop = esc(g.menu?.shop?.name ?? 'المقهى');
   if (iosNeedsInstall()) return `<div class="qg-push">${icon('bell', 'sm')}<div><b>توصلك عروض ${shop} وتنبيه لما يجهز طلبك</b>${iosInstallHint()}</div>${hideBtn(`push-${g.token}`)}</div>`;
   if (!pushSupported() || Notification.permission === 'denied') return '';
@@ -264,7 +324,7 @@ export function guestView() {
       <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
     ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> ${g.editing ? 'ارجع لتعديل طلبك' : 'عرض السلة'} <b>${money(cartTotal())}</b></button></div>` : ''}
-    ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}${g.picking ? placesSheet(g) : ''}${g.confirmTable ? confirmTableSheet(g) : ''}
+    ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}${g.picking ? placesSheet(g) : ''}${g.confirmTable ? confirmTableSheet(g) : ''}${g.welcome && !g.ready && !(g.welcome.kind === 'float' && count) && !g.review && !g.sheet && !g.picking && !g.confirmTable ? welcomeView(g) : ''}
   </div>`;
 }
 
@@ -508,6 +568,25 @@ on({
     } catch (e) { editFailed(e); }
     await loadStatus();
   }),
+  'wl-later': () => { G().welcome = null; render(); },
+  'wl-save': async (_el, _e, d) => {
+    const g = G();
+    const { need } = g.welcome ?? {};
+    if (!need) return;
+    if (need.data) {
+      const phone = cleanPhone(d.phone);
+      if (String(d.name ?? '').trim().length < 2) { toast('اكتب اسمك', 'bad'); document.getElementById('wl-name')?.focus(); return; }
+      if (!phone) { toast('رقم الموبايل مو صحيح', 'bad'); document.getElementById('wl-phone')?.focus(); return; }
+      const birthday = d.bdDay === undefined ? me().birthday : birthdayOf(d.bdDay, d.bdMonth);
+      if ((d.bdDay || d.bdMonth) && !birthday) { toast('اختار يوم وشهر ميلادك الاثنين، أو خلّهم فارغين', 'bad'); return; }
+      rememberMe(d.name, phone, birthday);
+    }
+    document.activeElement?.blur?.();
+    // الإذن لازم ينطلب من نفس اللمسة: قبل أي انتظار
+    g.welcome = need.data && iosNeedsInstall() ? { kind: 'ios', need } : null;
+    if (need.push) await askNotify({ kind: 'qr', t: g.token, g: guestId() }, { okText: 'تمام، راح يوصلك لما يجهز طلبك وعروض المقهى' });
+    else { toast(`هلا ${String(d.name ?? '').trim()}`, 'ok'); render(); }
+  },
   'qg-notify': () => askNotify({ kind: 'qr', t: G().token, g: guestId() }, { okText: 'تمام، راح يوصلك إشعار لما يجهز وبعروض المقهى' }),
   'qg-ready-ok': () => { G().ready = null; restoreTitle(); render(); },
   'qg-push': () => askNotify({ kind: 'qr', t: G().token, g: guestId() }, { okText: 'تمام، راح توصلك عروض المقهى وتنبيه لما يجهز طلبك' }),

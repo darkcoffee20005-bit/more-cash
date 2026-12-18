@@ -2159,3 +2159,29 @@ h1 { color: var(--heading); }
 .cf-gain { margin: 0; padding: 12px 14px; background: color-mix(in srgb, var(--ok) 10%, var(--surface)); }
 .cf-gain svg.i { color: var(--ok); vertical-align: -3px; }
 .cf-prev .cost-alert { border-radius: 0; border-width: 1px 0 0; }
+
+/* ترحيب المنيو (2026-12-18): شاشة أول فتحة، بطاقة صغيرة، وبطاقة عضوية */
+.qg-wl-head { display: flex; align-items: center; gap: 12px; }
+.qg-wl-head .shop-logo, .qg-wl-head svg { width: 52px; height: 52px; border-radius: 14px; object-fit: contain; flex: none; }
+.qg-wl-head div { display: grid; gap: 2px; }
+.qg-wl-head b { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.4; color: #073c3c; }
+.qg-wl-head span { color: #55665f; }
+.qg-wl-why { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 8px; border-radius: 16px; background: #eef6f2; color: #0b3b33; font-weight: 600; }
+.qg-wl-why li { display: flex; align-items: center; gap: 8px; }
+.qg-wl .push-small { margin: 0; text-align: center; }
+.qg-wl .qg-link { justify-self: center; align-self: center; }
+.qg-wl-float { position: fixed; z-index: 21; inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px)); margin-inline: auto; max-width: 460px; display: grid; gap: 6px; padding: 16px; border-radius: 22px; background: #073c3c; color: #fff; box-shadow: 0 18px 50px rgba(4, 40, 38, .35); }
+.qg-wl-float > b { font-size: 1.1rem; padding-inline-end: 40px; }
+.qg-wl-float > span { color: #c9dcd7; font-size: .9rem; }
+.qg-wl-float .qg-x { position: absolute; top: 10px; inset-inline-end: 10px; background: rgba(255, 255, 255, .12); color: #fff; }
+.qg-wl-float form { display: grid; gap: 8px; margin-top: 6px; }
+.qg-wl-float .qg-btn { background: #c5d83a; color: #0a2b2a; }
+.qg-wl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qg-wl-two input { width: 100%; min-width: 0; background: #fff; color: #10201e; }
+.qg-wl-gift { position: fixed; z-index: 21; inset: 50% 16px auto; transform: translateY(-50%); margin-inline: auto; max-width: 420px; max-height: 92dvh; overflow: auto; display: grid; gap: 12px; padding: 18px; border-radius: 26px; background: #fff; text-align: center; }
+.qg-wl-gift h2, .qg-wl-gift p { margin: 0; }
+.qg-wl-gift input { width: 100%; }
+.qg-wl-card { aspect-ratio: 1.9; display: grid; align-content: space-between; justify-items: start; padding: 16px 18px; border-radius: 20px; background: linear-gradient(135deg, #0b4f4c, #042b2a); color: #fff; text-align: start; }
+.qg-wl-card .shop-logo, .qg-wl-card svg { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; }
+.qg-wl-card b { font-size: 1.2rem; }
+.qg-wl-card span { color: #c5d83a; }
