@@ -63,7 +63,7 @@ export async function seedMenu(ctx) {
     ing[key] = newId();
     await db.collection('items').insertOne({ _id: itemId, name, categoryId: null, color: 'slate', forSale: false, unit, modifierIds: [], active: true, sort: 100, createdAt: at });
     await db.collection('variants').insertOne({ _id: ing[key], itemId, name: '', price: 0, costMilli, trackStock: true, stock: 0, lowStock: low, recipe: [], sort: 0, active: true });
-    await ctx.inventory.applyMove({ key: `initial:${ing[key]}`, variantId: ing[key], delta: stock, reason: 'initial', refId: itemId });
+    await ctx.inventory.applyMove({ key: `initial:${ing[key]}`, variantId: ing[key], delta: stock, reason: 'initial', refId: itemId, unitCostMilli: costMilli });
   }
 
   const R = (...parts) => parts.map(([k, qty]) => ({ variantId: ing[k], qty }));
@@ -103,7 +103,7 @@ export async function seedMenu(ctx) {
         recipe: recipe ?? [], sort: vs++, active: true,
       });
       // كل رصيد يدخل عبر الدفتر حتى تبقى المطابقة صحيحة
-      if (!recipe) await ctx.inventory.applyMove({ key: `initial:${variantId}`, variantId, delta: stock, reason: 'initial', refId: itemId });
+      if (!recipe) await ctx.inventory.applyMove({ key: `initial:${variantId}`, variantId, delta: stock, reason: 'initial', refId: itemId, unitCostMilli: cost * 1000 });
     }
   }
 

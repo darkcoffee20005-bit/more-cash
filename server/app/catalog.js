@@ -213,7 +213,7 @@ export function createCatalog(ctx) {
         } else {
           await C('variants').insertOne({ _id, ...fields, stock: 0 });
           if (initialStock) {
-            await ctx.inventory.applyMove({ key: `initial:${_id}`, variantId: _id, delta: initialStock, reason: 'initial', refId: itemId, by: actor });
+            await ctx.inventory.applyMove({ key: `initial:${_id}`, variantId: _id, delta: initialStock, reason: 'initial', refId: itemId, by: actor, unitCostMilli: fields.costMilli ?? 0 });
           }
         }
       }
@@ -231,7 +231,7 @@ export function createCatalog(ctx) {
       // تغيير كلفة مادة/صنف متتبع يدوياً يغيّر قيمة المخزون: يُسجَّل
       const costChanges = variants.map((v) => {
         const old = existingVariants.find((e) => e._id === v._id);
-        return old && old.trackStock && (old.costMilli ?? 0) !== v.costMilli ? { variant: v.name, from: old.costMilli ?? 0, to: v.costMilli } : null;
+        return old && old.trackStock && (old.costMilli ?? 0) !== v.costMilli ? { variantId: v._id, variant: v.name, from: old.costMilli ?? 0, to: v.costMilli } : null;
       }).filter(Boolean);
       if (costChanges.length) await audit({ ...ctx, actor }, 'inventory.cost', { name: item.name, costChanges });
       // سجل العمليات: الأصناف الجديدة وتغييرات الأسعار (أكثر ما يهم المالك مراقبته)

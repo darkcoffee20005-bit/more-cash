@@ -518,6 +518,8 @@ try {
   await page.fill('#rf-qty', '900');
   await page.fill('#rf-note', 'الكيس الأخير لم يصل');
   await page.click('form[data-form="rcv-fix-save"] button[type=submit]');
+  await page.waitForSelector('.cf-prev'); // المعاينة أولاً، ثم الحفظ
+  await page.click('form[data-form="rcv-fix-save"] button[type=submit]');
   await page.waitForSelector('.toast.ok:has-text("صُحّح الاستلام")');
   await page.waitForSelector('.modal td:has-text("صُحّح مرة")').catch(() => errors.push('receipt fix not shown in review'));
   await shot('23a-receive-fix');

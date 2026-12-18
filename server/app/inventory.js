@@ -2,9 +2,10 @@
 // المفتاح الفريد يجعل كل حركة تُطبَّق مرة واحدة مهما تكررت المحاولة؛ والرصيد قابل لإعادة البناء من الدفتر.
 import { costOf, formatMilli, parseMilli, weightedCost } from '../../shared/calc.js';
 import { AppError, audit, bad, id as checkId, int, isDup, notFound, oneOf, requirePerm, str } from './core.js';
+import { createCostReplay } from './cost-replay.js';
 
 export const MOVE_REASON = Object.freeze({
-  initial: 'رصيد افتتاحي', sale: 'بيع', refund: 'استرجاع', receive: 'استلام', receive_fix: 'تصحيح استلام', loss: 'هدر/تالف', count: 'جرد', adjust: 'تعديل',
+  initial: 'رصيد افتتاحي', sale: 'بيع', refund: 'استرجاع', receive: 'استلام', receive_fix: 'تصحيح استلام', cost_fix: 'تصحيح سعر', loss: 'هدر/تالف', count: 'جرد', adjust: 'تعديل',
 });
 
 /** بصمة قصيرة ثابتة (FNV-1a 32 بت) لنص: مفتاح idempotency يعمل في الخادم والمتصفح (النسخة التجريبية) */
@@ -18,6 +19,7 @@ export function createInventory(ctx) {
   const { db, now } = ctx;
   const moves = () => db.collection('stock_moves');
   const variants = () => db.collection('variants');
+  const replay = createCostReplay(ctx);
 
   /** يطبّق حركة مرة واحدة فقط. يعيد true إن طُبّقت الآن، false إن كانت مطبّقة سابقاً. */
   async function applyMove({ key, variantId, delta, reason, refId = null, by = null, costMilli = null, note = null, unitCostMilli = null, value = null, fromDrawer = false }) {
@@ -64,9 +66,11 @@ export function createInventory(ctx) {
     requirePerm(actor, 'admin.inventory');
     const vs = await variants().find({ active: true, trackStock: true }).toArray();
     const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set(vs.map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    const issues = await costWarnings();
     const rows = vs.filter((v) => items.get(v.itemId)?.active !== false).map((v) => {
       const item = items.get(v.itemId);
       return {
+        ...(issues.has(v._id) ? { issue: issues.get(v._id) } : {}),
         variantId: v._id, itemId: v.itemId, name: v.name ? `${item.name} — ${v.name}` : item.name, unit: item.unit ?? 'قطعة',
         ingredient: !item.forSale, stock: v.stock, lowStock: v.lowStock, costMilli: v.costMilli,
         value: v.stock > 0 ? costOf(v.stock, v.costMilli) : 0, low: v.stock <= v.lowStock,
@@ -74,6 +78,25 @@ export function createInventory(ctx) {
     });
     rows.sort((a, b) => Number(b.low) - Number(a.low) || Number(b.ingredient) - Number(a.ingredient) || a.name.localeCompare(b.name, 'ar'));
     return { rows, totalValue: rows.reduce((a, r) => a + r.value, 0), lowCount: rows.filter((r) => r.low).length };
+  }
+
+  /** المواد اللي كلفتها تخلّي صنفاً ينباع بخسارة: مادة → {item, price, cost, part} (المادة الأغلى بالوصفة، أكبر خسارة) */
+  async function costWarnings() {
+    const all = await variants().find({ active: { $ne: false } }).toArray();
+    const byId = new Map(all.map((v) => [v._id, v]));
+    const items = new Map((await db.collection('items').find({ _id: { $in: [...new Set(all.map((v) => v.itemId))] } }).toArray()).map((i) => [i._id, i]));
+    const out = new Map();
+    for (const v of all) {
+      const item = items.get(v.itemId);
+      if (!item?.forSale || item.active === false || !(v.price > 0)) continue;
+      const parts = v.recipe?.length ? v.recipe.map((r) => ({ id: r.variantId, cost: costOf(r.qty, byId.get(r.variantId)?.costMilli ?? 0) })) : v.trackStock ? [{ id: v._id, cost: costOf(1, v.costMilli ?? 0) }] : [];
+      const cost = parts.reduce((a, x) => a + x.cost, 0);
+      if (cost <= v.price) continue;
+      const top = parts.reduce((a, x) => (x.cost > a.cost ? x : a));
+      if (out.has(top.id) && out.get(top.id).cost - out.get(top.id).price >= cost - v.price) continue;
+      out.set(top.id, { item: v.name ? `${item.name} — ${v.name}` : item.name, price: v.price, cost, part: top.cost });
+    }
+    return out;
   }
 
   async function adjust(actor, input = {}) {
@@ -258,43 +281,110 @@ export function createInventory(ctx) {
     });
   }
 
+  /**
+   * منين جاية كلفة المادة؟ كل استلام (والرصيد الافتتاحي) بسعره، مع السعر المعتاد للمقارنة:
+   * وسيط الأسعار الباقية. ratio = كم مرة أغلى (أو أرخص) من المعتاد.
+   */
+  async function costInfo(actor, variantId) {
+    requirePerm(actor, 'admin.inventory');
+    const v = await variants().findOne({ _id: checkId(variantId, 'variantId') });
+    if (!v || !v.trackStock) throw notFound('VARIANT_NOT_TRACKED');
+    const item = await db.collection('items').findOne({ _id: v.itemId });
+    const rows = await replay.timeline(v);
+    const sources = rows.map((m, k) => ({ m, k })).filter(({ m }) => m.reason === 'receive' || (m.reason === 'initial' && m.delta > 0)).map(({ m, k }) => ({
+      id: m._id, kind: m.reason, at: m.at, qty: m.fixedQty ?? m.delta, byName: m.byName ?? null, note: m.note ?? null, fixed: !!m.fixes?.length,
+      unitCostMilli: m.reason === 'initial' ? replay.initialUnit(rows, k, v) : m.fixedUnitCostMilli ?? m.unitCostMilli ?? null,
+    }));
+    for (const x of sources) {
+      const others = sources.filter((o) => o !== x && o.unitCostMilli > 0).map((o) => o.unitCostMilli).sort((a, b) => a - b);
+      if (!others.length || !(x.unitCostMilli > 0)) continue;
+      x.usualMilli = others[Math.floor((others.length - 1) / 2)];
+      x.ratio = Math.round((x.unitCostMilli / x.usualMilli) * 100) / 100;
+    }
+    const issue = (await costWarnings()).get(v._id) ?? null;
+    return {
+      variantId: v._id, name: v.name ? `${item?.name} — ${v.name}` : item?.name ?? '', unit: item?.unit ?? 'قطعة', stock: v.stock, costMilli: v.costMilli ?? 0,
+      value: v.stock > 0 ? costOf(v.stock, v.costMilli ?? 0) : 0, issue, sources: sources.reverse().slice(0, 60),
+    };
+  }
+
+  /**
+   * تصحيح استلام (أو سعر الرصيد الافتتاحي): qty الكمية الصحيحة، والسعر للوحدة cost أو المبلغ المدفوع كله total.
+   * المتوسط يُعاد حسابه من وقت الاستلام بالرقم الصحيح، وكلفة ما انباع وانهدر بالسعر الغلط تتصحح معه فيرجع الربح صحيحاً.
+   * preview:true يرجع الفرق (قبل/بعد) بلا كتابة شيء.
+   */
   async function fixReceipt(actor, moveId, input = {}) {
     requirePerm(actor, 'admin.inventory');
-    const clientId = checkId(input.clientId, 'clientId');
+    const preview = input.preview === true;
     const m = await moves().findOne({ _id: checkId(moveId) });
-    if (!m || m.reason !== 'receive') throw notFound();
-    if (await moves().findOne({ key: `rcvfix:${clientId}` })) return { applied: false };
-    const note = str(input.note, { field: 'note', min: 2, max: 120 });
+    if (!m || (m.reason !== 'receive' && m.reason !== 'initial')) throw notFound();
     const v = await variants().findOne({ _id: m.variantId });
     if (!v) throw notFound();
+    const clientId = preview ? null : checkId(input.clientId, 'clientId');
+    const key = `rcvfix:${clientId}`;
+    const prior = preview ? null : await moves().findOne({ key });
+    // نفس العملية وصلت مرتين: إن انقطعت الأولى بالنص نكمّلها، وإلا لا شيء
+    if (prior) return finishFix(prior, v, { applied: false });
+    const note = preview ? null : str(input.note, { field: 'note', min: 2, max: 120 });
+    const initial = m.reason === 'initial';
     const oldQty = m.fixedQty ?? m.delta;
-    // سعر الاستلام المسجّل (null = استُلم بلا سعر). لحساب المتوسط نعامل غير المسعّر بمتوسط التكلفة الحالي
-    const recorded = m.fixedUnitCostMilli ?? m.unitCostMilli ?? null;
-    const oldUnit = recorded ?? v.costMilli ?? 0;
-    const newQty = int(input.qty, { field: 'qty', min: 0, max: 10_000_000 });
-    const priced = !(input.cost === undefined || input.cost === '' || input.cost === null);
-    const newRecorded = priced ? parseMilli(input.cost) : recorded;
-    const newUnit = newRecorded ?? oldUnit;
+    // سعر الاستلام المسجّل (null = استُلم بلا سعر)
+    let recorded = m.fixedUnitCostMilli ?? m.unitCostMilli ?? null;
+    if (initial && recorded === null) {
+      const rows = await replay.timeline(v);
+      recorded = replay.initialUnit(rows, rows.findIndex((x) => x._id === m._id), v);
+    }
+    const newQty = initial ? oldQty : int(input.qty, { field: 'qty', min: 0, max: 10_000_000 });
+    const given = (x) => !(x === undefined || x === '' || x === null);
+    const total = given(input.total) ? int(input.total, { field: 'total', min: 0, max: 1_000_000_000 }) : null;
+    const newRecorded = total !== null && newQty > 0 ? Math.round((total * 1000) / newQty) : given(input.cost) ? parseMilli(input.cost) : recorded;
     const delta = newQty - oldQty;
-    if (delta === 0 && newRecorded === recorded) throw bad('NO_CHANGE');
     // ما صُرف من الاستلام لا يُستعاد: لا ينزل الرصيد تحت الصفر
     if (v.stock + delta < 0) throw bad('INSUFFICIENT_STOCK', String(v.stock));
-    // متوسط التكلفة: نُخرج قيمة الاستلام القديمة وندخل الصحيحة
-    const newStock = v.stock + delta;
-    const value = BigInt(Math.max(0, v.stock)) * BigInt(v.costMilli) - BigInt(oldQty) * BigInt(oldUnit) + BigInt(newQty) * BigInt(newUnit);
-    const costMilli = newStock > 0 && value > 0n ? Number((value * 2n + BigInt(newStock)) / (2n * BigInt(newStock))) : newUnit;
+    const p = await replay.plan(v, { id: m._id, qty: newQty, unitCostMilli: newRecorded });
+    if (delta === 0 && newRecorded === recorded && p.costMilli === v.costMilli && !p.updates.length && !p.losses.length) throw bad('NO_CHANGE');
+    const stock = v.stock + delta;
+    const summary = {
+      unit: { before: recorded, after: newRecorded }, cost: { before: v.costMilli, after: p.costMilli }, stock: { before: v.stock, after: stock },
+      value: { before: costOf(Math.max(0, v.stock), v.costMilli), after: costOf(Math.max(0, stock), p.costMilli) },
+      sales: p.sales, loss: p.losses.reduce((a, l) => a + l.to - l.from, 0),
+    };
+    if (preview) return { preview: true, ...summary, issue: await priceCheck([{ variantId: v._id, costMilli: p.costMilli }]) };
+    // المشتريات تتغير بفرق المبلغ المدفوع نفسه (بلا فرق تقريب من سعر الوحدة)
+    const paidBefore = recorded === null ? 0 : m.fixedValue ?? (m.fixes?.length ? null : m.value) ?? costOf(oldQty, recorded);
+    const paidAfter = newRecorded === null ? 0 : total ?? (delta === 0 && newRecorded === recorded ? paidBefore : costOf(newQty, newRecorded));
+    const at = now();
+    const doc = {
+      _id: ctx.newId(), key, variantId: v._id, delta, reason: initial ? 'cost_fix' : 'receive_fix', refId: m._id, note, by: actor.id, byName: actor.name, at,
+      costMilli: p.costMilli, unitCostMilli: newRecorded, fixOf: { qty: oldQty, unitCostMilli: recorded }, pending: true,
+      ...(initial ? {} : { value: paidAfter - paidBefore, paid: paidAfter }),
+    };
     try {
-      await moves().insertOne({ _id: ctx.newId(), key: `rcvfix:${clientId}`, variantId: v._id, delta, reason: 'receive_fix', refId: m._id, note, by: actor.id, byName: actor.name, at: now(), costMilli, unitCostMilli: newRecorded, fixOf: { qty: oldQty, unitCostMilli: recorded } });
+      await moves().insertOne(doc);
     } catch (e) {
       if (isDup(e)) return { applied: false };
       throw e;
     }
-    await variants().updateOne({ _id: v._id }, { ...(delta ? { $inc: { stock: delta } } : {}), $set: { costMilli } });
-    const fix = { at: now(), byName: actor.name, note, from: { qty: oldQty, unitCostMilli: recorded }, to: { qty: newQty, unitCostMilli: newRecorded } };
-    await moves().updateOne({ _id: m._id }, { $set: { fixedQty: newQty, ...(newRecorded !== null ? { fixedUnitCostMilli: newRecorded } : {}) }, $push: { fixes: fix } });
-    await audit({ ...ctx, actor }, 'inventory.receive_fix', { variantId: v._id, delta, note, from: oldQty, to: newQty });
-    const after = await variants().findOne({ _id: v._id });
-    return { applied: true, delta, stock: after.stock, costMilli: after.costMilli };
+    await variants().updateOne({ _id: v._id }, { ...(delta ? { $inc: { stock: delta } } : {}), $set: { costMilli: p.costMilli } });
+    await audit({ ...ctx, actor }, 'inventory.receive_fix', { variantId: v._id, delta, note, from: oldQty, to: newQty, unitFrom: recorded, unitTo: newRecorded, salesFixed: p.sales.count });
+    return finishFix(doc, v, { applied: true, delta, ...summary }, p);
+  }
+
+  /** علامة التصحيح على الاستلام الأصلي، ثم كلفة المبيعات والهدر. تُعاد بأمان إن انقطعت */
+  async function finishFix(fixMove, v, result, ready = null) {
+    const after = async () => { const x = await variants().findOne({ _id: v._id }); return { ...result, stock: x.stock, costMilli: x.costMilli }; };
+    if (!fixMove.pending) return after();
+    const m = await moves().findOne({ _id: fixMove.refId });
+    const to = { qty: fixMove.fixOf.qty + fixMove.delta, unitCostMilli: fixMove.unitCostMilli };
+    if (!(m.fixes ?? []).some((f) => f.id === fixMove._id)) {
+      const fix = { id: fixMove._id, at: fixMove.at, byName: fixMove.byName, note: fixMove.note, from: fixMove.fixOf, to };
+      await moves().updateOne({ _id: m._id }, { $set: { fixedQty: to.qty, ...(Number.isSafeInteger(fixMove.paid) ? { fixedValue: fixMove.paid } : {}), ...(to.unitCostMilli !== null ? { fixedUnitCostMilli: to.unitCostMilli } : {}) }, $push: { fixes: fix } });
+    }
+    const p = ready ?? await replay.plan(v, { id: m._id, ...to });
+    if (!ready) await variants().updateOne({ _id: v._id }, { $set: { costMilli: p.costMilli } });
+    await replay.apply(p);
+    await moves().updateOne({ _id: fixMove._id }, { $set: { pending: false } });
+    return after();
   }
 
   async function history(actor, variantId, limit = 100) {
@@ -383,5 +473,5 @@ export function createInventory(ctx) {
     return { variantId: v._id, lowStock, low: v.stock <= lowStock };
   }
 
-  return { applyMove, priceCheck, list, materialInfo, removeMaterial, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt };
+  return { applyMove, priceCheck, list, materialInfo, removeMaterial, adjust, history, reconcile, stockItems, scanInvoice, receiveBatch, setLowStock, receipts, fixReceipt, costInfo };
 }

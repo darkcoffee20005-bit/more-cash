@@ -97,6 +97,7 @@ export function createReports(ctx) {
         // استلام بلا سعر صُحّح بسعر لاحقاً: مبلغه يدخل مع حركة التصحيح، فلا يُعدّ «بلا سعر»
         if (paid === null) { if (m.fixedUnitCostMilli === undefined) noCost += 1; } else { purchases += paid; if (m.fromDrawer) purchasesFromDrawer += paid; }
       }
+      else if (Number.isSafeInteger(m.value)) purchases += m.value; // تصحيح بفرق المبلغ المدفوع
       // التصحيح يضيف الفرق فقط: (الكمية والسعر الصحيحان) − (المسجّل قبله). استلام كان بلا سعر = ما انحسب قبل، فيضاف كاملاً
       else if (m.fixOf && m.unitCostMilli !== null && m.unitCostMilli !== undefined) {
         const before = m.fixOf.unitCostMilli === null ? 0 : costOf(m.fixOf.qty, m.fixOf.unitCostMilli);

@@ -539,11 +539,12 @@ const PAGES = {
           <button class="btn sm ghost" data-action="inv-reconcile">${icon('check', 'sm')} مطابقة مع الدفتر</button></div></div>
       ${inv.lowCount ? `<div class="alert-low" role="alert">${icon('alert')}<div><b>${inv.lowCount} ${inv.lowCount === 1 ? 'مادة' : 'مواد'} تحت حد التنبيه</b>
         <div class="small">${inv.rows.filter((r) => r.low).map((r) => `${esc(r.name)}: ${r.stock.toLocaleString('en-US')} ${esc(r.unit)}`).join(' · ')}</div></div></div>` : ''}
+      ${costWarn(inv.rows.filter((r) => r.issue))}
       <div class="toolbar"><div class="seg">${[['all', 'الكل'], ['low', `تحت الحد (${inv.lowCount})`], ['ing', 'المكونات'], ['goods', 'أصناف جاهزة']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-action="inv-filter" data-f="${k}">${l}</button>`).join('')}</div></div>
       <div class="table-wrap"><table><thead><tr><th>المادة</th><th class="num">الرصيد</th><th class="num">حد التنبيه</th><th class="num">التكلفة/وحدة</th><th class="num">القيمة</th><th></th></tr></thead>
       <tbody>${rows.map((r) => `<tr><td><b>${esc(r.name)}</b> ${r.ingredient ? '<span class="pill olive">مكون</span>' : ''}</td>
         <td class="num"><span class="pill ${r.stock <= 0 ? 'bad' : r.low ? 'warn' : 'ok'}">${r.stock.toLocaleString('en-US')} ${esc(r.unit)}</span></td>
-        <td class="num"><button class="link-num" data-action="inv-low" data-id="${r.variantId}" title="تعديل حد التنبيه">${r.lowStock.toLocaleString('en-US')} ${icon('edit', 'sm')}</button></td><td class="num">${formatMilli(r.costMilli)}</td><td class="num">${money(r.value)}</td>
+        <td class="num"><button class="link-num" data-action="inv-low" data-id="${r.variantId}" title="تعديل حد التنبيه">${r.lowStock.toLocaleString('en-US')} ${icon('edit', 'sm')}</button></td><td class="num"><button class="link-num ${r.issue ? 'is-bad' : ''}" data-action="cost-open" data-id="${r.variantId}" title="${r.issue ? 'الكلفة عالية: شوف السبب وصحّحها' : 'تصحيح الكلفة'}">${r.issue ? icon('alert', 'sm') : ''}${formatMilli(r.costMilli)} ${icon('edit', 'sm')}</button></td><td class="num">${money(r.value)}</td>
         <td><div class="row" style="justify-content:flex-end"><button class="btn sm" data-action="inv-adjust" data-id="${r.variantId}">تعديل</button>
           <button class="icon-btn" data-action="inv-history" data-id="${r.variantId}" aria-label="السجل">${icon('list', 'sm')}</button>
           ${r.ingredient && can('admin.catalog') ? `<button class="icon-btn" data-action="mat-del" data-id="${r.itemId}" aria-label="حذف المادة" title="حذف المادة نهائياً">${icon('trash', 'sm')}</button>` : ''}</div></td></tr>`).join('')
@@ -645,6 +646,8 @@ function auditDetails(x) {
   for (const c of d.priceChanges ?? []) parts.push(`${esc(c.variant || 'السعر')}: ${money(c.from)} ← ${money(c.to)}`);
   if (d.removedSizes) parts.push(`حُذف ${d.removedSizes} حجم`);
   for (const c of d.costChanges ?? []) parts.push(`${esc(c.variant || 'الكلفة')}: ${formatMilli(c.from)} ← ${formatMilli(c.to)} د.ع للوحدة`);
+  if (d.unitTo !== undefined && d.unitTo !== d.unitFrom) parts.push(`سعر الوحدة: ${d.unitFrom === null ? 'بلا سعر' : formatMilli(d.unitFrom)} ← ${formatMilli(d.unitTo)} د.ع`);
+  if (d.salesFixed) parts.push(`تصححت كلفة ${d.salesFixed.toLocaleString('en-US')} إيصال`);
   if (Number.isSafeInteger(d.delta)) parts.push(`الكمية ${d.delta > 0 ? '+' : ''}${d.delta.toLocaleString('en-US')}`);
   if (Number.isSafeInteger(d.amount)) parts.push(money(d.amount));
   if (Number.isSafeInteger(d.difference)) parts.push(`الفرق ${money(d.difference, { sign: true })}`);
@@ -739,6 +742,12 @@ function profitRing(p) {
   return heroRing({ title: 'وين راحت فلوس المبيعات؟', label: loss ? 'التكاليف أكثر من المبيعات بـ' : 'بقى إلك من كل 100 دينار', value: loss ? money(-p.netProfit) : p.net > 0 ? String(share(p.netProfit, p.net)) : '—', loss,
     parts, base: loss ? null : p.net, empty: 'الحلقة تطلع أول ما تصير مبيعات بهالفترة.' });
 }
+/** سعر الوحدة من المبلغ والكمية، يتحدث وانت تكتب */
+function cfLive(m) {
+  const [q, t] = [parseAmount(m.draft.qty), parseAmount(m.draft.total)];
+  if (!(q > 0) || t === null || !Number.isSafeInteger(q) || !Number.isSafeInteger(t)) return 'اكتب المبلغ حتى يطلع سعر الوحدة.';
+  return `يطلع: <b>${perUnit(Math.round((t * 1000) / q), m.row.unit)}</b>`;
+}
 const milli = (x) => Number(x).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const parseIssue = (d) => { try { return JSON.parse(d); } catch { return { item: d ?? '', price: 0, cost: 0, ingredient: '', unit: '', unitCost: '0', recipeQty: 1 }; } };
 /** تنبيه الاستلام: بهالسعر كلفة صنف تصير أكبر من سعر بيعه */
@@ -748,12 +757,34 @@ function costIssueBox(x) {
     <span>${x.ingredient ? `السبب: ${esc(x.ingredient)} صار ${milli(x.unitCost)} د.ع لكل ${esc(x.unit)}${x.recipeQty > 1 ? ` (والوصفة تاخذ ${x.recipeQty.toLocaleString('en-US')} ${esc(x.unit)})` : ''}. ` : ''}غالباً الكمية انكتبت بالكيلو أو الكرتونة ووحدة المادة <b>${esc(x.unit || 'غرام')}</b>: اكتب الكمية بالـ${esc(x.unit || 'غرام')} (كيلو = 1000) أو صحّح المبلغ.</span>
     <span class="muted small">إذا الأرقام صحيحة فعلاً اضغط التأكيد مرة ثانية.</span></div>`;
 }
+/** سعر الوحدة الصغيرة ومعه سعر الكيلو/اللتر: الغلط ينشاف بالكيلو أسرع */
+const BIG_UNIT = { غ: 'الكيلو', غرام: 'الكيلو', مل: 'اللتر' };
+const perBig = (m, unit) => (BIG_UNIT[unit] ? `${money(m)} ${BIG_UNIT[unit].replace(/^ال/, 'لل')}` : '');
+const perUnit = (m, unit) => (m === null ? 'بلا سعر' : `${formatMilli(m)} د.ع لكل ${esc(unit)}${BIG_UNIT[unit] ? ` (${perBig(m, unit)})` : ''}`);
+/** شنو الغلط على الأغلب؟ من نسبة السعر إلى سعر باقي الاستلامات */
+function costGuess(x, unit) {
+  const k = x.ratio;
+  if (!k) return '';
+  const big = BIG_UNIT[unit];
+  if (k >= 500 && k <= 2000 && big) return `أغلى من المعتاد ${milli(Math.round(k))} مرة: غالباً الكمية انكتبت ب${big} بدل ${unit === 'مل' ? 'المل' : 'الغرام'}`;
+  if (k >= 8 && k <= 12.5) return 'أغلى من المعتاد 10 مرات تقريباً: غالباً صفر زايد بالمبلغ أو ناقص بالكمية';
+  if (k >= 80 && k <= 125) return 'أغلى من المعتاد 100 مرة تقريباً: غالباً صفرين زايدين بالمبلغ';
+  if (k >= 3) return `أغلى من المعتاد ${milli(Math.round(k))} مرة`;
+  if (k <= 0.34) return `أرخص من المعتاد ${milli(Math.round(1 / k))} مرة: غالباً المبلغ ناقص أو الكمية زايدة`;
+  return '';
+}
+/** أعلى صفحة المخزون: مواد كلفتها تخلّي أصناف بخسارة */
+function costWarn(rows) {
+  if (!rows.length) return '';
+  return `<div class="cost-alert" role="alert"><b>${icon('alert', 'sm')} ${rows.length === 1 ? 'مادة كلفتها أعلى من المعقول' : `${rows.length} مواد كلفتها أعلى من المعقول`}</b>
+    <ul>${rows.map((r) => `<li><b>${esc(r.name)}</b>: ${perUnit(r.costMilli, r.unit)}. «${esc(r.issue.item)}» ينباع بـ ${money(r.issue.price)} وكلفته صارت ${money(r.issue.cost)}. <button class="btn sm" data-action="cost-open" data-id="${r.variantId}">شوف السبب وصحّح</button></li>`).join('')}</ul></div>`;
+}
 /** ليش الربح الإجمالي بالسالب: أصناف كلفتها أكبر من سعرها، مع المادة المسببة */
 function costIssueNote(list = []) {
   if (!list?.length) return '';
   return `<div class="cost-alert" role="alert"><b>${icon('alert', 'sm')} الربح بالسالب لأن كلفة ${list.length === 1 ? 'صنف' : `${list.length} أصناف`} أكبر من سعر بيعه:</b>
     <ul>${list.map((x) => `<li><b>${esc(x.label)}</b>: ينباع بـ ${money(x.unitPrice)} وانحسبت كلفته ${money(x.unitCost)}${x.cause ? ` — السبب: <b>${esc(x.cause.name)}</b> بسعر ${milli(x.cause.unitCostMilli / 1000)} د.ع لكل ${esc(x.cause.unit)}${x.cause.qty > 1 ? ` × ${x.cause.qty.toLocaleString('en-US')} ${esc(x.cause.unit)} بالوصفة` : ''}` : ''}${x.nowCost <= x.unitPrice ? ' <span class="pill ok">انصلحت كلفته هسه</span>' : ''}</li>`).join('')}</ul>
-    <span>الأشيع: استلام بالكيلو والمادة وحدتها غرام، فيصير سعر الغرام أغلى 1000 مرة. صحّحه من «مراجعة الاستلام» بالمخزون (الكلفة تنعدل للمبيعات الجاية؛ القديمة تبقى بكلفتها وقت البيع).</span>
+    <span>الأشيع: استلام بالكيلو والمادة وحدتها غرام، فيصير سعر الغرام أغلى 1000 مرة. صحّحه من «مراجعة الاستلام» بالمخزون (تنصلح وياه كلفة المبيعات اللي صارت بالسعر الغلط).</span>
     <a class="btn sm" href="#/admin/inventory">${icon('box', 'sm')} المخزون ومراجعة الاستلام</a></div>`;
 }
 /** أصناف انباعت بلا كلفة: ربحها محسوب كامل سعرها، فصافي الربح يطلع أكبر من الحقيقي */
@@ -954,7 +985,7 @@ export const modals = {
     const r = A().inventory.rows.find((x) => x.variantId === m.variantId);
     const type = m.adjType ?? 'receive';
     return modalFrame({ title: r.name, sub: `الرصيد الحالي ${r.stock.toLocaleString('en-US')} ${esc(r.unit)} · التكلفة ${formatMilli(r.costMilli)} د.ع/${esc(r.unit)}`, body: `
-      <div class="seg">${[['receive', 'استلام'], ['loss', 'هدر/تالف'], ['count', 'جرد'], ['low', 'حد التنبيه']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" data-action="adj-type" data-k="${k}">${l}</button>`).join('')}</div>
+      <div class="seg">${[['receive', 'استلام'], ['loss', 'هدر/تالف'], ['count', 'جرد'], ['low', 'حد التنبيه']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" data-action="adj-type" data-k="${k}">${l}</button>`).join('')}<button data-action="cost-open" data-id="${r.variantId}">تصحيح الكلفة</button></div>
       ${type === 'low' ? `<form class="stack" data-form="inv-low-submit">
         ${field(`حد التنبيه (${esc(r.unit)})`, `<input class="amount-input" name="lowStock" id="adj-low" inputmode="numeric" required autofocus autocomplete="off" value="${r.lowStock}">`, 'عند وصول الرصيد لهذا الحد أو أقل يظهر تنبيه على شاشة البيع والمخزون. 0 = بلا تنبيه')}
         <button class="btn primary" type="submit" ${s.busy ? 'disabled' : ''}>حفظ الحد</button></form>` : `
@@ -1005,14 +1036,42 @@ export const modals = {
           <td class="small">${dateTime(r.at, tz())}</td><td><button class="btn sm" data-action="rcv-fix" data-id="${r.id}">تصحيح</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا استلام في آخر 45 يوماً</td></tr>'}
       </tbody></table></div>` });
   },
+  /** منين جاية الكلفة؟ كل استلام بسعره، والشاذ معلّم */
+  'cost-sources'(s) {
+    const x = s.modal.info;
+    if (!x) return modalFrame({ title: 'كلفة المادة', body: '<p class="muted">جارٍ التحميل…</p>' });
+    return modalFrame({ title: `كلفة ${x.name}`, sub: `هسه ${perUnit(x.costMilli, x.unit)}`, cls: 'wide', body: `<div class="stack">
+      ${x.issue ? `<div class="cost-alert" role="alert"><b>${icon('alert', 'sm')} بهالكلفة «${esc(x.issue.item)}» يكلفك ${money(x.issue.cost)} وهو ينباع بـ ${money(x.issue.price)}</b><span>دوّر بالقائمة على الاستلام اللي سعره غلط وصحّحه.</span></div>` : ''}
+      <p class="muted small" style="margin:0">الكلفة = متوسط كل اللي استلمته. إذا استلام واحد دخل غلط، المتوسط كله يرتفع. صحّح السطر الغلط والباقي ينحسب وحده.</p>
+      ${x.sources.length ? `<div class="cf-list">${x.sources.map((r) => { const g = costGuess(r, x.unit); return `<div class="cf-row ${g ? 'is-bad' : ''}"><div class="cf-main"><b>${r.kind === 'initial' ? 'الرصيد الافتتاحي' : 'استلام'} · ${r.qty.toLocaleString('en-US')} ${esc(x.unit)}</b>
+          <span>${perUnit(r.unitCostMilli, x.unit)}${r.fixed ? ' · <span class="pill ok">مصحّح</span>' : ''}</span>
+          ${g ? `<span class="cf-why">${icon('alert', 'sm')} ${g} <small>(المعتاد ${formatMilli(r.usualMilli)})</small></span>` : ''}
+          <small class="muted">${dateTime(r.at, tz())}${r.byName ? ` · ${esc(r.byName)}` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</small></div>
+          <button class="btn sm ${g ? 'primary' : ''}" data-action="cost-pick" data-id="${r.id}">صحّح</button></div>`; }).join('')}</div>`
+    : `<p>ما إلها استلام مسجّل. كلفتها انكتبت بنفسها: عدّلها من «الأصناف».</p><a class="btn" href="#/admin/items" data-action="close-modal">${icon('list', 'sm')} روح للأصناف</a>`}</div>` });
+  },
   'rcv-fix'(s) {
-    const r = s.modal.row;
-    return modalFrame({ title: `تصحيح استلام: ${r.name}`, sub: `المسجّل الآن ${r.qty.toLocaleString('en-US')} ${esc(r.unit)}${r.unitCostMilli !== null ? ` بسعر ${formatMilli(r.unitCostMilli)} د.ع` : ''}`, body: `<form class="stack" data-form="rcv-fix-save" id="rcv-fix-form">
-      <div class="grid-2">${field(`الكمية الصحيحة (${esc(r.unit)})`, `<input class="amount-input" name="qty" id="rf-qty" inputmode="numeric" required value="${r.qty}">`)}
-        ${field('سعر الوحدة الصحيح (د.ع)', `<input name="cost" id="rf-cost" inputmode="decimal" value="${r.unitCostMilli !== null ? formatMilli(r.unitCostMilli) : ''}" placeholder="اتركه للإبقاء">`)}</div>
-      ${field('سبب التصحيح', '<input name="note" id="rf-note" required minlength="2" maxlength="120" placeholder="أُدخلت الكمية بصفر زائد">')}
-      <p class="muted small">يُسجَّل التصحيح حركةً مستقلة مرتبطة بالاستلام الأصلي (الأصل لا يُحذف)، ويُعدَّل الرصيد ومتوسط التكلفة بالفرق فقط. لا يمكن إنقاص كمية صُرفت فعلاً.</p>
-      <button class="btn primary lg" type="submit" ${s.busy ? 'disabled' : ''}>حفظ التصحيح</button></form>` });
+    const m = s.modal;
+    const r = m.row;
+    const d = m.draft;
+    const initial = r.kind === 'initial';
+    const p = m.preview;
+    const line = (label, a, b, bad = false) => `<tr class="${a === b ? 'muted' : ''}"><td>${label}</td><td class="num">${a}</td><td class="num"><b${bad ? ' style="color:var(--bad)"' : ''}>${b}</b></td></tr>`;
+    return modalFrame({ title: `تصحيح ${initial ? 'سعر' : 'استلام'}: ${r.name}`, sub: `المسجّل ${r.qty.toLocaleString('en-US')} ${esc(r.unit)} · ${perUnit(r.unitCostMilli, r.unit)}`, body: `<form class="stack" data-form="rcv-fix-save" id="rcv-fix-form">
+      <div class="grid-2">${initial ? field('الكمية', `<input value="${r.qty.toLocaleString('en-US')} ${esc(r.unit)}" disabled>`, 'الكمية تتعدل من «جرد»') : field(`الكمية الصحيحة (${esc(r.unit)})`, `<input class="amount-input" data-input="cf-field" data-k="qty" name="qty" id="rf-qty" inputmode="numeric" required value="${esc(d.qty)}" autocomplete="off">`, BIG_UNIT[r.unit] ? `${BIG_UNIT[r.unit]} = 1000 ${esc(r.unit)}` : '')}
+        ${field('شكد دفعت عليها كلها؟ (د.ع)', `<input class="amount-input" data-input="cf-field" data-k="total" name="total" id="rf-total" inputmode="numeric" value="${esc(d.total)}" placeholder="المبلغ الكلي" autocomplete="off">`, 'مبلغ الفاتورة لهاي الكمية، مو سعر الغرام')}</div>
+      <p class="cf-live" id="cf-live">${cfLive(m)}</p>
+      ${field('شنو كان الغلط؟', `<input data-input="cf-field" data-k="note" name="note" id="rf-note" required minlength="2" maxlength="120" value="${esc(d.note)}" placeholder="مثلاً: انكتب صفر زايد بالمبلغ" autocomplete="off">`)}
+      ${p ? `<div class="cf-prev"><table><thead><tr><th>شنو يتغير</th><th class="num">هسه</th><th class="num">بعد التصحيح</th></tr></thead><tbody>
+        ${line(`كلفة ${BIG_UNIT[r.unit] ?? `كل ${esc(r.unit)}`}`, BIG_UNIT[r.unit] ? money(p.cost.before) : `${formatMilli(p.cost.before)} د.ع`, BIG_UNIT[r.unit] ? money(p.cost.after) : `${formatMilli(p.cost.after)} د.ع`)}
+        ${line('الرصيد', `${p.stock.before.toLocaleString('en-US')} ${esc(r.unit)}`, `${p.stock.after.toLocaleString('en-US')} ${esc(r.unit)}`)}
+        ${line('قيمة المخزون منها', money(p.value.before), money(p.value.after))}
+        ${p.sales.count ? line(`كلفة المبيعات اللي صارت بالسعر الغلط (${p.sales.count.toLocaleString('en-US')})`, money(p.sales.cogsBefore), money(p.sales.cogsAfter)) : ''}</tbody></table>
+        ${p.sales.cogsBefore !== p.sales.cogsAfter || p.loss ? `<p class="cf-gain">${icon('check', 'sm')} صافي ربح الأيام اللي فاتت ${p.sales.cogsBefore - p.sales.cogsAfter + p.loss >= 0 ? 'يزيد' : 'ينقص'} ${money(Math.abs(p.sales.cogsBefore - p.sales.cogsAfter + p.loss))} لأن كلفتها تنحسب صح. مبالغ الفواتير والصندوق ما تتغير.</p>` : ''}
+        ${p.issue ? costIssueBox(p.issue) : ''}</div>` : ''}
+      <div class="row wrap"><button class="btn primary lg" style="flex:1" type="submit" ${s.busy ? 'disabled' : ''}>${p ? 'احفظ التصحيح' : 'شوف شنو يتغير'}</button>
+        <button class="btn lg" type="button" data-action="cost-back">رجوع</button></div>
+      <p class="muted small" style="margin:0">${p ? 'الاستلام الأصلي يبقى بالسجل ومعه التصحيح واسمك.' : 'ما ينحفظ شي لحد ما تشوف الفرق وتوافق.'}</p></form>` });
   },
 
   'branch-new'(s) {
@@ -1181,6 +1240,10 @@ export async function enter(params) {
 
 const sub = () => state.params.sub || firstSection();
 const blankVariant = (forSale) => ({ name: '', price: '', cost: '', sku: '', trackStock: !forSale, lowStock: '', initialStock: '', recipe: [] });
+function openFix(row, back) {
+  const total = row.unitCostMilli === null ? '' : Math.round((row.unitCostMilli * row.qty) / 1000).toLocaleString('en-US');
+  openModal({ type: 'rcv-fix', row, back, clientId: uid(), origTotal: total, preview: null, draft: { qty: String(row.qty), total, note: '' } });
+}
 const num = (v, field) => { const n = parseAmount(v); if (n === null) return 0; if (!Number.isSafeInteger(n)) throw new Error(`رقم غير صالح: ${field}`); return n; };
 const percentToBp = (v) => { const s = String(v ?? '').trim(); if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error('نسبة غير صالحة'); const [w, f = ''] = s.split('.'); return Number(w) * 100 + Number(f.padEnd(2, '0')); };
 
@@ -1514,15 +1577,38 @@ on({
     try { state.modal.rows = await get('/api/admin/inventory/receipts'); } catch (e) { state.modal = null; fail(e); }
     render();
   },
-  'rcv-fix': (el) => {
-    const row = state.modal.rows.find((x) => x.id === el.dataset.id);
-    openModal({ type: 'rcv-fix', row, rows: state.modal.rows, clientId: uid() });
+  'rcv-fix': (el) => openFix(state.modal.rows.find((x) => x.id === el.dataset.id), { type: 'rcv-review', rows: state.modal.rows }),
+  'cost-open': async (el) => {
+    openModal({ type: 'cost-sources', info: null });
+    try { state.modal.info = await get(`/api/admin/inventory/${el.dataset.id}/cost`); } catch (e) { state.modal = null; fail(e); }
+    render();
   },
-  'rcv-fix-save': (_el, _e, d) => busy(async () => {
+  'cost-pick': (el) => {
+    const { info } = state.modal;
+    openFix({ ...info.sources.find((x) => x.id === el.dataset.id), name: info.name, unit: info.unit }, { type: 'cost-sources', info });
+  },
+  'cost-back': () => openModal(state.modal.back),
+  // أي تغيير بالأرقام يلغي المعاينة: ما ينحفظ إلا الفرق اللي انشاف
+  'cf-field': (el) => {
     const m = state.modal;
-    const r = await post(`/api/admin/inventory/receipts/${m.row.id}/fix`, { clientId: m.clientId, qty: num(d.qty, 'الكمية'), cost: d.cost || undefined, note: d.note });
-    toast(r.applied ? `صُحّح الاستلام (${r.delta > 0 ? '+' : ''}${r.delta.toLocaleString('en-US')})` : 'سبق تسجيل هذا التصحيح', 'ok');
-    openModal({ type: 'rcv-review', rows: await get('/api/admin/inventory/receipts') });
+    m.draft[el.dataset.k] = el.value;
+    if (el.dataset.k === 'note') return;
+    if (m.preview) { m.preview = null; m.clientId = uid(); render(); return; }
+    const live = document.getElementById('cf-live');
+    if (live) live.innerHTML = cfLive(m);
+  },
+  'rcv-fix-save': () => busy(async () => {
+    const m = state.modal;
+    const total = String(m.draft.total).trim();
+    const body = { qty: num(m.draft.qty, 'الكمية'), ...(total && total !== m.origTotal ? { total: num(total, 'المبلغ') } : {}) };
+    // نفس المبلغ بكمية ثانية = سعر وحدة جديد؛ بلا أي تغيير ما نرسل مبلغاً مقرّباً
+    if (total && body.qty !== m.row.qty) body.total = num(total, 'المبلغ');
+    const url = `/api/admin/inventory/receipts/${m.row.id}/fix`;
+    if (!m.preview) { m.preview = await post(url, { ...body, preview: true }); return; }
+    const r = await post(url, { ...body, clientId: m.clientId, note: m.draft.note });
+    toast(!r.applied ? 'سبق تسجيل هذا التصحيح' : r.sales?.count ? `صُحّح الاستلام وكلفة المبيعات القديمة (${r.sales.count.toLocaleString('en-US')})` : 'صُحّح الاستلام', 'ok');
+    openModal(m.back.type === 'rcv-review' ? { type: 'rcv-review', rows: await get('/api/admin/inventory/receipts') } : { type: 'cost-sources', info: await get(`/api/admin/inventory/${m.back.info.variantId}/cost`) });
+    for (const k of ['dashboard', 'reports', 'daily', 'spending']) delete A()[k];
     await loadSection('inventory');
   }),
   'inv-filter': (el) => { A().invFilter = el.dataset.f; render(); },

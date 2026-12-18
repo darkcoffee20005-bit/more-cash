@@ -176,6 +176,7 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['POST', '/api/admin/inventory/receipts/:id/fix', (actor, req, p) => ctx.inventory.fixReceipt(actor, p.id, req.body)],
     ['GET', '/api/admin/materials/:id', (actor, req, p) => ctx.inventory.materialInfo(actor, p.id)],
     ['POST', '/api/admin/materials/:id/delete', (actor, req, p) => ctx.inventory.removeMaterial(actor, p.id, req.body)],
+    ['GET', '/api/admin/inventory/:id/cost', (actor, req, p) => ctx.inventory.costInfo(actor, p.id)],
     ['GET', '/api/admin/inventory/:id/history', (actor, req, p) => ctx.inventory.history(actor, p.id)],
     ['POST', '/api/admin/inventory/reconcile', (actor) => ctx.inventory.reconcile(actor)],
     ['GET', '/api/admin/inventory/stock-items', async (actor) => { requirePerm(actor, 'admin.inventory'); return ctx.inventory.stockItems(); }],
